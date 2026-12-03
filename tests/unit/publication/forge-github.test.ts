@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 describe('forge GitHub', () => {
-  it("SC-16a — la forme des requêtes : adresse du dépôt, en-têtes d'accès et de version, aucune identité d'Isometria", async () => {
+  it("SC-16a — la forme des requêtes : adresse du dépôt, en-têtes d'accès et de version, aucune identité de l'intégrateur", async () => {
     const { fetch, vues } = substitut(200, { sha: 'abc123' });
     const forge = creerForgeGithub({ depot: DEPOT, jeton: CLE, fetch });
 
