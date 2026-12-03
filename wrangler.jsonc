@@ -39,7 +39,7 @@
   // vit que dans le fichier d'instance, sinon il fuit ici) et reste donc
   // identique d'un dépôt de cliente à l'autre (SC-008). La vraie adresse
   // vérifiée est un geste d'exploitation propre à chaque instance, jamais un
-  // identifiant d'Isometria (CLAUDE.md, I1/I4 du socle).
+  // identifiant de l'intégrateur (CLAUDE.md, I1/I4 du socle).
   "send_email": [
     {
       "name": "EXPEDITEUR_CODE_CONNEXION",
