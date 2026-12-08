@@ -56,7 +56,7 @@ export const ENTREES_DECLAREES: readonly EntreeDeclaree[] = [
     lieu: 'variable de Workers Builds',
     portee: 'lecture du dépôt à la construction',
     gratuit: true,
-    geste: 'la récupération des images publiées à la construction',
+    geste: 'aucun geste — clé facultative, la construction récupère les images sans elle',
   },
 ];
 
