@@ -113,7 +113,7 @@ function nomsDe(stdout, cles) {
  * permet de le reconnaître parmi les membres, que la plateforme rend par leur adresse.
  * @param {string} depot
  * @param {string} adresseDuClient
- * @param {{ lire?: import('../src/platform/instance/plateforme-de-livraison.ts').Lecteur, executer?: import('../src/platform/instance/plateforme-de-livraison.ts').Executeur, ecrire?: (chemin: string, contenu: string) => Promise<void>, maintenant?: () => Date }} acces
+ * @param {{ lire?: import('../src/platform/instance/plateforme-de-livraison.ts').Lecteur, executer?: import('../src/platform/instance/plateforme-de-livraison.ts').Executeur, interroger?: (chemin: string) => Promise<{ code: number, stdout: string, stderr: string }>, ecrire?: (chemin: string, contenu: string) => Promise<void>, maintenant?: () => Date }} acces
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
  * @param {string} [dossierDeSortie] dossier du fichier écrit (par `principal` : celui de `--sortie`, jugé hors de tout dépôt)
  */
@@ -144,22 +144,22 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
     sortie?.error('instance.json : le champ compteCloudflare est manquant.');
     return { code: 1 };
   }
-  const env = { CLOUDFLARE_ACCOUNT_ID: compteCloudflare };
+  const cle = globalThis.process.env.CLOUDFLARE_API_TOKEN;
+  if (!cle) {
+    sortie?.error("La clé d'accès CLOUDFLARE_API_TOKEN n'est pas fournie ; l'inventaire n'a pas été écrit.");
+    return { code: 1 };
+  }
+  if (typeof acces.interroger !== 'function') throw new TypeError('accès : « interroger » requis');
+  // wrangler et gh se lancent sans la clé (undefined retire la variable) : seule la lecture des membres l'emploie.
+  const env = { CLOUDFLARE_ACCOUNT_ID: compteCloudflare, CLOUDFLARE_API_TOKEN: undefined };
   const secrets = await executer('wrangler', ['secret', 'list', '--format', 'json'], env);
   const bases = await executer('wrangler', ['d1', 'list', '--json'], env);
-  const membres = await executer(
-    'sh',
-    [
-      '-c',
-      'curl -sS -f -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/members"',
-    ],
-    env,
-  );
-  const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], {});
+  const membres = await acces.interroger(`/accounts/${compteCloudflare}/members`);
+  const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], { CLOUDFLARE_API_TOKEN: undefined });
   const lectures = [
     ['secrets posés', secrets, ['name'], 'wrangler'],
     ['bases', bases, ['name'], 'wrangler'],
-    ['membres du compte', membres, ['user.email', 'login'], 'sh'],
+    ['membres du compte', membres, ['user.email', 'login'], 'interroger'],
     ['collaborateurs du dépôt', collaborateurs, ['login'], 'gh'],
   ];
   // Une commande introuvable se nomme avant toute lecture de code : ce n'est pas un refus d'accès.
@@ -508,7 +508,9 @@ async function lancerCommande(commande, args, env) {
   const { spawn } = await import('node:child_process');
   const aLancer = cheminDeLaCommande(commande, racineDuProduit(import.meta.url));
   return new Promise((resolve) => {
-    const enfant = spawn(aLancer, args, { env: { ...globalThis.process.env, ...env } });
+    const environnement = { ...globalThis.process.env, ...env };
+    for (const [nom, valeur] of Object.entries(environnement)) if (valeur === undefined) delete environnement[nom];
+    const enfant = spawn(aLancer, args, { env: environnement });
     let stdout = '';
     let stderr = '';
     enfant.stdout.on('data', (d) => (stdout += d));
@@ -518,12 +520,24 @@ async function lancerCommande(commande, args, env) {
   });
 }
 
+/** Lecture HTTP de l'API de la plateforme depuis ce processus : la clé n'est ni argument ni environnement d'une commande. */
+async function interroger(chemin) {
+  try {
+    const reponse = await globalThis.fetch(`https://api.cloudflare.com/client/v4${chemin}`, {
+      headers: { Authorization: `Bearer ${globalThis.process.env.CLOUDFLARE_API_TOKEN ?? ''}` },
+    });
+    return { code: reponse.ok ? 0 : 1, stdout: await reponse.text(), stderr: reponse.ok ? '' : `HTTP ${reponse.status}` };
+  } catch {
+    return { code: 1, stdout: '', stderr: 'lecture impossible' };
+  }
+}
+
 // `globalThis.*` : eslint.config.js ne déclare les globales Node que pour les `.ts`.
 const lancement = globalThis.process.argv[1];
 if (lancement && import.meta.url === pathToFileURL(lancement).href) {
   globalThis.process.exitCode = await principal(
     globalThis.process.argv.slice(2),
-    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, executer: lancerCommande, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
+    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, executer: lancerCommande, interroger, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
     globalThis.console,
   );
 }

@@ -51,4 +51,4 @@ réel qu'une clé réduite suffit (dernier ticket du change).
 
 ## Critères
 
-- [ ] Quand l'inventaire est lancé alors que la personne qui livre a fourni sa clé d'accès, les lectures faites par la commande de la plateforme partent sans cette clé, et seules les lectures de la plateforme qui l'emploient la reçoivent   (SC-03a)
+- [x] Quand l'inventaire est lancé alors que la personne qui livre a fourni sa clé d'accès, les lectures faites par la commande de la plateforme partent sans cette clé, et seules les lectures de la plateforme qui l'emploient la reçoivent   (SC-03a)
