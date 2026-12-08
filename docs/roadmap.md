@@ -76,7 +76,10 @@ perdre. *Later* dans l'ordre de construction, pas dans l'échéance — rien n'e
 (SC-002) sans instance déployée au nom du client, et la reconstruction s'éprouve « à la livraison »
 (SC-011).
 
-- [ ] Déployer une instance au nom du client (FR-098→104 · SC-001, SC-012, SC-013)
+- [x] **020 — Déployer une instance au nom du client** · *livrée* (FR-098→104 · SC-001, SC-012,
+      SC-013) — un fichier d'instance, un outil de livraison en cinq gestes et une procédure qui
+      place chaque geste dans sa session ; l'instance sert, ouvre l'administration et publie après
+      le retrait de tous les accès de l'intégrateur
 - [ ] Déployer une nouvelle version sur une instance existante (FR-105, FR-106 · SC-008)
 - [ ] Reconstruire le site sans le CMS (FR-107→109 · SC-011)
 - [ ] Dossier d'instance (FR-110→116, FR-119 · SC-014)
