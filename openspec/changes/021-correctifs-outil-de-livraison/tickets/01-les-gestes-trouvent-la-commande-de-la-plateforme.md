@@ -46,6 +46,6 @@ version de `wrangler` ; installer les dépendances à la place de l'intégrateur
 
 ## Critères
 
-- [ ] Un geste qui agit sur la plateforme, lancé depuis un clone du produit dont les dépendances sont installées, sur un poste dont le chemin de recherche ne contient pas le dossier des outils du clone, lance la commande de la plateforme installée avec le produit   (SC-01a)
-- [ ] Un geste lancé alors qu'une commande dont il a besoin est introuvable échoue en nommant cette commande, et son message ne dit pas que la connexion n'a pas accès au compte   (SC-01b)
-- [ ] Un geste qui échoue parce qu'une commande est introuvable n'écrit rien, ni sur la plateforme, ni dans le dépôt du client, ni sur le poste   (SC-01c)
+- [x] Un geste qui agit sur la plateforme, lancé depuis un clone du produit dont les dépendances sont installées, sur un poste dont le chemin de recherche ne contient pas le dossier des outils du clone, lance la commande de la plateforme installée avec le produit   (SC-01a)
+- [x] Un geste lancé alors qu'une commande dont il a besoin est introuvable échoue en nommant cette commande, et son message ne dit pas que la connexion n'a pas accès au compte   (SC-01b)
+- [x] Un geste qui échoue parce qu'une commande est introuvable n'écrit rien, ni sur la plateforme, ni dans le dépôt du client, ni sur le poste   (SC-01c)

@@ -13,6 +13,16 @@ export interface SortieDeCommande {
   code: number;
   stdout: string;
   stderr: string;
+  /** Posé quand la commande n'a pas pu être lancée faute d'être trouvée sur le poste. */
+  introuvable?: boolean;
+}
+
+/** Message d'une commande introuvable ; pour wrangler, l'invitation à installer les dépendances du produit. */
+export function messageDeCommandeIntrouvable(commande: string): string {
+  const base = `La commande « ${commande} » est introuvable sur ce poste`;
+  return commande === 'wrangler'
+    ? `${base} ; jouer \`npm ci\` dans le clone du produit, puis relancer. Rien n'a été écrit.`
+    : `${base} ; l'installer, puis relancer. Rien n'a été écrit.`;
 }
 
 export type Executeur = (
@@ -66,6 +76,9 @@ async function lancerSurLeCompte(
     };
   }
   const sortie = await executer('wrangler', args, { CLOUDFLARE_ACCOUNT_ID: compte });
+  if (sortie.introuvable === true) {
+    return { ok: false, resultat: { code: 1, message: messageDeCommandeIntrouvable('wrangler') } };
+  }
   if (sortie.code !== 0) {
     const detail = (sortie.stderr || sortie.stdout).trim();
     return {

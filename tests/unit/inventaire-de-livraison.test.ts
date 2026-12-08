@@ -181,6 +181,7 @@ interface Reponse {
   code: number;
   stdout: string;
   stderr: string;
+  introuvable?: boolean;
 }
 
 function lectureDe(commande: string, args: string[]): Lecture {
@@ -353,5 +354,50 @@ describe("le geste inventaire de l'outil de livraison", () => {
     expect(code).toBe(2);
     expect(lancees).toHaveLength(0);
     expect(erreurs.join("\n")).toMatch(/inventaire <dépôt> <adresse du client>/);
+  });
+});
+
+describe("le geste inventaire — une commande introuvable", () => {
+  it.each<[string, Lecture]>([
+    ["wrangler", "secrets"],
+    ["wrangler", "bases"],
+    ["gh", "collaborateurs"],
+  ])(
+    "SC-01b — %s introuvable (lecture %s) : le geste nomme la commande et n'accuse pas la connexion",
+    async (commande, lecture) => {
+      const { resultat, erreurs } = await jouer({
+        surcharge: { [lecture]: { code: 1, stdout: "", stderr: `spawn ${commande} ENOENT`, introuvable: true } },
+      });
+      expect(resultat.code).toBe(1);
+      const dit = erreurs.join("\n");
+      expect(dit).toContain(`« ${commande} »`);
+      expect(dit).toMatch(/introuvable/);
+      expect(dit).not.toMatch(/accès au compte|connexion/);
+    },
+  );
+
+  it("SC-01b — wrangler introuvable : le message invite à jouer npm ci dans le clone du produit", async () => {
+    const { erreurs } = await jouer({
+      surcharge: { secrets: { code: 1, stdout: "", stderr: "spawn wrangler ENOENT", introuvable: true } },
+    });
+    expect(erreurs.join("\n")).toMatch(/npm ci/);
+  });
+
+  it("SC-01b — une commande présente qui échoue garde le message de lecture échouée, sans prétendre qu'elle est introuvable", async () => {
+    const { resultat, erreurs } = await jouer({ surcharge: { collaborateurs: { code: 1, stdout: "" } } });
+    expect(resultat.code).toBe(1);
+    expect(erreurs.join("\n")).toMatch(/collaborateurs du dépôt/);
+    expect(erreurs.join("\n")).not.toMatch(/introuvable/);
+  });
+
+  it.each<[string, Lecture]>([
+    ["wrangler", "secrets"],
+    ["gh", "collaborateurs"],
+  ])("SC-01c — %s introuvable : aucun inventaire écrit", async (commande, lecture) => {
+    const { resultat, ecritures } = await jouer({
+      surcharge: { [lecture]: { code: 1, stdout: "", stderr: `spawn ${commande} ENOENT`, introuvable: true } },
+    });
+    expect(resultat.code).toBe(1);
+    expect(ecritures).toHaveLength(0);
   });
 });

@@ -38,15 +38,9 @@ propres comptes, **en sa présence** ; il n'emploie jamais la sienne pour ces qu
 - La liste des identifiants à proscrire : tout ce qui appartient à l'intégrateur. Son nom, ses domaines,
   ses adresses, le nom de son compte GitHub, l'identifiant de son compte Cloudflare.
 
-L'outil de livraison appelle `wrangler` sans chemin. Chaque commande `node scripts/livraison.mjs …` de ce
-document se lance donc avec le dossier des outils du clone dans le `PATH` :
-
-```sh
-export PATH="$PWD/node_modules/.bin:$PATH"
-```
-
-Sans cela, `base`, `semer` et `inventaire` échouent par un message qui accuse la connexion
-(« spawn wrangler ENOENT »).
+Les gestes `base`, `semer` et `inventaire` lancent le `wrangler` installé avec le produit : lancés depuis un
+clone dont les dépendances sont installées (`npm ci`), ils n'ont rien à régler sur le poste. Une commande
+introuvable est nommée par le geste, qui n'écrit alors rien.
 
 ## Les gestes, dans l'ordre
 

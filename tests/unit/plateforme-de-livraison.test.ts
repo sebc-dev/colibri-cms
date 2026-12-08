@@ -20,6 +20,7 @@ interface Sortie {
   code: number;
   stdout: string;
   stderr: string;
+  introuvable?: boolean;
 }
 
 function instance(retirer: string[] = []): string {
@@ -264,6 +265,95 @@ describe("livraison — geste semer", () => {
 
     expect(resultat.code).toBe(1);
     expect(resultat.message).toMatch(/illisible/);
+    expect(lancees).toHaveLength(1);
+    expect(lancees.filter(estInsertion)).toEqual([]);
+  });
+});
+
+const wranglerIntrouvable: Sortie = { code: 1, stdout: "", stderr: "spawn wrangler ENOENT", introuvable: true };
+
+describe("livraison — la commande de la plateforme, trouvée dans le clone du produit", () => {
+  async function outils() {
+    return (await import("../../scripts/livraison.mjs")) as unknown as {
+      cheminDeLaCommande: (commande: string, racineDuProduit: string) => string;
+      racineDuProduit: (urlDuModule: string) => string;
+    };
+  }
+
+  it("SC-01a — wrangler se lance par le binaire installé avec le produit, sous la racine du clone", async () => {
+    const { cheminDeLaCommande } = await outils();
+    expect(cheminDeLaCommande("wrangler", "/home/integrateur/produit")).toBe(
+      "/home/integrateur/produit/node_modules/.bin/wrangler",
+    );
+  });
+
+  it.each(["git", "gh", "sh", "curl"])(
+    "SC-01a — %s reste cherchée dans le chemin de recherche du poste : le nom est gardé tel quel",
+    async (commande) => {
+      const { cheminDeLaCommande } = await outils();
+      expect(cheminDeLaCommande(commande, "/home/integrateur/produit")).toBe(commande);
+    },
+  );
+
+  it("SC-01a — la racine du produit se déduit de l'emplacement de l'outil (scripts/livraison.mjs)", async () => {
+    const { racineDuProduit } = await outils();
+    expect(racineDuProduit("file:///home/integrateur/produit/scripts/livraison.mjs")).toBe("/home/integrateur/produit");
+  });
+
+  it("SC-01a — la logique de la plateforme continue de demander wrangler par son nom", async () => {
+    const { executer, lancees } = executeurEnregistre({ liste: listeVide });
+    await creerLaBase("/depot", lireInstance(instance()), executer);
+    expect(lancees.map((c) => c.commande)).toEqual(["wrangler", "wrangler"]);
+  });
+});
+
+describe("livraison — une commande introuvable", () => {
+  it("SC-01b — base : wrangler introuvable est nommé, avec l'invitation à jouer npm ci, sans accuser la connexion", async () => {
+    const { executer } = executeurEnregistre({ liste: wranglerIntrouvable });
+    const resultat = await creerLaBase("/depot", lireInstance(instance()), executer);
+    expect(resultat.code).toBe(1);
+    expect(resultat.message).toContain("« wrangler »");
+    expect(resultat.message).toMatch(/introuvable/);
+    expect(resultat.message).toMatch(/npm ci/);
+    expect(resultat.message).not.toMatch(/accès au compte|connexion/);
+  });
+
+  it("SC-01b — semer : wrangler introuvable est nommé, sans accuser la connexion", async () => {
+    const { executer } = executeurDuSemis(wranglerIntrouvable);
+    const resultat = await semerLaPremiereAdresse("/depot", "claire@example.com", lireInstance(instance()), executer);
+    expect(resultat.code).toBe(1);
+    expect(resultat.message).toContain("« wrangler »");
+    expect(resultat.message).toMatch(/introuvable/);
+    expect(resultat.message).not.toMatch(/accès au compte|connexion/);
+  });
+
+  it("SC-01b — le signal introuvable prime sur le code de sortie, même si la sortie d'erreur parle d'authentification", async () => {
+    const { executer } = executeurEnregistre({
+      liste: { ...wranglerIntrouvable, stderr: "Authentication error [code: 10000]" },
+    });
+    const resultat = await creerLaBase("/depot", lireInstance(instance()), executer);
+    expect(resultat.message).toMatch(/introuvable/);
+    expect(resultat.message).not.toMatch(/accès au compte/);
+  });
+
+  it("SC-01b — une commande présente qui échoue garde le message d'accès au compte, sans la dire introuvable", async () => {
+    const { executer } = executeurEnregistre({ liste: accesRefuse });
+    const resultat = await creerLaBase("/depot", lireInstance(instance()), executer);
+    expect(resultat.code).toBe(1);
+    expect(resultat.message).toContain(`La connexion n'a pas accès au compte ${COMPTE}`);
+    expect(resultat.message).not.toMatch(/introuvable/);
+  });
+
+  it("SC-01c — base : wrangler introuvable, une seule commande lancée et aucune écriture", async () => {
+    const { executer, lancees } = executeurEnregistre({ liste: wranglerIntrouvable });
+    await creerLaBase("/depot", lireInstance(instance()), executer);
+    expect(lancees).toHaveLength(1);
+    expect(lancees.filter(estEcriture)).toEqual([]);
+  });
+
+  it("SC-01c — semer : wrangler introuvable, aucune insertion lancée", async () => {
+    const { executer, lancees } = executeurDuSemis(wranglerIntrouvable);
+    await semerLaPremiereAdresse("/depot", "claire@example.com", lireInstance(instance()), executer);
     expect(lancees).toHaveLength(1);
     expect(lancees.filter(estInsertion)).toEqual([]);
   });
