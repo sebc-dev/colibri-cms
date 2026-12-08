@@ -115,8 +115,9 @@ function nomsDe(stdout, cles) {
  * @param {string} adresseDuClient
  * @param {{ lire?: import('../src/platform/instance/plateforme-de-livraison.ts').Lecteur, executer?: import('../src/platform/instance/plateforme-de-livraison.ts').Executeur, ecrire?: (chemin: string, contenu: string) => Promise<void>, maintenant?: () => Date }} acces
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
+ * @param {string} [dossierDeSortie] dossier du fichier écrit (par `principal` : celui de `--sortie`, jugé hors de tout dépôt)
  */
-export async function inventaire(depot, adresseDuClient, acces, sortie) {
+export async function inventaire(depot, adresseDuClient, acces, sortie, dossierDeSortie = depot) {
   const { lire, executer, ecrire } = acces;
   if (typeof lire !== 'function' || typeof executer !== 'function' || typeof ecrire !== 'function') {
     throw new TypeError('accès : « lire », « executer » et « ecrire » requis');
@@ -196,7 +197,7 @@ export async function inventaire(depot, adresseDuClient, acces, sortie) {
     },
     jour,
   );
-  const chemin = `${depot}/inventaire-${jour}.md`;
+  const chemin = `${dossierDeSortie}/inventaire-${jour}.md`;
   await ecrire(chemin, texte);
   sortie?.log(`Inventaire écrit : ${chemin}`);
   return { code: 0, chemin };
@@ -419,7 +420,7 @@ function lireLesProscrits(argv, sortie) {
 
 /**
  * Point d'entrée en ligne de commande : `controler <dépôt>`, `base <dépôt>`, `semer <dépôt> <adresse>`
- * ou `inventaire <dépôt> <adresse du client>`.
+ * ou `inventaire <dépôt> <adresse du client> --sortie <dossier>`.
  * @param {string[]} argv
  * @param {Record<string, (...args: string[]) => unknown>} acces accès fichiers reçus en paramètre (seul « lire » est utilisé)
  * @param {{ log: (m: string) => void, error: (m: string) => void }} sortie
@@ -434,11 +435,41 @@ export async function principal(argv, acces, sortie) {
     return (await semer(depot, adresse, acces, sortie)).code;
   }
   if (geste === 'inventaire') {
-    if (!depot || adresse === undefined) {
-      sortie.error('usage : livraison.mjs inventaire <dépôt> <adresse du client>');
+    const position = argv.indexOf('--sortie');
+    const dossier = position === -1 ? undefined : argv[position + 1];
+    if (!depot || adresse === undefined || dossier === undefined || dossier === '' || dossier.startsWith('--')) {
+      sortie.error('usage : livraison.mjs inventaire <dépôt> <adresse du client> --sortie <dossier>');
       return 2;
     }
-    return (await inventaire(depot, adresse, acces, sortie)).code;
+    // L'emplacement est jugé avant toute lecture vers la plateforme : une seule question à git,
+    // le dossier passé en argument distinct (jamais interpolé dans une commande de shell).
+    if (typeof acces.executer !== 'function') {
+      throw new TypeError('accès : « executer » requis');
+    }
+    const question = await acces.executer('git', ['-C', dossier, 'rev-parse', '--is-inside-work-tree'], { LC_ALL: 'C' });
+    if (question.introuvable === true) {
+      sortie.error(`${messageDeCommandeIntrouvable('git')} L'inventaire n'a pas été écrit.`);
+      return 1;
+    }
+    if (question.code === 0 && String(question.stdout).trim() === 'true') {
+      sortie.error(
+        `L'emplacement « ${dossier} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`,
+      );
+      return 1;
+    }
+    if (/No such file or directory|not a directory|cannot change to/i.test(String(question.stderr ?? ''))) {
+      sortie.error(`L'emplacement « ${dossier} » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.`);
+      return 1;
+    }
+    const erreurDeGit = String(question.stderr ?? '');
+    if (question.code === 0 || !/not a git repository/i.test(erreurDeGit)) {
+      const premièreLigneDuStderr = erreurDeGit.trim().split('\n')[0];
+      sortie.error(
+        `Impossible de vérifier que l'emplacement « ${dossier} » est hors de tout dépôt versionné (git : ${premièreLigneDuStderr || 'réponse inattendue'}) ; l'inventaire n'a pas été écrit.`,
+      );
+      return 1;
+    }
+    return (await inventaire(depot, adresse, acces, sortie, dossier)).code;
   }
   if (geste === 'depot') {
     const options = lireLesOptionsDuDepot(argv, sortie);
@@ -492,7 +523,7 @@ const lancement = globalThis.process.argv[1];
 if (lancement && import.meta.url === pathToFileURL(lancement).href) {
   globalThis.process.exitCode = await principal(
     globalThis.process.argv.slice(2),
-    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, executer: lancerCommande, ecrire: (c, t) => writeFile(c, t, 'utf8') },
+    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, executer: lancerCommande, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
     globalThis.console,
   );
 }
