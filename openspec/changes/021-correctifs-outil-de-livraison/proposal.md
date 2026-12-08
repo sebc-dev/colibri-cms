@@ -25,7 +25,9 @@ change 020), et les exigences FR-098 et SC-013 : aucun identifiant de l'intégra
   livraison**, quelle que soit l'identité réglée sur le poste.
 - **Le contrôle d'instance lit aussi l'historique du dépôt.** Il refuse un dépôt dont un
   enregistrement porte un identifiant à proscrire, dans son auteur, dans celui qui l'a posé ou dans
-  son message, sur la branche principale comme sur la branche des images.
+  son message, sur la branche principale comme sur la branche des images. Il lit aussi le contenu
+  des anciennes versions des fichiers, même retirés depuis : un identifiant à proscrire ou une
+  valeur à forme de clé d'accès qui y figure est refusé (décidé avec l'humain le 2026-12-08).
 - `docs/livraison.md` et la section « Livraison » du cahier de recette perdent les contournements
   devenus inutiles et décrivent les gestes tels qu'ils sont.
 
@@ -47,7 +49,9 @@ Aucune.
   de la plateforme ; les gestes trouvent leurs commandes sans réglage du poste et nomment une
   commande introuvable.
 - `configuration-d-instance` : le contrôle d'instance refuse un identifiant désigné de l'intégrateur
-  trouvé dans l'historique du dépôt, et plus seulement dans ses fichiers versionnés.
+  trouvé dans l'historique du dépôt (auteur, message, anciennes versions des fichiers), et plus
+  seulement dans ses fichiers versionnés ; il refuse de même une valeur à forme de clé d'accès
+  restée dans une ancienne version d'un fichier.
 
 ## Impact
 

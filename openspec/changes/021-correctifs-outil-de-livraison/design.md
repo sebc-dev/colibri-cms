@@ -186,11 +186,25 @@ Deux cas limites, tranchés ici :
 - tout autre échec de lecture est un refus, par symétrie avec un fichier illisible : un historique
   non lu ne passe pas pour propre.
 
-Sans `--proscrire`, l'historique n'est pas lu : il n'y a rien à y chercher, et le contrôle garde son
-coût d'aujourd'hui.
+**Les anciennes versions des fichiers** (décidé avec l'humain le 2026-12-08). Un second accès,
+`anciennesVersions(depot)`, rend chaque contenu enregistré dans l'historique : la liste des objets
+atteignables depuis toutes les références (`git rev-list --all --objects`), puis le contenu de chaque
+fichier (`git cat-file --batch`), une seule fois par contenu distinct, avec le chemin sous lequel il
+a été enregistré. La logique leur applique le jugement des fichiers versionnés, sans le dupliquer :
+même recherche des identifiants, mêmes formes de clé. Un contenu identique à celui d'un fichier
+versionné courant n'est pas rejugé, pour ne pas doubler chaque refus. Le refus nomme le chemin et
+dit « ancienne version » ; pour une clé, il garde le numéro de ligne et ne recopie rien.
+
+L'auteur, la personne qui a posé l'enregistrement et le message ne sont lus qu'avec `--proscrire` :
+seuls des identifiants s'y cherchent. Les anciennes versions sont toujours lues, parce que la
+recherche des clés d'accès ne dépend pas de cette liste.
 
 *Écarté :* ne lire que la branche principale — la préparation pose aussi un enregistrement sur la
 branche des images.
+*Écarté :* `git log --all -p` et la lecture des différences — une différence ne montre que les lignes
+changées, avec un format à interpréter ; les contenus entiers se jugent par la fonction existante.
+*Écarté :* exclure les images de la lecture — la règle des fichiers versionnés est « quel qu'il
+soit », et un tri par extension se contourne.
 
 ### Aucun ADR nouveau
 
@@ -234,10 +248,17 @@ déclencheur), en membre retiré à la livraison'` et son commentaire de trace, 
   lue en mémoire ; l'historique d'un site vitrine reste petit. Pas de lecture sans `--proscrire`.
 - [Le changement d'appel de `inventaire` casse une habitude] → un seul utilisateur, l'intégrateur ;
   le message d'usage donne la forme neuve, et `docs/livraison.md` change dans le même change.
-- [Le contrôle ne lit pas le contenu des anciennes versions des fichiers : un identifiant enregistré
-  puis retiré reste dans l'historique sans être vu] → risque résiduel, `security-review.md` M6 ; la
-  procédure rejoue la préparation sur un clone neuf tant que rien n'est envoyé, et
-  `docs/livraison.md` dit ce que le contrôle lit. L'étendre est une décision de l'humain.
+- [La lecture des anciennes versions allonge le contrôle : la branche des images porte chaque image
+  publiée, de l'ordre du mégaoctet chacune] → une lecture par contenu distinct, en flux, sans tout
+  garder en mémoire ; le ticket mesure le contrôle sur le dépôt de recette et note la durée. La
+  branche des images est élaguée par la publication, ce qui borne son historique.
+- [Un refus sur une ancienne version ne se corrige pas dans un dépôt déjà envoyé : l'historique de
+  la forge ne se réécrit pas] → `docs/livraison.md` dit quoi faire selon le cas : avant le premier
+  envoi, rejouer la préparation sur un clone neuf ; après, pour une clé, la révoquer chez son
+  émetteur et en créer une autre. Le contrôle refusera toujours ce dépôt : c'est voulu, le refus
+  reste le signal.
+- [Une chaîne qui a la forme d'une clé sans en être une, dans une ancienne version] → même
+  comportement que pour les fichiers versionnés ; le refus nomme le fichier et la ligne.
 - [Un identifiant à proscrire très court donne de faux refus dans des messages d'enregistrement] →
   même comportement que pour les fichiers ; la liste à proscrire est choisie par l'intégrateur.
 

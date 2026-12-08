@@ -30,10 +30,10 @@ route, aucune liaison, aucun secret au Worker, et rien de ce que voit l'éditric
    réellement enregistrée : un enregistrement au nom de l'intégrateur passerait pour propre.
 5. **Un contenu de l'historique atteint le terminal.** Un message ou un nom d'auteur peut porter des
    séquences de contrôle ; recopié dans un message de refus, il réécrirait l'affichage de qui livre.
-6. **Le contrôle passe pour plus complet qu'il n'est.** Il lit l'auteur, la personne qui a posé
-   l'enregistrement et le message. Il ne lit pas le contenu des anciennes versions des fichiers : un
-   identifiant de l'intégrateur enregistré dans un fichier, puis retiré par un enregistrement
-   suivant, reste dans l'historique sans être vu.
+6. **Un identifiant ou une clé reste dans une ancienne version d'un fichier.** Enregistré puis
+   retiré par un enregistrement suivant, il n'est plus dans les fichiers versionnés mais reste
+   lisible dans l'historique par quiconque clone le dépôt. Pour une clé, c'est la menace 1 du
+   change 020, que son contrôle ne couvrait que dans l'état courant des fichiers.
 7. **Le contrôle lit un historique incomplet.** Il lit le clone local : un enregistrement présent sur
    la forge et jamais récupéré lui échappe.
 8. **L'inventaire est écrit là où il se propage.** Il porte l'adresse de l'intégrateur et celle du
@@ -72,12 +72,15 @@ route, aucune liaison, aucun secret au Worker, et rien de ce que voit l'éditric
   message) et l'identifiant proscrit tel que reçu de l'appel. Ni le message ni le nom lu dans
   l'historique ne sont écrits sur la sortie. Un test pose un message porteur d'une séquence
   d'échappement et vérifie que la sortie ne la contient pas.
-- **M6** (menace 6) — **Risque résiduel, à trancher par l'humain.** La procédure y répond déjà en
-  partie : un refus sur un fichier du produit se corrige par une nouvelle version, puis la
-  préparation est rejouée sur un clone neuf, tant que rien n'a été envoyé. Après un premier envoi,
-  l'historique de la forge ne se réécrit pas. Étendre le contrôle au contenu de toutes les anciennes
-  versions est possible, au prix d'une lecture plus longue ; ce n'est pas dans les specs de ce
-  change. `docs/livraison.md` dit en clair ce que le contrôle lit et ne lit pas.
+- **M6** (menace 6) — Tranché par l'humain le 2026-12-08 : le contrôle lit le contenu de chaque
+  ancienne version de chaque fichier, sur toutes les branches, et lui applique les deux recherches
+  des fichiers versionnés, identifiants à proscrire et formes de clé (design D7). La recherche des
+  clés s'exerce même sans liste à proscrire. Le refus nomme le fichier et dit « ancienne version » ;
+  il ne recopie ni la valeur d'une clé ni aucun contenu lu. Des tests posent un identifiant puis une
+  clé factice dans un fichier, les retirent par un enregistrement suivant, et vérifient le refus et
+  l'absence de la valeur dans la sortie. **Limite assumée** : dans un dépôt déjà envoyé,
+  l'historique ne se réécrit pas ; une clé trouvée là se révoque chez son émetteur, et
+  `docs/livraison.md` le dit.
 - **M7** (menace 7) — La procédure joue le contrôle sur le clone qui vient d'être préparé, avant le
   premier envoi : le clone local est alors tout l'historique. Pour un dépôt déjà en service, elle
   demande un clone à jour. L'outil ne récupère rien lui-même : le contrôle reste sans écriture.
