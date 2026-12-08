@@ -1020,25 +1020,30 @@ bâtie sans la fiche `media-fixture-hero`, n'a rien inscrit dans la base partag�
 Médias puis de « Publier » (`select id from medias where id like 'media-fixture%'` : la seule
 `media-fixture-equipe`, avant comme après).
 
-## 51. Livraison — épreuve de révocation — change 020 · ticket 11
+## 51. Livraison — épreuve de révocation — change 020 · tickets 11 et 12
 
 Se joue à chaque livraison, sur les comptes du client (ou, en répétition, sur deux comptes témoins et
 un nom de domaine fournis), jamais sur `colibri.sebc.dev`. Procédure : `docs/livraison.md`. Les captures
-ne montrent jamais un écran de création de clé. Préalable : l'inventaire (`inventaire <dépôt> <adresse du
-client>`) a été joué avant tout retrait et sa sortie est gardée.
+ne montrent jamais un écran de création de clé. Préalables : l'inventaire (`inventaire <dépôt> <adresse du
+client>`) a été joué avant tout retrait et sa sortie est gardée ; une page publique a été relevée avant
+le retrait (code de réponse, taille, empreinte), pour la comparer en CT-51.2.
+
+Répétition jouée le 2026-12-08 sur deux comptes témoins : les onze cas sont OK. Les résultats ci-dessous
+restent « À jouer », la section se rejoue à chaque livraison.
 
 | ID | Étapes | Attendu | Résultat |
 |---|---|---|---|
-| CT-51.1 | Retirer le membre Cloudflare de l'intégrateur et le collaborateur GitHub, ainsi que chaque accès marqué « à retirer » et les adresses de destination de test ; `npx wrangler logout` sur le poste | Plus aucun accès de l'intégrateur ne subsiste | À jouer |
-| CT-51.2 | Ouvrir une page publique du domaine du client | La page s'affiche | À jouer |
+| CT-51.1 | Retirer le membre Cloudflare de l'intégrateur et le collaborateur GitHub, ainsi que chaque accès marqué « à retirer » et les adresses de destination de test ; `npx wrangler logout` sur le poste | Plus aucun accès de l'intégrateur ne subsiste : le compte et le dépôt du client ne lui répondent plus | À jouer |
+| CT-51.2 | Ouvrir la page publique relevée avant le retrait | La page s'affiche, identique au relevé | À jouer |
 | CT-51.3 | Se connecter par code à l'administration | Le code arrive, la session s'ouvre | À jouer |
-| CT-51.4 | Corriger un texte et une image, publier, regarder le site en ligne | La correction, image comprise, est visible en ligne | À jouer |
+| CT-51.4 | Corriger un texte et remplacer une image, publier, attendre la reconstruction, regarder le site en ligne | La correction, image comprise, est visible en ligne | À jouer |
 | CT-51.5 | Envoyer une demande depuis le formulaire public | La demande arrive à l'adresse autorisée et figure dans la liste | À jouer |
-| CT-51.6 | Dans le compte du client, déclencher à la main un passage de l'appel hebdomadaire | Le journal porte `[maintien] clé du dépôt` avec `issue` = `acceptee` | À jouer |
+| CT-51.6 | Session du client : le tableau de bord n'a pas de bouton pour déclencher l'appel hebdomadaire. Worker → Settings → Trigger events : avancer l'horaire à `*/1 * * * *`, attendre jusqu'à un quart d'heure, chercher `maintien` dans les journaux du Worker (Observability), puis **remettre `17 4 * * 1`** | Le journal porte `[maintien] clé du dépôt` avec `issue` = `acceptee` et `eventType` = `scheduled` | À jouer |
 | CT-51.7 | Session du client : liste des membres Cloudflare et des collaborateurs GitHub | Aucun de ceux que l'inventaire marquait « à retirer » | À jouer |
-| CT-51.8 | Session du client : page de facturation Cloudflare | Aucun moyen de paiement | À jouer |
+| CT-51.8 | Session du client : page de facturation Cloudflare, capture | « No payment method on file » ; seuls des paliers gratuits sont actifs | À jouer |
 | CT-51.9 | Session du client : le nom de domaine | Géré dans le compte, sans y avoir été acheté | À jouer |
 | CT-51.10 | Écran « Code de secours » | Il dit qu'un code est en place | À jouer |
+| CT-51.11 | Session du client : `github.com/settings/billing/payment_information`, capture | Aucune information de facturation ni moyen de paiement | À jouer |
 
 ## Bilan
 
