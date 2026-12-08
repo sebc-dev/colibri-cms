@@ -142,7 +142,7 @@ it('SC-10a — dépôt et clé configurés : une lecture part vers le dépôt av
   expect(JSON.stringify(lignes[0])).toContain('acceptee');
 });
 
-it('SC-10a — l’échéance est hebdomadaire (lundi 4 h 17 UTC), identique dans les deux configurations', () => {
+it('SC-10a — l’échéance est hebdomadaire (dimanche 4 h 17 UTC), identique dans les deux configurations', () => {
   // Assert
   expect(wranglerAstro).toContain('"17 4 * * 1"');
   expect(wranglerTest).toContain('"17 4 * * 1"');
