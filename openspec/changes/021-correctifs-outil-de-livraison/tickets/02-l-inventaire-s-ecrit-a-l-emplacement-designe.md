@@ -44,7 +44,7 @@ non un inventaire du même jour (comportement inchangé).
 
 ## Critères
 
-- [ ] L'inventaire lancé en désignant un emplacement situé hors de tout dépôt versionné écrit son fichier daté à cet emplacement, et aucun fichier n'est écrit dans le clone du dépôt du client   (SC-02a)
-- [ ] L'inventaire lancé en désignant un emplacement situé dans le clone du dépôt du client est refusé en le disant ; aucun inventaire n'est écrit et aucune lecture ne part vers la plateforme   (SC-02b)
-- [ ] L'inventaire lancé en désignant un emplacement situé dans un dépôt versionné autre que celui du client est refusé en le disant, et aucun inventaire n'est écrit   (SC-02c)
-- [ ] L'inventaire lancé sans désigner d'emplacement est refusé en rappelant la forme de l'appel, et aucun inventaire n'est écrit   (SC-02d)
+- [x] L'inventaire lancé en désignant un emplacement situé hors de tout dépôt versionné écrit son fichier daté à cet emplacement, et aucun fichier n'est écrit dans le clone du dépôt du client   (SC-02a)
+- [x] L'inventaire lancé en désignant un emplacement situé dans le clone du dépôt du client est refusé en le disant ; aucun inventaire n'est écrit et aucune lecture ne part vers la plateforme   (SC-02b)
+- [x] L'inventaire lancé en désignant un emplacement situé dans un dépôt versionné autre que celui du client est refusé en le disant, et aucun inventaire n'est écrit   (SC-02c)
+- [x] L'inventaire lancé sans désigner d'emplacement est refusé en rappelant la forme de l'appel, et aucun inventaire n'est écrit   (SC-02d)

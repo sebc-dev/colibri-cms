@@ -1025,7 +1025,7 @@ Médias puis de « Publier » (`select id from medias where id like 'media-fixtu
 Se joue à chaque livraison, sur les comptes du client (ou, en répétition, sur deux comptes témoins et
 un nom de domaine fournis), jamais sur `colibri.sebc.dev`. Procédure : `docs/livraison.md`. Les captures
 ne montrent jamais un écran de création de clé. Préalables : l'inventaire (`inventaire <dépôt> <adresse du
-client>`) a été joué avant tout retrait et sa sortie est gardée ; une page publique a été relevée avant
+client> --sortie <dossier>`) a été joué avant tout retrait et sa sortie est gardée ; une page publique a été relevée avant
 le retrait (code de réponse, taille, empreinte), pour la comparer en CT-51.2.
 
 Répétition jouée le 2026-12-08 sur deux comptes témoins : les onze cas sont OK. Les résultats ci-dessous
