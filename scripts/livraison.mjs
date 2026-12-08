@@ -6,14 +6,14 @@
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync as lireSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { controlerLeDepot, controlerLesFichiersVersionnes } from '../src/platform/instance/controle.ts';
 import { choisirLesImages, decider, identiteDeLaFiche, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
-import { creerLaBase, semerLaPremiereAdresse } from '../src/platform/instance/plateforme-de-livraison.ts';
+import { creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
  * @param {string} depot chemin du dépôt contrôlé
@@ -156,11 +156,18 @@ export async function inventaire(depot, adresseDuClient, acces, sortie) {
   );
   const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], {});
   const lectures = [
-    ['secrets posés', secrets, ['name']],
-    ['bases', bases, ['name']],
-    ['membres du compte', membres, ['user.email', 'login']],
-    ['collaborateurs du dépôt', collaborateurs, ['login']],
+    ['secrets posés', secrets, ['name'], 'wrangler'],
+    ['bases', bases, ['name'], 'wrangler'],
+    ['membres du compte', membres, ['user.email', 'login'], 'sh'],
+    ['collaborateurs du dépôt', collaborateurs, ['login'], 'gh'],
   ];
+  // Une commande introuvable se nomme avant toute lecture de code : ce n'est pas un refus d'accès.
+  for (const [, resultat, , commande] of lectures) {
+    if (resultat.introuvable === true) {
+      sortie?.error(`${messageDeCommandeIntrouvable(commande)} L'inventaire n'a pas été écrit.`);
+      return { code: 1 };
+    }
+  }
   const listes = [];
   for (const [nom, resultat, cles] of lectures) {
     const liste = resultat.code !== 0 ? null : nomsDe(resultat.stdout, cles);
@@ -455,16 +462,27 @@ async function listerLesVersionnes(depot) {
   return r.stdout.split('\0').filter((c) => c !== '');
 }
 
+/** Racine du clone du produit, déduite de l'emplacement de l'outil (`<racine>/scripts/livraison.mjs`). */
+export function racineDuProduit(urlDuModule) {
+  return dirname(dirname(fileURLToPath(urlDuModule)));
+}
+
+/** wrangler se lance par le binaire installé avec le produit ; les autres commandes restent cherchées dans le PATH. */
+export function cheminDeLaCommande(commande, racine) {
+  return commande === 'wrangler' ? join(racine, 'node_modules', '.bin', 'wrangler') : commande;
+}
+
 /** Exécute une commande avec l'environnement courant surchargé par `env`. */
 async function lancerCommande(commande, args, env) {
   const { spawn } = await import('node:child_process');
+  const aLancer = cheminDeLaCommande(commande, racineDuProduit(import.meta.url));
   return new Promise((resolve) => {
-    const enfant = spawn(commande, args, { env: { ...globalThis.process.env, ...env } });
+    const enfant = spawn(aLancer, args, { env: { ...globalThis.process.env, ...env } });
     let stdout = '';
     let stderr = '';
     enfant.stdout.on('data', (d) => (stdout += d));
     enfant.stderr.on('data', (d) => (stderr += d));
-    enfant.on('error', (e) => resolve({ code: 1, stdout, stderr: String(e.message) }));
+    enfant.on('error', (e) => resolve({ code: 1, stdout, stderr: String(e.message), introuvable: e?.code === 'ENOENT' }));
     enfant.on('close', (code) => resolve({ code: code ?? 1, stdout, stderr }));
   });
 }
