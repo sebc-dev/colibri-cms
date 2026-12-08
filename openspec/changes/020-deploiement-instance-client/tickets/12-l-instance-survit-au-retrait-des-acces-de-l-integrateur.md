@@ -51,13 +51,13 @@ ADR-0032, ADR-0021 (`docs/adr/`), `docs/vision.md` (SC-001, SC-012, SC-013), `do
 
 ## Critères
 
-- [ ] Après le retrait de tous les accès de l'intégrateur, les pages du site public répondent comme avant   (SC-12a)
-- [ ] Après le retrait de tous les accès de l'intégrateur, quand l'éditrice demande un code à l'écran de connexion, le code arrive à l'adresse autorisée et il ouvre une session   (SC-12b)
-- [ ] Après le retrait de tous les accès de l'intégrateur, quand l'éditrice publie une correction, la publication aboutit et la correction est visible sur le site public   (SC-12c)
-- [ ] Après le retrait de tous les accès de l'intégrateur, quand un visiteur envoie une demande, elle arrive à l'adresse autorisée et figure dans la liste des demandes   (SC-12d)
-- [ ] Après le retrait de tous les accès de l'intégrateur, quand l'échéance hebdomadaire survient, la trace du passage dit que la clé a été acceptée   (SC-12e)
-- [ ] Après le retrait des accès, les membres du compte de la plateforme et les collaborateurs du dépôt, consultés depuis une session du client, ne comptent aucun de ceux que l'inventaire désignait comme à retirer   (SC-12f)
-- [ ] À la livraison, aucun moyen de paiement n'est enregistré sur le compte de la plateforme ni sur le compte du dépôt   (SC-12g)
-- [ ] À la livraison, le nom de domaine est géré dans le compte de la plateforme, sans y avoir été acheté ni y être renouvelé   (SC-12h)
-- [ ] À la lecture de l'inventaire de l'instance livrée, aucune de ses liaisons ne relève d'un service payant ou d'un abonnement   (SC-12i)
-- [ ] Quand la livraison est terminée, l'écran « Code de secours » dit qu'un code est en place   (SC-12j)
+- [x] Après le retrait de tous les accès de l'intégrateur, les pages du site public répondent comme avant   (SC-12a)
+- [x] Après le retrait de tous les accès de l'intégrateur, quand l'éditrice demande un code à l'écran de connexion, le code arrive à l'adresse autorisée et il ouvre une session   (SC-12b)
+- [x] Après le retrait de tous les accès de l'intégrateur, quand l'éditrice publie une correction, la publication aboutit et la correction est visible sur le site public   (SC-12c)
+- [x] Après le retrait de tous les accès de l'intégrateur, quand un visiteur envoie une demande, elle arrive à l'adresse autorisée et figure dans la liste des demandes   (SC-12d)
+- [x] Après le retrait de tous les accès de l'intégrateur, quand l'échéance hebdomadaire survient, la trace du passage dit que la clé a été acceptée   (SC-12e)
+- [x] Après le retrait des accès, les membres du compte de la plateforme et les collaborateurs du dépôt, consultés depuis une session du client, ne comptent aucun de ceux que l'inventaire désignait comme à retirer   (SC-12f)
+- [x] À la livraison, aucun moyen de paiement n'est enregistré sur le compte de la plateforme ni sur le compte du dépôt   (SC-12g)
+- [x] À la livraison, le nom de domaine est géré dans le compte de la plateforme, sans y avoir été acheté ni y être renouvelé   (SC-12h)
+- [x] À la lecture de l'inventaire de l'instance livrée, aucune de ses liaisons ne relève d'un service payant ou d'un abonnement   (SC-12i)
+- [x] Quand la livraison est terminée, l'écran « Code de secours » dit qu'un code est en place   (SC-12j)
