@@ -89,7 +89,9 @@ dossier). Ce contrôle couvre d'un seul geste le clone du client, le clone du pr
 dépôt, y compris par un lien symbolique, puisque git résout le chemin lui-même.
 
 Le jugement précède les quatre lectures : un refus ne fait partir aucune commande vers la
-plateforme.
+plateforme. L'emplacement est toujours passé à `git` comme un argument distinct, jamais interpolé
+dans une chaîne de shell. Le fichier de l'inventaire est écrit lisible de son seul propriétaire
+(`security-review.md`, M8 et M9).
 
 *Écarté :* comparer les chemins résolus du dossier et du clone du client — ne couvre pas le clone du
 produit, d'où une version étiquetée embarquerait un inventaire enregistré par mégarde.
@@ -101,7 +103,9 @@ produit, d'où une version étiquetée embarquerait un inventaire enregistré pa
 valeur est `undefined` est **retirée** de l'environnement transmis. `inventaire` lance ses deux
 lectures `wrangler` avec `{ CLOUDFLARE_ACCOUNT_ID: compte, CLOUDFLARE_API_TOKEN: undefined }` :
 `wrangler` se sert alors de sa connexion (`wrangler login`), celle que la procédure fait déjà rejouer
-après l'invitation. Les lectures par `curl` gardent la clé.
+après l'invitation. La lecture des collaborateurs par `gh` part elle aussi sans la clé, dont elle n'a
+pas l'usage. Seules les deux lectures de la plateforme qui l'emploient la reçoivent
+(`security-review.md`, M2).
 
 Les gestes `base` et `semer` ne changent pas : ils ne demandent aucune clé, et la procédure ne leur
 en fait pas poser.
@@ -111,8 +115,16 @@ Settings » et « Workers Scripts », au lieu de trois (« D1 » disparaît).
 
 ### D5 — L'horaire du déclencheur est lu sur la plateforme, par la clé
 
-Une cinquième lecture s'ajoute à `inventaire`, par `curl` et la clé, sur le modèle de la lecture des
-membres : `GET /accounts/<compte>/workers/scripts/colibri-cms/schedules`. Le nom du Worker est le
+Une cinquième lecture s'ajoute à `inventaire`, par la clé, à côté de la lecture des membres :
+`GET /accounts/<compte>/workers/scripts/colibri-cms/schedules`.
+
+La lecture des membres compose aujourd'hui l'en-tête d'autorisation dans la ligne de commande de
+`curl` : la valeur de la clé est lisible dans la liste des processus du poste le temps de l'appel.
+La lecture neuve ne reprend pas ce modèle, et la lecture des membres est corrigée dans le même
+ticket : les deux passent par un accès neuf de l'enveloppe, `interroger(chemin)`, qui lit la clé dans
+l'environnement et interroge la plateforme depuis le processus de l'outil (`fetch`), sans qu'aucune
+valeur de clé entre dans un argument de commande (`security-review.md`, M1). `curl` n'est plus une
+commande dont l'inventaire a besoin. Le nom du Worker est le
 nom commun à toutes les instances (ADR-0034, ADR-0035). Aucune constante ne le porte aujourd'hui
 sous `src/platform/instance/` : il n'est écrit que dans `wrangler.astro.jsonc`. Le ticket pose une
 constante `NOM_DU_WORKER` à côté de `NOM_DE_LA_BASE`, dans `plateforme-de-livraison.ts`, et un test
@@ -157,12 +169,15 @@ L'enveloppe gagne un accès `historique(depot)`, qui lance
 `git -C <dépôt> log --all --format=<gabarit>` avec un gabarit à séparateurs sans ambiguïté (octets
 nuls) et rend, par enregistrement : son identifiant abrégé, le nom et l'adresse de l'auteur, ceux de
 la personne qui l'a posé, et le message. `--all` couvre la branche principale, la branche des images
-et les références de suivi.
+et les références de suivi. La lecture prend les champs bruts, ceux que `.mailmap` ne réécrit pas,
+et ignore les objets de remplacement : le contrôle juge ce qui est réellement enregistré
+(`security-review.md`, M4).
 
 Le jugement vit dans `src/platform/instance/controle.ts`, à côté de
 `controlerLesFichiersVersionnes`, avec la même comparaison insensible à la casse et la même forme de
 refus : `champ` désigne l'enregistrement (« historique, enregistrement <identifiant> »), `motif`
-nomme l'identifiant trouvé et l'endroit (auteur, personne qui l'a posé, message).
+nomme l'identifiant trouvé, tel que reçu de l'appel, et l'endroit (auteur, personne qui l'a posé,
+message). Aucun contenu lu dans l'historique n'est recopié sur la sortie (`security-review.md`, M5).
 
 Deux cas limites, tranchés ici :
 
@@ -219,6 +234,10 @@ déclencheur), en membre retiré à la livraison'` et son commentaire de trace, 
   lue en mémoire ; l'historique d'un site vitrine reste petit. Pas de lecture sans `--proscrire`.
 - [Le changement d'appel de `inventaire` casse une habitude] → un seul utilisateur, l'intégrateur ;
   le message d'usage donne la forme neuve, et `docs/livraison.md` change dans le même change.
+- [Le contrôle ne lit pas le contenu des anciennes versions des fichiers : un identifiant enregistré
+  puis retiré reste dans l'historique sans être vu] → risque résiduel, `security-review.md` M6 ; la
+  procédure rejoue la préparation sur un clone neuf tant que rien n'est envoyé, et
+  `docs/livraison.md` dit ce que le contrôle lit. L'étendre est une décision de l'humain.
 - [Un identifiant à proscrire très court donne de faux refus dans des messages d'enregistrement] →
   même comportement que pour les fichiers ; la liste à proscrire est choisie par l'intégrateur.
 
