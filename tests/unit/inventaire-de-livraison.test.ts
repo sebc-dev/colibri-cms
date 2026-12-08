@@ -401,3 +401,129 @@ describe("le geste inventaire — une commande introuvable", () => {
     expect(ecritures).toHaveLength(0);
   });
 });
+
+describe("le geste inventaire — l'emplacement désigné par --sortie (change 021, ticket 02)", () => {
+  const HORS_DEPOT = "/hors-de-tout-depot/livraison";
+  const DANS_LE_CLONE = "/depot/sous-dossier";
+  const AUTRE_DEPOT = "/ailleurs/produit/docs";
+  const LECTURES_PLATEFORME = ["wrangler", "gh", "sh"];
+
+  /** Réponse de git à « ce dossier est-il dans un arbre versionné ? » */
+  type ReponseGit = Partial<Reponse>;
+  const DANS_UN_DEPOT: ReponseGit = { code: 0, stdout: "true\n" };
+  const HORS_D_UN_DEPOT: ReponseGit = {
+    code: 128,
+    stdout: "",
+    stderr: "fatal: not a git repository (or any of the parent directories): .git",
+  };
+  const INEXISTANT: ReponseGit = {
+    code: 128,
+    stdout: "",
+    stderr: "fatal: cannot change to '/inexistant': No such file or directory",
+  };
+
+  async function jouerEnLigneDeCommande(argv: string[], git: ReponseGit) {
+    const { principal } = (await import("../../scripts/livraison.mjs")) as {
+      principal: (
+        argv: string[],
+        acces: Record<string, unknown>,
+        sortie: { log: (m: string) => void; error: (m: string) => void },
+      ) => Promise<number>;
+    };
+    const { executer: executerPlateforme, lancees } = executeurEnregistre();
+    const executer = (commande: string, args: string[]): Promise<Reponse> => {
+      if (commande === "git") {
+        lancees.push({ commande, args });
+        return Promise.resolve({ code: 0, stdout: "", stderr: "", ...git });
+      }
+      return executerPlateforme(commande, args);
+    };
+    const ecritures: { chemin: string; contenu: string }[] = [];
+    const erreurs: string[] = [];
+    const code = await principal(
+      argv,
+      {
+        lire: () => Promise.resolve(JSON.stringify(INSTANCE)),
+        executer,
+        ecrire: (chemin: string, contenu: string) => {
+          ecritures.push({ chemin, contenu });
+          return Promise.resolve();
+        },
+        maintenant: () => new Date("2026-11-24T10:00:00Z"),
+      },
+      { log: () => undefined, error: (m: string) => erreurs.push(m) },
+    );
+    const plateforme = lancees.filter((c) => LECTURES_PLATEFORME.includes(c.commande));
+    return { code, ecritures, erreurs, lancees, plateforme };
+  }
+
+  const appel = (dossier: string) => ["inventaire", "/depot", ADRESSE_DU_CLIENT, "--sortie", dossier];
+
+  it("SC-02a — un emplacement hors de tout dépôt reçoit le fichier daté, et rien n'est écrit dans le clone du client", async () => {
+    const { code, ecritures } = await jouerEnLigneDeCommande(appel(HORS_DEPOT), HORS_D_UN_DEPOT);
+    expect(code).toBe(0);
+    expect(ecritures).toHaveLength(1);
+    expect(ecritures[0].chemin.startsWith(`${HORS_DEPOT}/`)).toBe(true);
+    expect(ecritures[0].chemin).toContain(JOUR);
+    expect(ecritures[0].chemin).toMatch(/\.md$/);
+    for (const { chemin } of ecritures) {
+      expect(chemin.startsWith("/depot/")).toBe(false);
+    }
+  });
+
+  it("SC-02b — un emplacement dans le clone du client est refusé en le disant : rien d'écrit, aucune lecture vers la plateforme", async () => {
+    const { code, ecritures, erreurs, plateforme } = await jouerEnLigneDeCommande(appel(DANS_LE_CLONE), DANS_UN_DEPOT);
+    expect(code).not.toBe(0);
+    expect(ecritures).toHaveLength(0);
+    expect(plateforme).toHaveLength(0);
+    expect(erreurs.join("\n")).toContain(DANS_LE_CLONE);
+    expect(erreurs.join("\n")).toMatch(/dépôt/);
+  });
+
+  it("SC-02b — la question posée à git désigne le dossier comme argument distinct", async () => {
+    const { lancees } = await jouerEnLigneDeCommande(appel(DANS_LE_CLONE), DANS_UN_DEPOT);
+    const question = lancees.find((c) => c.commande === "git");
+    expect(question).toBeDefined();
+    expect(question?.args).toEqual(["-C", DANS_LE_CLONE, "rev-parse", "--is-inside-work-tree"]);
+  });
+
+  it("SC-02c — un emplacement dans un autre dépôt versionné est refusé en le disant, aucun inventaire écrit", async () => {
+    const { code, ecritures, erreurs, plateforme } = await jouerEnLigneDeCommande(appel(AUTRE_DEPOT), DANS_UN_DEPOT);
+    expect(code).not.toBe(0);
+    expect(ecritures).toHaveLength(0);
+    expect(plateforme).toHaveLength(0);
+    expect(erreurs.join("\n")).toContain(AUTRE_DEPOT);
+    expect(erreurs.join("\n")).toMatch(/dépôt/);
+  });
+
+  it("SC-02c — un emplacement inexistant est refusé en le disant, rien d'écrit", async () => {
+    const { code, ecritures, erreurs, plateforme } = await jouerEnLigneDeCommande(appel("/inexistant"), INEXISTANT);
+    expect(code).not.toBe(0);
+    expect(ecritures).toHaveLength(0);
+    expect(plateforme).toHaveLength(0);
+    expect(erreurs.join("\n")).toContain("/inexistant");
+  });
+
+  it.each(["-dossier", "a;touch pirate", "$(id)"])(
+    "SC-02c — un nom d'emplacement singulier (« %s ») n'est jamais interprété : seule la question à git part",
+    async (dossier) => {
+      const { lancees, plateforme } = await jouerEnLigneDeCommande(appel(dossier), DANS_UN_DEPOT);
+      expect(plateforme).toHaveLength(0);
+      expect(lancees).toHaveLength(1);
+      expect(lancees[0].commande).toBe("git");
+      expect(lancees[0].args).toContain(dossier);
+    },
+  );
+
+  it.each<[string, string[]]>([
+    ["--sortie absent", ["inventaire", "/depot", ADRESSE_DU_CLIENT]],
+    ["--sortie sans valeur", ["inventaire", "/depot", ADRESSE_DU_CLIENT, "--sortie"]],
+    ["--sortie suivi d'une autre option", ["inventaire", "/depot", ADRESSE_DU_CLIENT, "--sortie", "--autre"]],
+  ])("SC-02d — %s : code d'usage 2 avec la forme de l'appel, rien d'écrit ni lancé", async (_nom, argv) => {
+    const { code, ecritures, erreurs, lancees } = await jouerEnLigneDeCommande(argv, HORS_D_UN_DEPOT);
+    expect(code).toBe(2);
+    expect(ecritures).toHaveLength(0);
+    expect(lancees).toHaveLength(0);
+    expect(erreurs.join("\n")).toContain("inventaire <dépôt> <adresse du client> --sortie <dossier>");
+  });
+});

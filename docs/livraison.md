@@ -163,10 +163,12 @@ La sortie doit lister les deux noms avec le type `secret_text`. Une liste vide v
   « D1 ». Date de début au jour même, fin au lendemain. `inventaire` la lit dans la variable
   `CLOUDFLARE_API_TOKEN`, et `wrangler` s'en sert alors pour toutes ses lectures. La déposer dans un
   fichier lisible de lui seul, sans la faire passer par l'historique de commandes.
-- *Intégrateur* : `node scripts/livraison.mjs inventaire <dépôt> <adresse du client>`, **avant** tout
+- *Intégrateur* : `node scripts/livraison.mjs inventaire <dépôt> <adresse du client> --sortie <dossier>`, **avant** tout
   retrait. L'adresse est celle du client sur son compte Cloudflare : l'outil le reconnaît ainsi parmi les
-  membres. L'outil écrit `inventaire-<date>.md` **dans le clone du dépôt du client** : le sortir de ce
-  clone aussitôt et ne jamais le committer, il porte l'adresse de l'intégrateur. Le garder : il marque
+  membres. L'outil écrit `inventaire-<date>.md` dans le `<dossier>` désigné, lisible de son seul
+  propriétaire. `--sortie` est obligatoire ; l'outil refuse un dossier inexistant ou situé dans un dépôt
+  versionné (clone du client, clone du produit, autre dépôt), car le fichier porte l'adresse de
+  l'intégrateur. Le garder : il marque
   chaque accès « à retirer ». Remplir à la main ses colonnes « au nom de » et « où la valeur est
   rangée ».
 - *Intégrateur* : supprimer le fichier de la clé et révoquer la clé.
