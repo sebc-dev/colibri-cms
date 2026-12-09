@@ -1045,6 +1045,35 @@ restent « À jouer », la section se rejoue à chaque livraison.
 | CT-51.10 | Écran « Code de secours » | Il dit qu'un code est en place | À jouer |
 | CT-51.11 | Session du client : `github.com/settings/billing/payment_information`, capture | Aucune information de facturation ni moyen de paiement | À jouer |
 
+## 52. Livraison — l'inventaire sur un compte réel, avec une clé à deux lectures — change 021 · ticket 08
+
+Prouve que la plateforme répond comme les doubles des tests le supposent. Se joue sur le compte de
+recette (`colibri.sebc.dev`, Worker `colibri-cms`, base `colibri`), jamais sur les comptes témoins, où
+l'intégrateur n'a plus aucun accès. Procédure : `docs/livraison.md`, geste 6. Préalables : le poste est
+connecté par `wrangler login` ; l'humain a créé dans son profil Cloudflare une clé limitée au compte de
+recette, avec deux permissions en lecture, « Account Settings » et « Workers Scripts », et une fin au
+lendemain, déposée dans un fichier lisible de lui seul. La valeur de la clé n'apparaît dans aucune
+preuve ; aucune capture ne montre un écran de création de clé. Après l'épreuve, l'humain révoque la clé
+et supprime son fichier.
+
+Joué le 2026-12-09 sur `main` (`7b1aaa9`), wrangler 4.129.0.
+
+| ID | Étapes | Attendu | Résultat |
+|---|---|---|---|
+| CT-52.1 | Sur un `PATH` qui ne contient pas `node_modules/.bin` (aucun `wrangler` trouvé par `command -v`), depuis le clone du produit : `CLOUDFLARE_API_TOKEN="$(cat <fichier de la clé>)" node scripts/livraison.mjs inventaire <clone du dépôt de recette> <adresse du client> --sortie <dossier hors de tout dépôt>` | Code 0 ; « Inventaire écrit : <dossier>/inventaire-<date>.md » ; le fichier est lisible de son seul propriétaire ; rien n'est écrit dans le clone | **OK** — code 0, `inventaire-2026-12-09.md` en `rw-------`, `git status` du clone vide |
+| CT-52.2 | Lire le fichier produit | Il porte le membre du compte, l'horaire du déclencheur, les secrets posés et la base, sans « non relevé » | **OK** — membre du compte : l'adresse du client, « le client » ; déclencheur `17 4 * * 1` ; `JETON_DEPOT` et `JETON_ADRESSES_EMAIL` posés ; base `colibri` ; domaine `colibri.sebc.dev` ; collaborateur du dépôt `sebc-dev` |
+| CT-52.3 | Chercher la valeur de la clé dans la sortie de la commande et dans le fichier produit (`grep -c -F`) | 0 dans les deux | **OK** — 0 et 0 |
+| CT-52.4 | La clé ne porte que « Account Settings » et « Workers Scripts » en lecture | Les deux lectures qui l'emploient aboutissent : membres du compte, horaire du déclencheur | **OK** — la clé à deux lectures suffit ; aucune lecture refusée |
+
+Commandes lancées par le geste : `git -C <dossier> rev-parse --is-inside-work-tree` ;
+`wrangler secret list --format json` et `wrangler d1 list --json`, sans la clé, par la connexion du
+poste ; lecture `/accounts/<compte>/members` puis `/accounts/<compte>/workers/scripts/colibri-cms/schedules`,
+avec la clé ; `gh api repos/<dépôt>/collaborators`, sans la clé.
+
+Non éprouvé ici : le rôle de membre de la procédure (« D1 Admin » et « Administrator Read Only »).
+L'humain est propriétaire du compte de recette, sa connexion ouvre donc tout. Ce point reste à constater
+à la prochaine livraison, sur le compte d'un client où l'intégrateur n'est que membre.
+
 ## Bilan
 
 | Section | Cas | OK | KO | NA | À jouer par l'opérateur |
