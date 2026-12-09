@@ -220,6 +220,32 @@ function git(dossier, args, options = {}) {
 
 const IDENTITE = ['-c', 'user.name=Jetable', '-c', 'user.email=jetable@colibri.invalid'];
 
+// Identité factice du poste de l'intégrateur : réglée dans le clone, au niveau du poste entier et
+// dans l'environnement ; `depot` doit n'en laisser aucune trace dans l'historique.
+const POSTE = { nom: 'Integrateur Factice', adresse: 'integrateur-factice@poste.colibri.test' };
+const REGLAGE_DU_POSTE = resolve(DEPOT_DU_CLIENT, 'poste.gitconfig');
+const ENVIRONNEMENT_DU_POSTE = {
+  ...globalThis.process.env,
+  GIT_CONFIG_GLOBAL: REGLAGE_DU_POSTE,
+  GIT_AUTHOR_NAME: POSTE.nom,
+  GIT_AUTHOR_EMAIL: POSTE.adresse,
+  GIT_COMMITTER_NAME: POSTE.nom,
+  GIT_COMMITTER_EMAIL: POSTE.adresse,
+};
+
+/** Auteur et personne qui a posé, de chaque enregistrement d'une branche. */
+function personnesDe(depot, reference) {
+  const r = git(depot, ['log', '--format=%an|%ae|%cn|%ce', reference], { tolerer: true });
+  if (r.status !== 0) return null;
+  return r.stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((ligne) => {
+      const [auteurNom, auteurAdresse, poseurNom, poseurAdresse] = ligne.split('|');
+      return { auteurNom, auteurAdresse, poseurNom, poseurAdresse };
+    });
+}
+
 /** Le produit jetable : l'arbre courant (suivi ou non, hors ignoré), commité, étiqueté, avec sa branche `media`. */
 function composerLeProduitJetable(produit) {
   mkdirSync(produit, { recursive: true });
@@ -263,7 +289,7 @@ function jouerLeGeste(produit, cible, instance) {
   const r = spawnSync(
     globalThis.process.execPath,
     [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', cible, '--version', ETIQUETTE, '--instance', instance],
-    { cwd: produit, encoding: 'utf8', stdio: 'pipe' },
+    { cwd: produit, encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_DU_POSTE },
   );
   return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
@@ -318,9 +344,13 @@ function batirLeDepotPrepare(depot, dossier) {
 function cloneVide(chemin) {
   mkdirSync(chemin, { recursive: true });
   git(chemin, ['init', '--quiet', '--initial-branch=main']);
+  git(chemin, ['config', 'user.name', POSTE.nom]);
+  git(chemin, ['config', 'user.email', POSTE.adresse]);
 }
 
 rmSync(DEPOT_DU_CLIENT, { recursive: true, force: true });
+mkdirSync(DEPOT_DU_CLIENT, { recursive: true });
+writeFileSync(REGLAGE_DU_POSTE, `[user]\n\tname = ${POSTE.nom}\n\temail = ${POSTE.adresse}\n\tsigningkey = ${resolve(DEPOT_DU_CLIENT, 'cle-inexistante')}\n[commit]\n\tgpgsign = true\n[gpg]\n\tformat = ssh\n`);
 const PRODUIT_JETABLE = resolve(DEPOT_DU_CLIENT, 'produit');
 composerLeProduitJetable(PRODUIT_JETABLE);
 const INSTANCES = resolve(DEPOT_DU_CLIENT, 'instances');
@@ -329,13 +359,13 @@ ecrireUneInstance(resolve(INSTANCES, 'a.json'), 'client-a.colibri.test');
 ecrireUneInstance(resolve(INSTANCES, 'b.json'), 'client-b.colibri.test', { depotDePublication: 'client-b/site' });
 ecrireUneInstance(resolve(INSTANCES, 'refusee.json'), 'client-c.colibri.test', { champInconnu: 'x' });
 
-const consigne = { etiquette: ETIQUETTE, depots: {} };
+const consigne = { etiquette: ETIQUETTE, poste: POSTE, depots: {} };
 for (const [nom, instance] of [['a', 'a.json'], ['b', 'b.json']]) {
   const dossier = resolve(DEPOT_DU_CLIENT, nom);
   const clone = resolve(dossier, 'depot');
   cloneVide(clone);
   const geste = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, instance));
-  const etat = etatDuDepot(clone);
+  const etat = { ...etatDuDepot(clone), personnes: personnesDe(clone, 'HEAD'), personnesImages: personnesDe(clone, 'media') };
   consigne.depots[nom] = { geste, ...etat, construction: batirLeDepotPrepare(clone, dossier) };
 }
 

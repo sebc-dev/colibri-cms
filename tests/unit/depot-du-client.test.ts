@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest";
 import {
   EXCLUSIONS_DU_DEPOT,
+  IDENTITE_DE_LIVRAISON,
   choisirLesImages,
   decider,
   estExclu,
@@ -91,5 +92,12 @@ describe("les images que le contenu de départ désigne", () => {
     for (const texte of ["pas du json", "null", "[]", '{"id":""}', '{"id":"  "}', '{"id":3}', "{}"]) {
       expect(identiteDeLaFiche(texte), texte).toBeNull();
     }
+  });
+});
+
+describe("l'identité neutre de la livraison", () => {
+  it("SC-05a — l'adresse de l'identité neutre ne désigne personne : domaine réservé .invalid", () => {
+    expect(IDENTITE_DE_LIVRAISON.adresse.endsWith(".invalid")).toBe(true);
+    expect(IDENTITE_DE_LIVRAISON.nom).not.toBe("");
   });
 });

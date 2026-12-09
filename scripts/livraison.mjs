@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { controlerLeDepot, controlerLesFichiersVersionnes } from '../src/platform/instance/controle.ts';
-import { choisirLesImages, decider, identiteDeLaFiche, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
+import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
@@ -365,14 +365,19 @@ export async function preparerLeDepot(cible, options, acces, sortie) {
     }
 
     // 6. Écriture : tout est prêt, le dépôt reçoit l'arbre composé.
-    const identite = (await git(cible, ['config', 'user.name'])).stdout.trim() === ''
-      ? ['-c', 'user.name=Livraison ColibriCMS', '-c', 'user.email=livraison@colibri.invalid']
-      : [];
+    // L'identité neutre l'emporte sur le poste, le clone et l'environnement déjà posé.
+    // La signature rattacherait l'enregistrement à l'intégrateur : elle est refusée (--no-gpg-sign).
+    const identite = {
+      GIT_AUTHOR_NAME: IDENTITE_DE_LIVRAISON.nom,
+      GIT_AUTHOR_EMAIL: IDENTITE_DE_LIVRAISON.adresse,
+      GIT_COMMITTER_NAME: IDENTITE_DE_LIVRAISON.nom,
+      GIT_COMMITTER_EMAIL: IDENTITE_DE_LIVRAISON.adresse,
+    };
     for (const entree of readdirSync(cible)) if (entree !== '.git') rmSync(join(cible, entree), { recursive: true, force: true });
     for (const entree of readdirSync(arbre)) cpSync(join(arbre, entree), join(cible, entree), { recursive: true });
     const ajout = await git(cible, ['add', '--all']);
     if (ajout.code !== 0) return refuser(`git add a échoué dans ${cible}.`);
-    const commit = (dossier, message, ...en) => git(dossier, [...identite, 'commit', '--quiet', ...en, '-m', message]);
+    const commit = (dossier, message, ...en) => executer('git', ['-C', dossier, 'commit', '--no-gpg-sign', '--quiet', ...en, '-m', message], identite);
     if (await succes(cible, ['diff', '--cached', '--quiet'])) {
       sortie?.log(`${cible} est déjà préparé depuis ${options.version} : rien à enregistrer.`);
     } else {
