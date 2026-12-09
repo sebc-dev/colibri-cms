@@ -82,7 +82,7 @@ describe("l'inventaire de livraison, contrôles statiques", () => {
   it("SC-04a — NOM_DU_WORKER vaut le name de wrangler.astro.jsonc", () => {
     const source = Object.values(CONFIGURATION_ASTRO)[0];
     expect(source, "wrangler.astro.jsonc lisible").toBeDefined();
-    const nom = /^\s*"name"\s*:\s*"([^"]+)"/m.exec(source)?.[1];
+    const nom = /^[ \t]*"name"[ \t]*:[ \t]*"([^"]+)"/m.exec(source)?.[1];
     expect(nom).toBeDefined();
     expect(NOM_DU_WORKER).toBe(nom);
   });
