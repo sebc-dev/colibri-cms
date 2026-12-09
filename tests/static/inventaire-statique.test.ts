@@ -7,6 +7,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { ENTREES_DECLAREES } from "../../src/platform/instance/inventaire.ts";
+import { NOM_DU_WORKER } from "../../src/platform/instance/plateforme-de-livraison.ts";
 
 const SOURCES = import.meta.glob<string>(["/src/**/*.{ts,astro}", "!/src/**/*.d.ts"], {
   query: "?raw",
@@ -19,6 +20,11 @@ const SCRIPTS_DE_CONSTRUCTION = import.meta.glob<string>("/scripts/recuperer-ima
   eager: true,
 });
 const OUTIL = import.meta.glob<string>("/scripts/livraison.mjs", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+const CONFIGURATION_ASTRO = import.meta.glob<string>("/wrangler.astro.jsonc", {
   query: "?raw",
   import: "default",
   eager: true,
@@ -71,5 +77,13 @@ describe("l'inventaire de livraison, contrôles statiques", () => {
     expect(source, "scripts/livraison.mjs lisible").toBeDefined();
     expect(source).not.toMatch(/\bcurl\b/);
     expect(source).not.toMatch(/Bearer \$CLOUDFLARE_API_TOKEN/);
+  });
+
+  it("SC-04a — NOM_DU_WORKER vaut le name de wrangler.astro.jsonc", () => {
+    const source = Object.values(CONFIGURATION_ASTRO)[0];
+    expect(source, "wrangler.astro.jsonc lisible").toBeDefined();
+    const nom = /^\s*"name"\s*:\s*"([^"]+)"/m.exec(source)?.[1];
+    expect(nom).toBeDefined();
+    expect(NOM_DU_WORKER).toBe(nom);
   });
 });

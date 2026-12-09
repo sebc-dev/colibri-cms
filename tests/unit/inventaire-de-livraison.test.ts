@@ -203,6 +203,9 @@ const REPONSES: Record<Lecture, string> = {
   }),
 };
 
+/** Réponse valide de la lecture des horaires du déclencheur (chemin finissant par /schedules). */
+const HORAIRES_EN_SERVICE = JSON.stringify({ success: true, result: { schedules: [{ cron: "17 4 * * 1" }] } });
+
 /** Sorties enregistrées ; `surcharge` remplace la réponse d'une seule lecture. */
 function executeurEnregistre(surcharge: Partial<Record<Lecture, Partial<Reponse>>> = {}) {
   const lancees: CommandeLancee[] = [];
@@ -214,6 +217,7 @@ function executeurEnregistre(surcharge: Partial<Record<Lecture, Partial<Reponse>
   /** L'accès interroger (lecture HTTP des membres) : consigné comme une commande, rendu comme elle. */
   const interroger = (chemin: string): Promise<Reponse> => {
     lancees.push({ commande: "interroger", args: [chemin] });
+    if (chemin.endsWith("/schedules")) return Promise.resolve({ code: 0, stdout: HORAIRES_EN_SERVICE, stderr: "" });
     return Promise.resolve({ code: 0, stdout: REPONSES.membres, stderr: "", ...surcharge.membres });
   };
   return { executer, interroger, lancees };
@@ -583,6 +587,7 @@ describe("le geste inventaire — la clé d'accès de l'intégrateur (change 021
           },
           interroger: (chemin: string) => {
             interrogees.push(chemin);
+            if (chemin.endsWith("/schedules")) return Promise.resolve({ code: 0, stdout: HORAIRES_EN_SERVICE, stderr: "" });
             return Promise.resolve({ code: 0, stdout: REPONSES.membres, stderr: "", ...membres });
           },
           ecrire: (chemin: string, contenu: string) => {
@@ -617,9 +622,10 @@ describe("le geste inventaire — la clé d'accès de l'intégrateur (change 021
   it("SC-03a — la lecture des membres passe par l'accès interroger, sans la clé dans le chemin, et curl n'est plus lancé", async () => {
     const { resultat, lancees, interrogees } = await jouerAvecLaCle(CLE);
     expect(resultat.code).toBe(0);
-    expect(interrogees).toHaveLength(1);
-    expect(interrogees[0]).toContain(`/accounts/${INSTANCE.compteCloudflare}/members`);
-    expect(interrogees[0]).not.toContain(CLE);
+    const membres = interrogees.filter((c) => c.includes("/members"));
+    expect(membres).toHaveLength(1);
+    expect(membres[0]).toContain(`/accounts/${INSTANCE.compteCloudflare}/members`);
+    for (const c of interrogees) expect(c).not.toContain(CLE);
     expect(lancees.map((c) => c.commande)).not.toContain("sh");
     expect(lancees.map((c) => c.commande)).not.toContain("curl");
   });
@@ -695,4 +701,91 @@ describe("la lecture des membres par l'outil — la clé part dans l'en-tête (c
     const { retour } = await interrogerAvec(() => Promise.reject(new Error("réseau")));
     expect(retour).toEqual({ code: 1, stdout: "", stderr: "lecture impossible" });
   });
+});
+
+describe("le geste inventaire — l'horaire du déclencheur en service (change 021, ticket 04)", () => {
+  const CHEMIN_DES_HORAIRES = `/accounts/${INSTANCE.compteCloudflare}/workers/scripts/colibri-cms/schedules`;
+
+  function horaires(...crons: string[]): string {
+    return JSON.stringify({ success: true, result: { schedules: crons.map((cron) => ({ cron })) } });
+  }
+
+  /** Joue le geste ; `lecture` est la réponse rendue à la lecture des horaires, les autres lectures sont enregistrées. */
+  async function jouerAvecHoraires(lecture: Partial<Reponse>) {
+    const { inventaire } = (await import("../../scripts/livraison.mjs")) as { inventaire: Geste };
+    const { executer, interroger: interrogerMembres } = executeurEnregistre();
+    const interrogees: string[] = [];
+    const ecritures: { chemin: string; contenu: string }[] = [];
+    const erreurs: string[] = [];
+    const resultat = await avecCleFactice(() =>
+      inventaire(
+        "/depot",
+        ADRESSE_DU_CLIENT,
+        {
+          lire: () => Promise.resolve(JSON.stringify(INSTANCE)),
+          executer,
+          interroger: (chemin: string) => {
+            interrogees.push(chemin);
+            if (chemin.endsWith("/schedules")) {
+              return Promise.resolve({ code: 0, stdout: "", stderr: "", ...lecture });
+            }
+            return interrogerMembres(chemin);
+          },
+          ecrire: (chemin: string, contenu: string) => {
+            ecritures.push({ chemin, contenu });
+            return Promise.resolve();
+          },
+          maintenant: () => new Date("2026-11-24T10:00:00Z"),
+        },
+        { log: () => undefined, error: (m: string) => erreurs.push(m) },
+      ),
+    );
+    return { resultat, interrogees, ecritures, erreurs };
+  }
+
+  it("SC-04a — l'horaire du déclencheur en service, tel que rendu pour le compte du fichier d'instance, entre dans l'inventaire", async () => {
+    const { resultat, interrogees, ecritures } = await jouerAvecHoraires({ stdout: horaires("17 4 * * 1") });
+    expect(resultat.code).toBe(0);
+    expect(interrogees).toContain(CHEMIN_DES_HORAIRES);
+    expect(ecritures).toHaveLength(1);
+    const ligne = ligneDe(ecritures[0].contenu, "Déclencheur");
+    expect(ligne).toContain("17 4 * * 1");
+    expect(ligne).not.toMatch(/non relevé/);
+  });
+
+  it("SC-04a — plusieurs horaires en service sont tous écrits tels que rendus", async () => {
+    const { ecritures } = await jouerAvecHoraires({ stdout: horaires("17 4 * * 1", "0 6 * * 3") });
+    const ligne = ligneDe(ecritures[0].contenu, "Déclencheur");
+    expect(ligne).toContain("17 4 * * 1");
+    expect(ligne).toContain("0 6 * * 3");
+  });
+
+  it("SC-04b — aucun déclencheur en service : l'inventaire le dit, sans « non relevé »", async () => {
+    const { resultat, ecritures } = await jouerAvecHoraires({ stdout: horaires() });
+    expect(resultat.code).toBe(0);
+    const ligne = ligneDe(ecritures[0].contenu, "Déclencheur");
+    expect(ligne).toMatch(/aucun déclencheur n'est en service/);
+    expect(ligne).not.toMatch(/non relevé/);
+  });
+
+  const ECHECS: [string, Partial<Reponse>][] = [
+    ["la lecture échoue (code non nul)", { code: 1, stdout: "", stderr: "HTTP 403" }],
+    ["la réponse n'est pas du JSON", { stdout: "<html>pas du JSON</html>" }],
+    ["success vaut false", { stdout: JSON.stringify({ success: false, result: { schedules: [] } }) }],
+    ["result n'a pas de schedules", { stdout: JSON.stringify({ success: true, result: {} }) }],
+    [
+      "un horaire n'a pas de cron",
+      { stdout: JSON.stringify({ success: true, result: { schedules: [{ created_on: "2026-01-01" }] } }) },
+    ],
+  ];
+
+  for (const [cas, lecture] of ECHECS) {
+    it(`SC-04c — ${cas} : le geste échoue en nommant la lecture et n'écrit aucun inventaire`, async () => {
+      const { resultat, ecritures, erreurs } = await jouerAvecHoraires(lecture);
+      expect(resultat.code).toBe(1);
+      expect(ecritures).toHaveLength(0);
+      expect(erreurs.join("\n")).toMatch(/déclencheur/i);
+      expect(erreurs.join("\n")).toMatch(/n'a pas été écrit/);
+    });
+  }
 });
