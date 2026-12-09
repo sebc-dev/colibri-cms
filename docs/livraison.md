@@ -159,9 +159,9 @@ La sortie doit lister les deux noms avec le type `secret_text`. Une liste vide v
 ### 6. Inventaire, puis épreuve
 
 - *Intégrateur* : créer, dans **son propre** profil Cloudflare (My Profile → API Tokens), une clé limitée
-  au compte du client, avec trois permissions en lecture : « Account Settings », « Workers Scripts » et
-  « D1 ». Date de début au jour même, fin au lendemain. `inventaire` la lit dans la variable
-  `CLOUDFLARE_API_TOKEN`, et `wrangler` s'en sert alors pour toutes ses lectures. La déposer dans un
+  au compte du client, avec une permission en lecture : « Account Settings ». Date de début au jour même, fin au lendemain.
+  `inventaire` la lit dans la variable `CLOUDFLARE_API_TOKEN` et ne l'emploie que pour la lecture des membres
+  du compte ; `wrangler` et `gh` sont lancés sans elle (`wrangler` emploie sa connexion). La déposer dans un
   fichier lisible de lui seul, sans la faire passer par l'historique de commandes.
 - *Intégrateur* : `node scripts/livraison.mjs inventaire <dépôt> <adresse du client> --sortie <dossier>`, **avant** tout
   retrait. L'adresse est celle du client sur son compte Cloudflare : l'outil le reconnaît ainsi parmi les

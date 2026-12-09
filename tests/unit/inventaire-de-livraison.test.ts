@@ -5,7 +5,7 @@
  * l'exécuteur de commandes, doublé par des sorties enregistrées : la frontière
  * est mockée, pas la logique. Oracle : les lignes du fichier produit.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   ENTREES_DECLAREES,
   composerLInventaire,
@@ -186,7 +186,7 @@ interface Reponse {
 
 function lectureDe(commande: string, args: string[]): Lecture {
   if (commande === "gh") return "collaborateurs";
-  if (commande === "sh") return "membres";
+  if (commande === "interroger") return "membres";
   return args.includes("secret") ? "secrets" : "bases";
 }
 
@@ -211,7 +211,26 @@ function executeurEnregistre(surcharge: Partial<Record<Lecture, Partial<Reponse>
     const lecture = lectureDe(commande, args);
     return Promise.resolve({ code: 0, stdout: REPONSES[lecture], stderr: "", ...surcharge[lecture] });
   };
-  return { executer, lancees };
+  /** L'accès interroger (lecture HTTP des membres) : consigné comme une commande, rendu comme elle. */
+  const interroger = (chemin: string): Promise<Reponse> => {
+    lancees.push({ commande: "interroger", args: [chemin] });
+    return Promise.resolve({ code: 0, stdout: REPONSES.membres, stderr: "", ...surcharge.membres });
+  };
+  return { executer, interroger, lancees };
+}
+
+const CLE_FACTICE = "cle_Fake0000HarnaisAa";
+
+/** Pose une clé factice dans l'environnement du poste le temps du geste, puis la restitue. */
+async function avecCleFactice<T>(travail: () => Promise<T>): Promise<T> {
+  const memoire = globalThis.process.env.CLOUDFLARE_API_TOKEN;
+  globalThis.process.env.CLOUDFLARE_API_TOKEN = CLE_FACTICE;
+  try {
+    return await travail();
+  } finally {
+    if (memoire === undefined) delete globalThis.process.env.CLOUDFLARE_API_TOKEN;
+    else globalThis.process.env.CLOUDFLARE_API_TOKEN = memoire;
+  }
 }
 
 const INSTANCE = {
@@ -237,22 +256,25 @@ async function jouer(
   } = {},
 ) {
   const { inventaire } = (await import("../../scripts/livraison.mjs")) as { inventaire: Geste };
-  const { executer, lancees } = executeurEnregistre(options.surcharge);
+  const { executer, interroger, lancees } = executeurEnregistre(options.surcharge);
   const ecritures: { chemin: string; contenu: string }[] = [];
   const erreurs: string[] = [];
-  const resultat = await inventaire(
-    "/depot",
-    options.adresse ?? ADRESSE_DU_CLIENT,
-    {
-      lire: () => Promise.resolve(JSON.stringify(options.instance ?? INSTANCE)),
-      executer,
-      ecrire: (chemin: string, contenu: string) => {
-        ecritures.push({ chemin, contenu });
-        return Promise.resolve();
+  const resultat = await avecCleFactice(() =>
+    inventaire(
+      "/depot",
+      options.adresse ?? ADRESSE_DU_CLIENT,
+      {
+        lire: () => Promise.resolve(JSON.stringify(options.instance ?? INSTANCE)),
+        executer,
+        interroger,
+        ecrire: (chemin: string, contenu: string) => {
+          ecritures.push({ chemin, contenu });
+          return Promise.resolve();
+        },
+        maintenant: () => new Date("2026-11-24T10:00:00Z"),
       },
-      maintenant: () => new Date("2026-11-24T10:00:00Z"),
-    },
-    { log: () => undefined, error: (m: string) => erreurs.push(m) },
+      { log: () => undefined, error: (m: string) => erreurs.push(m) },
+    ),
   );
   return { resultat, ecritures, erreurs, lancees };
 }
@@ -344,11 +366,11 @@ describe("le geste inventaire de l'outil de livraison", () => {
         sortie: { log: (m: string) => void; error: (m: string) => void },
       ) => Promise<number>;
     };
-    const { executer, lancees } = executeurEnregistre();
+    const { executer, interroger, lancees } = executeurEnregistre();
     const erreurs: string[] = [];
     const code = await principal(
       ["inventaire", "/depot"],
-      { lire: () => Promise.resolve(JSON.stringify(INSTANCE)), executer, ecrire: () => Promise.resolve() },
+      { lire: () => Promise.resolve(JSON.stringify(INSTANCE)), executer, interroger, ecrire: () => Promise.resolve() },
       { log: () => undefined, error: (m: string) => erreurs.push(m) },
     );
     expect(code).toBe(2);
@@ -406,7 +428,7 @@ describe("le geste inventaire — l'emplacement désigné par --sortie (change 0
   const HORS_DEPOT = "/hors-de-tout-depot/livraison";
   const DANS_LE_CLONE = "/depot/sous-dossier";
   const AUTRE_DEPOT = "/ailleurs/produit/docs";
-  const LECTURES_PLATEFORME = ["wrangler", "gh", "sh"];
+  const LECTURES_PLATEFORME = ["wrangler", "gh", "interroger"];
 
   /** Réponse de git à « ce dossier est-il dans un arbre versionné ? » */
   type ReponseGit = Partial<Reponse>;
@@ -430,7 +452,7 @@ describe("le geste inventaire — l'emplacement désigné par --sortie (change 0
         sortie: { log: (m: string) => void; error: (m: string) => void },
       ) => Promise<number>;
     };
-    const { executer: executerPlateforme, lancees } = executeurEnregistre();
+    const { executer: executerPlateforme, interroger, lancees } = executeurEnregistre();
     const executer = (commande: string, args: string[]): Promise<Reponse> => {
       if (commande === "git") {
         lancees.push({ commande, args });
@@ -440,18 +462,21 @@ describe("le geste inventaire — l'emplacement désigné par --sortie (change 0
     };
     const ecritures: { chemin: string; contenu: string }[] = [];
     const erreurs: string[] = [];
-    const code = await principal(
-      argv,
-      {
-        lire: () => Promise.resolve(JSON.stringify(INSTANCE)),
-        executer,
-        ecrire: (chemin: string, contenu: string) => {
-          ecritures.push({ chemin, contenu });
-          return Promise.resolve();
+    const code = await avecCleFactice(() =>
+      principal(
+        argv,
+        {
+          lire: () => Promise.resolve(JSON.stringify(INSTANCE)),
+          executer,
+          interroger,
+          ecrire: (chemin: string, contenu: string) => {
+            ecritures.push({ chemin, contenu });
+            return Promise.resolve();
+          },
+          maintenant: () => new Date("2026-11-24T10:00:00Z"),
         },
-        maintenant: () => new Date("2026-11-24T10:00:00Z"),
-      },
-      { log: () => undefined, error: (m: string) => erreurs.push(m) },
+        { log: () => undefined, error: (m: string) => erreurs.push(m) },
+      ),
     );
     const plateforme = lancees.filter((c) => LECTURES_PLATEFORME.includes(c.commande));
     return { code, ecritures, erreurs, lancees, plateforme };
@@ -525,5 +550,149 @@ describe("le geste inventaire — l'emplacement désigné par --sortie (change 0
     expect(ecritures).toHaveLength(0);
     expect(lancees).toHaveLength(0);
     expect(erreurs.join("\n")).toContain("inventaire <dépôt> <adresse du client> --sortie <dossier>");
+  });
+});
+
+describe("le geste inventaire — la clé d'accès de l'intégrateur (change 021, ticket 03)", () => {
+  const CLE = "cle_Qw93ZxCvBn55MkLpOi";
+  type Environnement = Record<string, string | undefined>;
+  interface Lancee extends CommandeLancee {
+    env: Environnement;
+  }
+
+  /** Joue le geste avec la clé fournie (ou non) dans l'environnement du poste, et rend ce qui a été lancé. */
+  async function jouerAvecLaCle(cle: string | undefined, membres: Partial<Reponse> = {}) {
+    const { inventaire } = (await import("../../scripts/livraison.mjs")) as { inventaire: Geste };
+    const memoire = globalThis.process.env.CLOUDFLARE_API_TOKEN;
+    if (cle === undefined) delete globalThis.process.env.CLOUDFLARE_API_TOKEN;
+    else globalThis.process.env.CLOUDFLARE_API_TOKEN = cle;
+    const lancees: Lancee[] = [];
+    const interrogees: string[] = [];
+    const ecritures: { chemin: string; contenu: string }[] = [];
+    const erreurs: string[] = [];
+    try {
+      const resultat = await inventaire(
+        "/depot",
+        ADRESSE_DU_CLIENT,
+        {
+          lire: () => Promise.resolve(JSON.stringify(INSTANCE)),
+          executer: (commande: string, args: string[], env: Environnement) => {
+            lancees.push({ commande, args, env });
+            const lecture = lectureDe(commande, args);
+            return Promise.resolve({ code: 0, stdout: REPONSES[lecture], stderr: "" });
+          },
+          interroger: (chemin: string) => {
+            interrogees.push(chemin);
+            return Promise.resolve({ code: 0, stdout: REPONSES.membres, stderr: "", ...membres });
+          },
+          ecrire: (chemin: string, contenu: string) => {
+            ecritures.push({ chemin, contenu });
+            return Promise.resolve();
+          },
+          maintenant: () => new Date("2026-11-24T10:00:00Z"),
+        },
+        { log: () => undefined, error: (m: string) => erreurs.push(m) },
+      );
+      return { resultat, lancees, interrogees, ecritures, erreurs };
+    } finally {
+      if (memoire === undefined) delete globalThis.process.env.CLOUDFLARE_API_TOKEN;
+      else globalThis.process.env.CLOUDFLARE_API_TOKEN = memoire;
+    }
+  }
+
+  it("SC-03a — wrangler et gh partent sans la clé dans leur environnement, et aucune commande ne la porte en argument", async () => {
+    const { resultat, lancees } = await jouerAvecLaCle(CLE);
+    expect(resultat.code).toBe(0);
+    const plateforme = lancees.filter((c) => c.commande === "wrangler" || c.commande === "gh");
+    expect(plateforme.length).toBeGreaterThanOrEqual(3);
+    for (const c of plateforme) {
+      // La variable est nommée avec la valeur undefined : elle est retirée de l'environnement hérité.
+      expect("CLOUDFLARE_API_TOKEN" in c.env, `${c.commande} retire la clé`).toBe(true)
+      expect(c.env.CLOUDFLARE_API_TOKEN, `${c.commande} ${c.args.join(" ")}`).toBeUndefined();
+      expect(Object.values(c.env)).not.toContain(CLE);
+    }
+    for (const c of lancees) expect(c.args.join(" ")).not.toContain(CLE);
+  });
+
+  it("SC-03a — la lecture des membres passe par l'accès interroger, sans la clé dans le chemin, et curl n'est plus lancé", async () => {
+    const { resultat, lancees, interrogees } = await jouerAvecLaCle(CLE);
+    expect(resultat.code).toBe(0);
+    expect(interrogees).toHaveLength(1);
+    expect(interrogees[0]).toContain(`/accounts/${INSTANCE.compteCloudflare}/members`);
+    expect(interrogees[0]).not.toContain(CLE);
+    expect(lancees.map((c) => c.commande)).not.toContain("sh");
+    expect(lancees.map((c) => c.commande)).not.toContain("curl");
+  });
+
+  it("SC-03a — les membres relevés par interroger entrent dans l'inventaire écrit", async () => {
+    const { ecritures } = await jouerAvecLaCle(CLE);
+    expect(ecritures).toHaveLength(1);
+    expect(ecritures[0].contenu).toContain(MEMBRE_TIERS);
+    expect(ecritures[0].contenu).not.toContain(CLE);
+  });
+
+  it("SC-03a — clé absente : l'inventaire échoue en le disant, avant toute lecture, sans rien écrire", async () => {
+    const { resultat, lancees, interrogees, ecritures, erreurs } = await jouerAvecLaCle(undefined);
+    expect(resultat.code).toBe(1);
+    expect(lancees).toHaveLength(0);
+    expect(interrogees).toHaveLength(0);
+    expect(ecritures).toHaveLength(0);
+    expect(erreurs.join("\n")).toMatch(/CLOUDFLARE_API_TOKEN/);
+  });
+
+  it("SC-03a — membres en échec : aucun inventaire écrit, et le message ne reprend pas la clé", async () => {
+    const { resultat, ecritures, erreurs } = await jouerAvecLaCle(CLE, { code: 1, stdout: "", stderr: `401 ${CLE}` });
+    expect(resultat.code).toBe(1);
+    expect(ecritures).toHaveLength(0);
+    expect(erreurs.join("\n")).toMatch(/membres du compte/);
+    expect(erreurs.join("\n")).not.toContain(CLE);
+  });
+});
+
+/** La vraie lecture HTTP de l'outil (finding coverage-F-1 de la review du ticket 03) : seul `fetch` est doublé. */
+describe("la lecture des membres par l'outil — la clé part dans l'en-tête (change 021, ticket 03)", () => {
+  type Interroger = (chemin: string) => Promise<{ code: number; stdout: string; stderr: string }>;
+
+  async function interrogerAvec(reponse: () => Promise<Response>) {
+    const { interroger } = (await import("../../scripts/livraison.mjs")) as { interroger: Interroger };
+    const appels: { adresse: string; autorisation: string | null }[] = [];
+    const espion = vi.spyOn(globalThis, "fetch").mockImplementation((adresse, options) => {
+      appels.push({
+        adresse: new Request(adresse).url,
+        autorisation: new Headers(options?.headers).get("Authorization"),
+      });
+      return reponse();
+    });
+    try {
+      const retour = await avecCleFactice(() => interroger("/accounts/compte_factice/members"));
+      return { retour, appels };
+    } finally {
+      espion.mockRestore();
+    }
+  }
+
+  it("SC-03a — la lecture des membres reçoit la clé dans l'en-tête Authorization", async () => {
+    const { retour, appels } = await interrogerAvec(() =>
+      Promise.resolve(new Response('{"result":[]}', { status: 200 })),
+    );
+    expect(appels).toEqual([
+      {
+        adresse: "https://api.cloudflare.com/client/v4/accounts/compte_factice/members",
+        autorisation: `Bearer ${CLE_FACTICE}`,
+      },
+    ]);
+    expect(retour).toEqual({ code: 0, stdout: '{"result":[]}', stderr: "" });
+  });
+
+  it("SC-03a — un refus de la plateforme rend un échec qui nomme le code HTTP sans reprendre la clé", async () => {
+    const { retour } = await interrogerAvec(() => Promise.resolve(new Response("refus", { status: 401 })));
+    expect(retour.code).toBe(1);
+    expect(retour.stderr).toContain("HTTP 401");
+    expect(retour.stderr).not.toContain(CLE_FACTICE);
+  });
+
+  it("SC-03a — une lecture qui n'aboutit pas rend un échec sans détail", async () => {
+    const { retour } = await interrogerAvec(() => Promise.reject(new Error("réseau")));
+    expect(retour).toEqual({ code: 1, stdout: "", stderr: "lecture impossible" });
   });
 });

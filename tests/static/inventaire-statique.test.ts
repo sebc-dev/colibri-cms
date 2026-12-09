@@ -65,4 +65,11 @@ describe("l'inventaire de livraison, contrôles statiques", () => {
     }
     expect(source).not.toMatch(/code_de_secours|secours|empreinte/i);
   });
+
+  it("SC-03a — l'outil de livraison ne lance plus curl et ne compose aucune commande portant la clé", () => {
+    const source = Object.values(OUTIL)[0];
+    expect(source, "scripts/livraison.mjs lisible").toBeDefined();
+    expect(source).not.toMatch(/\bcurl\b/);
+    expect(source).not.toMatch(/Bearer \$CLOUDFLARE_API_TOKEN/);
+  });
 });
