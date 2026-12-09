@@ -195,13 +195,13 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
     return { code: 1 };
   }
   if (typeof acces.interroger !== 'function') throw new TypeError('accès : « interroger » requis');
-  // wrangler et gh se lancent sans la clé (undefined retire la variable) : seule la lecture des membres l'emploie.
-  const env = { CLOUDFLARE_ACCOUNT_ID: compteCloudflare, CLOUDFLARE_API_TOKEN: undefined };
+  // wrangler et gh se lancent sans la clé (la composition de l'environnement la retire toujours) : seule la lecture des membres l'emploie.
+  const env = { CLOUDFLARE_ACCOUNT_ID: compteCloudflare };
   const secrets = await executer('wrangler', ['secret', 'list', '--format', 'json'], env);
   const bases = await executer('wrangler', ['d1', 'list', '--json'], env);
   const membres = await acces.interroger(`/accounts/${compteCloudflare}/members`);
   const horaires = await acces.interroger(`/accounts/${compteCloudflare}/workers/scripts/${NOM_DU_WORKER}/schedules`);
-  const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], { CLOUDFLARE_API_TOKEN: undefined });
+  const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], {});
   const lectures = [
     ['secrets posés', secrets, ['name'], 'wrangler'],
     ['bases', bases, ['name'], 'wrangler'],
@@ -570,8 +570,7 @@ async function lireLesAnciennesVersions(depot) {
   if (chemins.size === 0) return [];
   const versions = [];
   await new Promise((resolver, rejeter) => {
-    const environnement = { ...globalThis.process.env, ...env };
-    const enfant = spawn('git', ['-C', depot, '--no-replace-objects', 'cat-file', '--batch'], { env: environnement });
+    const enfant = spawn('git', ['-C', depot, '--no-replace-objects', 'cat-file', '--batch'], { env: environnementDeLaCommande(globalThis.process.env, env) });
     const ordre = [...chemins.keys()];
     let tampon = globalThis.Buffer.alloc(0);
     let indice = 0;
@@ -651,14 +650,23 @@ export function sortieDUnEchecDeLancement(e, stdout) {
   return { code: 1, stdout, stderr: String(e?.message), introuvable: e?.code === 'ENOENT' };
 }
 
+/**
+ * Environnement d'une commande lancée par l'outil : celui du poste, puis celui de l'appelant, sans les
+ * valeurs `undefined`, puis sans la clé d'accès de la personne qui livre — aucune commande ne la reçoit.
+ */
+export function environnementDeLaCommande(poste, appelant) {
+  const environnement = { ...poste, ...appelant };
+  for (const [nom, valeur] of Object.entries(environnement)) if (valeur === undefined) delete environnement[nom];
+  delete environnement.CLOUDFLARE_API_TOKEN;
+  return environnement;
+}
+
 /** Exécute une commande avec l'environnement courant surchargé par `env`. */
 async function lancerCommande(commande, args, env) {
   const { spawn } = await import('node:child_process');
   const aLancer = cheminDeLaCommande(commande, racineDuProduit(import.meta.url));
   return new Promise((resolve) => {
-    const environnement = { ...globalThis.process.env, ...env };
-    for (const [nom, valeur] of Object.entries(environnement)) if (valeur === undefined) delete environnement[nom];
-    const enfant = spawn(aLancer, args, { env: environnement });
+    const enfant = spawn(aLancer, args, { env: environnementDeLaCommande(globalThis.process.env, env) });
     let stdout = '';
     let stderr = '';
     enfant.stdout.on('data', (d) => (stdout += d));

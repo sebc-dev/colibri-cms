@@ -328,3 +328,56 @@ describe("contrôle des anciennes versions du dépôt du client", () => {
     expect(propre.sortie).not.toMatch(/anciennes? versions?/i);
   });
 });
+
+describe("la clé d'accès de la personne qui livre, jouée au banc (change 022, ticket 01)", () => {
+  interface Sortie {
+    readonly code: number | null;
+    readonly sortie: string;
+  }
+  interface CleDuControle {
+    readonly cle: string;
+    readonly sansFaux: Sortie;
+    readonly avecFaux: Sortie;
+    readonly releves: string[];
+  }
+  type AvecAutomatisation = Etat & { readonly automatisation?: string[] };
+
+  it("SC-01a — la préparation aboutit sur un poste où la clé est fournie, et l'automatisation locale enregistrée n'a pas reçu la clé", () => {
+    const { depots } = lire();
+    for (const [nom, depot] of Object.entries(depots)) {
+      const releve = (depot as AvecAutomatisation).automatisation ?? [];
+      expect(depot.geste.code, `dépôt ${nom} : la préparation doit aboutir`).toBe(0);
+      // Témoin : sans lui, l'absence de clé ne prouverait rien.
+      expect(releve.length, `dépôt ${nom} : l'automatisation locale doit avoir tourné`).toBeGreaterThan(0);
+      expect(releve.filter((ligne) => ligne !== 'cle=non'), `dépôt ${nom} : la clé est parvenue à l'automatisation`).toEqual([]);
+    }
+  });
+
+  const controle = (): CleDuControle => {
+    const consigne = lire() as Resultat & { cleDuControle?: CleDuControle };
+    expect(consigne.cleDuControle, 'relevé du faux git absent de resultat.json').toBeDefined();
+    if (consigne.cleDuControle === undefined) throw new Error('relevé du faux git absent de resultat.json');
+    return consigne.cleDuControle;
+  };
+
+  it("SC-01b — le contrôle d'instance, la clé fournie, ne la confie à aucune commande git lancée pour lire le dépôt, l'historique ou les anciennes versions", () => {
+    const { releves, cle } = controle();
+    // Témoins : la lecture des anciennes versions (flux) et celle de l'historique ont bien été relevées.
+    expect(releves.some((ligne) => ligne.includes('cat-file --batch')), 'lecture des anciennes versions non relevée').toBe(true);
+    expect(releves.some((ligne) => ligne.includes('ls-files')), 'lecture des fichiers versionnés non relevée').toBe(true);
+    expect(releves.filter((ligne) => !ligne.startsWith('cle=non ')), 'une commande a reçu la clé').toEqual([]);
+    expect(releves.join('\n')).not.toContain(cle);
+  });
+
+  it('SC-01b — le verdict du contrôle est le même avec et sans le faux git', () => {
+    const { sansFaux, avecFaux } = controle();
+    expect(avecFaux.code).toBe(sansFaux.code);
+    expect(avecFaux.sortie).toBe(sansFaux.sortie);
+  });
+
+  it("SC-01b — la clé factice n'apparaît dans la sortie d'aucun contrôle", () => {
+    const { sansFaux, avecFaux, cle } = controle();
+    expect(sansFaux.sortie).not.toContain(cle);
+    expect(avecFaux.sortie).not.toContain(cle);
+  });
+});
