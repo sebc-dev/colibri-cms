@@ -6,7 +6,8 @@
  * Valeurs fictives ; les valeurs à forme de clé sont composées à l'exécution.
  */
 import { describe, it, expect } from "vitest";
-import { controlerLesFichiersVersionnes } from "../../src/platform/instance/controle.ts";
+import { controlerLesFichiersVersionnes, controlerLHistorique } from "../../src/platform/instance/controle.ts";
+import { IDENTITE_DE_LIVRAISON } from "../../src/platform/instance/depot-du-client.ts";
 
 const INTEGRATEUR = "agence-fictive";
 const DOMAINE = "agence-fictive.example";
@@ -255,4 +256,204 @@ describe("contrôle d’instance — le geste controler <dépôt> --proscrire", 
       expect(verdict).toEqual({ code: 0, refus: [] });
     },
   );
+});
+
+/**
+ * Ticket 06 (021) — le contrôle refuse un identifiant désigné dans l'auteur, la personne qui a posé
+ * l'enregistrement ou le message d'un enregistrement de l'historique. Le jugement
+ * (`controlerLHistorique`) reçoit les enregistrements lus par l'accès `historique(dépôt)` ; accès doublé.
+ */
+interface Enregistrement {
+  identifiant: string;
+  auteurNom: string;
+  auteurAdresse: string;
+  poseurNom: string;
+  poseurAdresse: string;
+  message: string;
+}
+
+const NEUTRE = {
+  auteurNom: IDENTITE_DE_LIVRAISON.nom,
+  auteurAdresse: IDENTITE_DE_LIVRAISON.adresse,
+  poseurNom: IDENTITE_DE_LIVRAISON.nom,
+  poseurAdresse: IDENTITE_DE_LIVRAISON.adresse,
+};
+
+function enregistrement(identifiant: string, surcharge: Partial<Enregistrement> = {}): Enregistrement {
+  return { identifiant, ...NEUTRE, message: "Préparation du dépôt", ...surcharge };
+}
+
+describe("contrôle d’instance — l’historique", () => {
+  it.each<[string, Partial<Enregistrement>, string]>([
+    ["le nom de l’auteur", { auteurNom: `Jean ${INTEGRATEUR}` }, "auteur"],
+    ["l’adresse de l’auteur", { auteurAdresse: `jean@${DOMAINE}` }, "auteur"],
+    ["le nom de la personne qui l’a posé", { poseurNom: `Jean ${INTEGRATEUR}` }, "posé"],
+    ["l’adresse de la personne qui l’a posé", { poseurAdresse: `jean@${DOMAINE}` }, "posé"],
+  ])("SC-06a — un identifiant dans %s refuse, enregistrement et identifiant désignés", (_lieu, surcharge, endroit) => {
+    const proscrit = "auteurNom" in surcharge || "poseurNom" in surcharge ? INTEGRATEUR : DOMAINE;
+    const refus = controlerLHistorique([enregistrement("abc1234"), enregistrement("def5678", surcharge)], [proscrit]);
+    expect(refus).toHaveLength(1);
+    expect(refus[0]?.champ).toContain("historique");
+    expect(refus[0]?.champ).toContain("def5678");
+    expect(refus[0]?.motif).toContain(proscrit);
+    expect(refus[0]?.motif).toContain(endroit);
+    expect(messages(refus)).not.toContain("abc1234");
+  });
+
+  it("SC-06b — un identifiant dans le message refuse, enregistrement et identifiant désignés", () => {
+    const refus = controlerLHistorique(
+      [enregistrement("abc1234", { message: `Merci à ${INTEGRATEUR} pour la mise en place` })],
+      [INTEGRATEUR],
+    );
+    expect(refus).toHaveLength(1);
+    expect(refus[0]?.champ).toContain("historique");
+    expect(refus[0]?.champ).toContain("abc1234");
+    expect(refus[0]?.motif).toContain(INTEGRATEUR);
+    expect(refus[0]?.motif).toContain("message");
+  });
+
+  it("SC-06b — le refus ne recopie aucun contenu de l’historique (séquence d’échappement du message)", () => {
+    const message = `\u001b]0;titre piégé\u0007 ${INTEGRATEUR} suite`;
+    const refus = controlerLHistorique([enregistrement("abc1234", { message })], [INTEGRATEUR]);
+    expect(refus).toHaveLength(1);
+    const sortie = messages(refus);
+    expect(sortie).not.toContain("\u001b");
+    expect(sortie).not.toContain("titre piégé");
+    expect(sortie).not.toContain("suite");
+  });
+
+  it("SC-06c — un enregistrement de la branche des images seul porte l’identifiant : refus qui le désigne", () => {
+    // L'accès `git log --all` rend les enregistrements de toutes les branches, images comprises.
+    const refus = controlerLHistorique(
+      [enregistrement("aaa1111"), enregistrement("bbb2222"), enregistrement("img3333", { auteurAdresse: `x@${DOMAINE}` })],
+      [DOMAINE],
+    );
+    expect(refus).toHaveLength(1);
+    expect(refus[0]?.champ).toContain("img3333");
+  });
+
+  it("SC-06d — l’identifiant dans l’auteur avec une autre casse refuse de la même façon", () => {
+    const refus = controlerLHistorique(
+      [enregistrement("abc1234", { auteurNom: INTEGRATEUR.toUpperCase() })],
+      [INTEGRATEUR],
+    );
+    expect(refus).toHaveLength(1);
+    expect(refus[0]?.champ).toContain("abc1234");
+    expect(refus[0]?.motif).toContain(INTEGRATEUR);
+  });
+
+  it("SC-06d — la casse du proscrit désigné est indifférente ; le refus le rend tel que reçu", () => {
+    const refus = controlerLHistorique(
+      [enregistrement("abc1234", { auteurNom: INTEGRATEUR })],
+      [INTEGRATEUR.toUpperCase()],
+    );
+    expect(refus).toHaveLength(1);
+    expect(refus[0]?.motif).toContain(INTEGRATEUR.toUpperCase());
+  });
+
+  it("SC-06e — enregistrements à l’identité neutre, identifiants absents : aucun refus", () => {
+    const refus = controlerLHistorique(
+      [enregistrement("abc1234"), enregistrement("def5678", { message: "Publication" })],
+      [INTEGRATEUR, DOMAINE],
+    );
+    expect(refus).toEqual([]);
+  });
+
+  it("SC-06e — historique vide (dépôt sans enregistrement) : aucun refus", () => {
+    expect(controlerLHistorique([], [INTEGRATEUR])).toEqual([]);
+  });
+
+  it("SC-06e — liste de proscrits vide : aucun refus", () => {
+    expect(controlerLHistorique([enregistrement("abc1234", { auteurNom: INTEGRATEUR })], [])).toEqual([]);
+  });
+});
+
+describe("contrôle d’instance — le geste lit l’historique", () => {
+  function avecHistorique(historique: () => unknown) {
+    const depot = depotEnMemoire({ "instance.json": instance, "README.md": "Un site vitrine.\n" });
+    const ecritures: string[] = [];
+    const appels: string[] = [];
+    const acces: Acces = {
+      ...depot.acces,
+      historique: (...args) => {
+        appels.push(args.join(" "));
+        return historique();
+      },
+      ecrire: (chemin) => ecritures.push(chemin),
+      executer: (commande) => ecritures.push(commande),
+    };
+    return { ...depot, acces, ecritures, appels };
+  }
+
+  it("SC-06a — le geste échoue (code 1) en désignant l’enregistrement et l’identifiant de l’auteur", async () => {
+    const { principal } = await livraison();
+    const { acces, sortie, erreurs, appels } = avecHistorique(() => [
+      enregistrement("abc1234", { auteurNom: `Jean ${INTEGRATEUR}` }),
+    ]);
+
+    const code = await principal(["controler", "/depot", "--proscrire", INTEGRATEUR], acces, sortie);
+
+    expect(code).toBe(1);
+    expect(appels).toEqual(["/depot"]);
+    expect(erreurs.join("\n")).toContain("abc1234");
+    expect(erreurs.join("\n")).toContain(INTEGRATEUR);
+  });
+
+  it("SC-06b — le geste échoue (code 1) quand seul le message porte l’identifiant", async () => {
+    const { principal } = await livraison();
+    const { acces, sortie, erreurs } = avecHistorique(() => [
+      enregistrement("abc1234", { message: `par ${INTEGRATEUR}` }),
+    ]);
+
+    const code = await principal(["controler", "/depot", "--proscrire", INTEGRATEUR], acces, sortie);
+
+    expect(code).toBe(1);
+    expect(erreurs.join("\n")).toContain("abc1234");
+  });
+
+  it("SC-06e — historique à l’identité neutre, identifiants absents : le geste rend 0", async () => {
+    const { principal } = await livraison();
+    const { acces, sortie, erreurs } = avecHistorique(() => [enregistrement("abc1234")]);
+
+    const code = await principal(["controler", "/depot", "--proscrire", `${INTEGRATEUR},${DOMAINE}`], acces, sortie);
+
+    expect(code).toBe(0);
+    expect(erreurs).toEqual([]);
+  });
+
+  it.each<[string, () => unknown]>([
+    ["lecture qui échoue", () => {
+      throw new Error("git log a échoué");
+    }],
+    ["lecture rejetée", () => Promise.reject(new Error("git log a échoué"))],
+  ])("SC-06f — historique illisible (%s) : le contrôle échoue en le disant, sans le tenir pour propre", async (_nom, historique) => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = avecHistorique(historique);
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(verdict.refus.some((r) => r.champ.includes("historique"))).toBe(true);
+    expect(erreurs.join("\n").toLowerCase()).toContain("historique");
+    expect(erreurs.join("\n")).not.toContain("git log a échoué");
+  });
+
+  it("SC-06g — que le contrôle refuse ou non, aucune écriture n’est demandée à l’enveloppe", async () => {
+    const { controler } = await livraison();
+    for (const enregistrements of [[enregistrement("abc1234")], [enregistrement("abc1234", { message: INTEGRATEUR })]]) {
+      const { acces, sortie, ecritures } = avecHistorique(() => enregistrements);
+      await controler("/depot", acces, sortie, [INTEGRATEUR]);
+      expect(ecritures).toEqual([]);
+    }
+  });
+
+  it("l’historique n’est lu que si --proscrire est donné", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, appels } = avecHistorique(() => [enregistrement("abc1234", { message: INTEGRATEUR })]);
+
+    const verdict = await controler("/depot", acces, sortie, []);
+
+    expect(appels).toEqual([]);
+    expect(verdict.code).toBe(0);
+  });
 });
