@@ -9,6 +9,9 @@ import { jugerLePremierSemis } from '../auth/premier-semis.ts';
 
 export const NOM_DE_LA_BASE = 'colibri';
 
+/** Nom du Worker du site dans le compte du client (le `name` de wrangler.astro.jsonc). */
+export const NOM_DU_WORKER = 'colibri-cms';
+
 export interface SortieDeCommande {
   code: number;
   stdout: string;

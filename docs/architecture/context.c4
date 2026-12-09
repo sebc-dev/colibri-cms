@@ -65,6 +65,8 @@ model {
   integrateur -> github 'prépare le dépôt du client, en collaborateur retiré à la livraison'
   // trace : scripts/livraison.mjs — base (crée la base), semer (src/platform/auth/premier-semis.ts) ; accès de membre du compte, retiré à la livraison
   integrateur -> colibri-cms.d1 'crée la base et sème la première adresse autorisée, en membre retiré à la livraison'
+  // trace : scripts/livraison.mjs — inventaire (membres du compte, horaire du déclencheur) ; accès de membre du compte, retiré à la livraison
+  integrateur -> colibri-cms.worker 'relève l\'inventaire de livraison (noms des clés, déclencheur), en membre retiré à la livraison'
 }
 
 views {

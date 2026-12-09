@@ -65,7 +65,8 @@ export interface Observations {
   secretsPoses: string[];
   /** Nom de la base rattachée, ou null. */
   base: string | null;
-  declencheur: string | null;
+  /** Horaire(s) du déclencheur en service, tels que rendus par la plateforme ; liste vide = aucun. */
+  declencheur: string | readonly string[];
   domaine: string | null;
   /** Nom du compte du client sur le dépôt (jamais comparé aux membres du compte de la plateforme). */
   client: string;
@@ -104,6 +105,7 @@ export function composerLInventaire(
   const connus = new Set(entrees.map((e) => e.nom));
   const poses = new Set(obs.secretsPoses);
   const liaisons = new Set(obs.liaisons ?? []);
+  const horaires = typeof obs.declencheur === 'string' ? [obs.declencheur] : obs.declencheur;
   const sortie: string[] = [
     `# Inventaire de livraison — ${jour}`,
     '',
@@ -128,7 +130,10 @@ export function composerLInventaire(
     '## Valeurs observées',
     '',
     ligne('Domaine', obs.domaine ?? 'non relevé'),
-    ligne('Déclencheur', obs.declencheur ?? 'non relevé'),
+    ligne(
+      'Déclencheur',
+      horaires.length === 0 ? "aucun déclencheur n'est en service" : horaires.join(', '),
+    ),
     ligne('Base rattachée', obs.base ?? 'aucune'),
     '',
     '## Personnes avec accès',

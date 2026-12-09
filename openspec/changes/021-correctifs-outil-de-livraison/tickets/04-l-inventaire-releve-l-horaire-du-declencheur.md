@@ -51,6 +51,6 @@ l'horaire en jour et heure lisibles ; corriger l'horaire.
 
 ## Critères
 
-- [ ] L'inventaire produit sur une instance dont le déclencheur hebdomadaire est en service porte l'horaire de ce déclencheur, tel que la plateforme le rend pour le compte du fichier d'instance   (SC-04a)
-- [ ] L'inventaire produit sur une instance qui n'a aucun déclencheur en service dit qu'aucun déclencheur n'est en service   (SC-04b)
-- [ ] Quand la lecture de l'horaire du déclencheur échoue ou rend une réponse illisible, le geste échoue en nommant cette lecture et aucun inventaire n'est écrit   (SC-04c)
+- [x] L'inventaire produit sur une instance dont le déclencheur hebdomadaire est en service porte l'horaire de ce déclencheur, tel que la plateforme le rend pour le compte du fichier d'instance   (SC-04a)
+- [x] L'inventaire produit sur une instance qui n'a aucun déclencheur en service dit qu'aucun déclencheur n'est en service   (SC-04b)
+- [x] Quand la lecture de l'horaire du déclencheur échoue ou rend une réponse illisible, le geste échoue en nommant cette lecture et aucun inventaire n'est écrit   (SC-04c)
