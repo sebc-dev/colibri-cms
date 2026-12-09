@@ -5,7 +5,7 @@
  * l'exécuteur de commandes, doublé par des sorties enregistrées : la frontière
  * est mockée, pas la logique. Oracle : les lignes du fichier produit.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   ENTREES_DECLAREES,
   composerLInventaire,
@@ -646,5 +646,53 @@ describe("le geste inventaire — la clé d'accès de l'intégrateur (change 021
     expect(ecritures).toHaveLength(0);
     expect(erreurs.join("\n")).toMatch(/membres du compte/);
     expect(erreurs.join("\n")).not.toContain(CLE);
+  });
+});
+
+/** La vraie lecture HTTP de l'outil (finding coverage-F-1 de la review du ticket 03) : seul `fetch` est doublé. */
+describe("la lecture des membres par l'outil — la clé part dans l'en-tête (change 021, ticket 03)", () => {
+  type Interroger = (chemin: string) => Promise<{ code: number; stdout: string; stderr: string }>;
+
+  async function interrogerAvec(reponse: () => Promise<Response>) {
+    const { interroger } = (await import("../../scripts/livraison.mjs")) as { interroger: Interroger };
+    const appels: { adresse: string; autorisation: string | null }[] = [];
+    const espion = vi.spyOn(globalThis, "fetch").mockImplementation((adresse, options) => {
+      appels.push({
+        adresse: new Request(adresse).url,
+        autorisation: new Headers(options?.headers).get("Authorization"),
+      });
+      return reponse();
+    });
+    try {
+      const retour = await avecCleFactice(() => interroger("/accounts/compte_factice/members"));
+      return { retour, appels };
+    } finally {
+      espion.mockRestore();
+    }
+  }
+
+  it("SC-03a — la lecture des membres reçoit la clé dans l'en-tête Authorization", async () => {
+    const { retour, appels } = await interrogerAvec(() =>
+      Promise.resolve(new Response('{"result":[]}', { status: 200 })),
+    );
+    expect(appels).toEqual([
+      {
+        adresse: "https://api.cloudflare.com/client/v4/accounts/compte_factice/members",
+        autorisation: `Bearer ${CLE_FACTICE}`,
+      },
+    ]);
+    expect(retour).toEqual({ code: 0, stdout: '{"result":[]}', stderr: "" });
+  });
+
+  it("SC-03a — un refus de la plateforme rend un échec qui nomme le code HTTP sans reprendre la clé", async () => {
+    const { retour } = await interrogerAvec(() => Promise.resolve(new Response("refus", { status: 401 })));
+    expect(retour.code).toBe(1);
+    expect(retour.stderr).toContain("HTTP 401");
+    expect(retour.stderr).not.toContain(CLE_FACTICE);
+  });
+
+  it("SC-03a — une lecture qui n'aboutit pas rend un échec sans détail", async () => {
+    const { retour } = await interrogerAvec(() => Promise.reject(new Error("réseau")));
+    expect(retour).toEqual({ code: 1, stdout: "", stderr: "lecture impossible" });
   });
 });

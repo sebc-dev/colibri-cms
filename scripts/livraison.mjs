@@ -521,7 +521,7 @@ async function lancerCommande(commande, args, env) {
 }
 
 /** Lecture HTTP de l'API de la plateforme depuis ce processus : la clé n'est ni argument ni environnement d'une commande. */
-async function interroger(chemin) {
+export async function interroger(chemin) {
   try {
     const reponse = await globalThis.fetch(`https://api.cloudflare.com/client/v4${chemin}`, {
       headers: { Authorization: `Bearer ${globalThis.process.env.CLOUDFLARE_API_TOKEN ?? ''}` },
