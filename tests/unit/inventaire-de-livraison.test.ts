@@ -525,6 +525,27 @@ describe("le geste inventaire — l'emplacement désigné par --sortie (change 0
     expect(erreurs.join("\n")).toMatch(/dépôt/);
   });
 
+  const REPONSES_INDECISES: [string, ReponseGit, RegExp][] = [
+    ["git est introuvable", { code: 1, stdout: "", stderr: "spawn git ENOENT", introuvable: true }, /« git » est introuvable/],
+    [
+      "git refuse un dépôt au propriétaire douteux",
+      { code: 128, stdout: "", stderr: "fatal: detected dubious ownership in repository at '/x'" },
+      /dubious ownership/,
+    ],
+    ["git n'a pas le droit de lire le dossier", { code: 128, stdout: "", stderr: "fatal: Permission denied" }, /Permission denied/],
+    ["git répond sans dire où est le dossier", { code: 0, stdout: "", stderr: "" }, /git/],
+  ];
+
+  for (const [cas, reponse, attendu] of REPONSES_INDECISES) {
+    it(`SC-02c — ${cas} : l'emplacement n'est pas tenu pour hors dépôt, rien d'écrit, aucune lecture vers la plateforme`, async () => {
+      const { code, ecritures, erreurs, plateforme } = await jouerEnLigneDeCommande(appel(HORS_DEPOT), reponse);
+      expect(code).toBe(1);
+      expect(ecritures).toHaveLength(0);
+      expect(plateforme).toHaveLength(0);
+      expect(erreurs.join("\n")).toMatch(attendu);
+    });
+  }
+
   it("SC-02c — un emplacement inexistant est refusé en le disant, rien d'écrit", async () => {
     const { code, ecritures, erreurs, plateforme } = await jouerEnLigneDeCommande(appel("/inexistant"), INEXISTANT);
     expect(code).not.toBe(0);
@@ -777,6 +798,7 @@ describe("le geste inventaire — l'horaire du déclencheur en service (change 0
       "un horaire n'a pas de cron",
       { stdout: JSON.stringify({ success: true, result: { schedules: [{ created_on: "2026-01-01" }] } }) },
     ],
+    ["un horaire a un cron vide", { stdout: JSON.stringify({ success: true, result: { schedules: [{ cron: "" }] } }) }],
   ];
 
   for (const [cas, lecture] of ECHECS) {

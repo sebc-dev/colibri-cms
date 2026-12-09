@@ -618,6 +618,23 @@ describe("contrôle d’instance — le geste lit les anciennes versions", () =>
     }
   });
 
+  it("SC-07d — un chemin qui porte une séquence d’échappement sort échappé, jamais recopié tel quel", async () => {
+    const { controler } = await livraison();
+    const versions = [{ chemin: "a\u001b[2Jb.yml", texte: `jeton: ${VALEUR_DE_CLE}\n` }];
+    const { acces, sortie, erreurs } = avecAnciennes(() => versions);
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    const sortieErreurs = erreurs.join("\n");
+    expect(sortieErreurs).not.toContain("\u001b");
+    expect(sortieErreurs).toContain("a\\x1b[2Jb.yml");
+    const refus = controlerLesAnciennesVersions(versions, [INTEGRATEUR]);
+    expect(refus).toHaveLength(1);
+    expect(refus[0]?.champ).not.toContain("\u001b");
+    expect(refus[0]?.champ).toContain("a\\x1b[2Jb.yml");
+  });
+
   it("SC-07e — sans identifiant désigné, les anciennes versions sont tout de même lues et une clé refuse", async () => {
     const { controler } = await livraison();
     const { acces, sortie, erreurs, appels } = avecAnciennes(() => [

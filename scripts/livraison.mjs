@@ -646,6 +646,11 @@ export function cheminDeLaCommande(commande, racine) {
   return commande === 'wrangler' ? join(racine, 'node_modules', '.bin', 'wrangler') : commande;
 }
 
+/** Une commande qui n'a pas pu être lancée : seule l'absence du binaire (ENOENT) la dit introuvable. */
+export function sortieDUnEchecDeLancement(e, stdout) {
+  return { code: 1, stdout, stderr: String(e?.message), introuvable: e?.code === 'ENOENT' };
+}
+
 /** Exécute une commande avec l'environnement courant surchargé par `env`. */
 async function lancerCommande(commande, args, env) {
   const { spawn } = await import('node:child_process');
@@ -658,7 +663,7 @@ async function lancerCommande(commande, args, env) {
     let stderr = '';
     enfant.stdout.on('data', (d) => (stdout += d));
     enfant.stderr.on('data', (d) => (stderr += d));
-    enfant.on('error', (e) => resolve({ code: 1, stdout, stderr: String(e.message), introuvable: e?.code === 'ENOENT' }));
+    enfant.on('error', (e) => resolve(sortieDUnEchecDeLancement(e, stdout)));
     enfant.on('close', (code) => resolve({ code: code ?? 1, stdout, stderr }));
   });
 }

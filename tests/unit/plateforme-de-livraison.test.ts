@@ -277,8 +277,26 @@ describe("livraison — la commande de la plateforme, trouvée dans le clone du 
     return (await import("../../scripts/livraison.mjs")) as unknown as {
       cheminDeLaCommande: (commande: string, racineDuProduit: string) => string;
       racineDuProduit: (urlDuModule: string) => string;
+      sortieDUnEchecDeLancement: (
+        e: { code?: string; message?: string },
+        stdout: string,
+      ) => { code: number; stdout: string; stderr: string; introuvable: boolean };
     };
   }
+
+  it("SC-01b — un échec de lancement ENOENT est marqué introuvable, une autre erreur ne l'est pas", async () => {
+    const { sortieDUnEchecDeLancement } = await outils();
+    expect(sortieDUnEchecDeLancement({ code: "ENOENT", message: "spawn wrangler ENOENT" }, "")).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "spawn wrangler ENOENT",
+      introuvable: true,
+    });
+    const refusee = sortieDUnEchecDeLancement({ code: "EACCES", message: "spawn wrangler EACCES" }, "début");
+    expect(refusee.code).toBe(1);
+    expect(refusee.stdout).toBe("début");
+    expect(refusee.introuvable).toBe(false);
+  });
 
   it("SC-01a — wrangler se lance par le binaire installé avec le produit, sous la racine du clone", async () => {
     const { cheminDeLaCommande } = await outils();

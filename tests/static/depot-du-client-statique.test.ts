@@ -325,5 +325,6 @@ describe("contrôle des anciennes versions du dépôt du client", () => {
   it("SC-07f — sur un dépôt dont aucune version ne porte de clé ni d'identifiant, aucun refus au titre des anciennes versions", () => {
     const { propre } = anciennes();
     expect(propre.sortie).not.toContain('ancienne version');
+    expect(propre.sortie).not.toMatch(/anciennes? versions?/i);
   });
 });
