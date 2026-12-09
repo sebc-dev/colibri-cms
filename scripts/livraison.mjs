@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { controlerLeDepot, controlerLesFichiersVersionnes } from '../src/platform/instance/controle.ts';
 import { choisirLesImages, decider, identiteDeLaFiche, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
+import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
 import { creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse } from '../src/platform/instance/plateforme-de-livraison.ts';
@@ -107,6 +108,25 @@ function nomsDe(stdout, cles) {
   return noms;
 }
 
+/** Horaires (cron) d'une réponse de la plateforme ; `null` si la forme n'est pas reconnue. */
+function horairesDe(resultat) {
+  let brut;
+  try {
+    brut = JSON.parse(resultat.stdout);
+  } catch {
+    return null;
+  }
+  if (typeof brut !== 'object' || brut === null || brut.success !== true) return null;
+  const horaires = brut.result?.schedules;
+  if (!Array.isArray(horaires)) return null;
+  const crons = [];
+  for (const h of horaires) {
+    if (typeof h !== 'object' || h === null || typeof h.cron !== 'string' || h.cron === '') return null;
+    crons.push(h.cron);
+  }
+  return crons;
+}
+
 /**
  * Geste `inventaire <dépôt> <adresse du client>` : relève les noms (jamais les valeurs) et écrit
  * un fichier daté. L'adresse est celle du client sur le compte de la plateforme : elle seule
@@ -155,6 +175,7 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
   const secrets = await executer('wrangler', ['secret', 'list', '--format', 'json'], env);
   const bases = await executer('wrangler', ['d1', 'list', '--json'], env);
   const membres = await acces.interroger(`/accounts/${compteCloudflare}/members`);
+  const horaires = await acces.interroger(`/accounts/${compteCloudflare}/workers/scripts/${NOM_DU_WORKER}/schedules`);
   const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], { CLOUDFLARE_API_TOKEN: undefined });
   const lectures = [
     ['secrets posés', secrets, ['name'], 'wrangler'],
@@ -162,8 +183,9 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
     ['membres du compte', membres, ['user.email', 'login'], 'interroger'],
     ['collaborateurs du dépôt', collaborateurs, ['login'], 'gh'],
   ];
+  const lecturesBrutes = [...lectures, ['déclencheur hebdomadaire', horaires, [], 'interroger']];
   // Une commande introuvable se nomme avant toute lecture de code : ce n'est pas un refus d'accès.
-  for (const [, resultat, , commande] of lectures) {
+  for (const [, resultat, , commande] of lecturesBrutes) {
     if (resultat.introuvable === true) {
       sortie?.error(`${messageDeCommandeIntrouvable(commande)} L'inventaire n'a pas été écrit.`);
       return { code: 1 };
@@ -180,6 +202,13 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
     }
     listes.push(liste);
   }
+  const nomsHoraires = horairesDe(horaires);
+  if (horaires.code !== 0 || nomsHoraires === null) {
+    sortie?.error(
+      "La lecture « déclencheur hebdomadaire » a échoué ou est illisible ; vérifier la connexion ou la clé d'accès. L'inventaire n'a pas été écrit.",
+    );
+    return { code: 1 };
+  }
   const [nomsSecrets, nomsBases, nomsMembres, nomsCollaborateurs] = listes;
   const client = String(depotDePublication).split('/')[0];
   const texte = composerLInventaire(
@@ -187,7 +216,7 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
     {
       secretsPoses: nomsSecrets,
       base: nomsBases.includes('colibri') ? 'colibri' : null,
-      declencheur: null,
+      declencheur: nomsHoraires,
       domaine: valeurs.domain,
       client,
       clientDuCompte,
