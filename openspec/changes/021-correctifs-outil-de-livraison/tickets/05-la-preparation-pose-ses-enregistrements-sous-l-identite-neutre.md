@@ -48,5 +48,5 @@ client aux enregistrements de livraison.
 
 ## Critères
 
-- [ ] Quand la préparation est lancée sur un poste où une identité est réglée, pour le poste entier ou pour le clone du dépôt du client, chaque enregistrement posé sur la branche principale porte l'identité neutre de la livraison comme auteur et comme personne qui l'a posé, et ni le nom ni l'adresse réglés sur le poste n'y figurent   (SC-05a)
-- [ ] Quand la préparation amorce la branche des images sur un poste où une identité est réglée, l'enregistrement posé sur la branche des images porte l'identité neutre de la livraison   (SC-05b)
+- [x] Quand la préparation est lancée sur un poste où une identité est réglée, pour le poste entier ou pour le clone du dépôt du client, chaque enregistrement posé sur la branche principale porte l'identité neutre de la livraison comme auteur et comme personne qui l'a posé, et ni le nom ni l'adresse réglés sur le poste n'y figurent   (SC-05a)
+- [x] Quand la préparation amorce la branche des images sur un poste où une identité est réglée, l'enregistrement posé sur la branche des images porte l'identité neutre de la livraison   (SC-05b)

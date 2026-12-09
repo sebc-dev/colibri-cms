@@ -55,6 +55,16 @@ export function decider(etat: EtatDuDepot): DecisionDeRemplissage {
   };
 }
 
+/**
+ * Identité neutre des enregistrements de livraison : ni le nom ni l'adresse de
+ * l'intégrateur n'entrent dans l'historique du dépôt du client. Le domaine
+ * `.invalid` est réservé (RFC 2606) : l'adresse ne désigne personne.
+ */
+export const IDENTITE_DE_LIVRAISON = {
+  nom: 'Livraison ColibriCMS',
+  adresse: 'livraison@colibri.invalid',
+} as const;
+
 const EXTENSIONS_D_IMAGE = ['png', 'jpg', 'jpeg', 'webp'];
 
 export interface ImagesRetenues {

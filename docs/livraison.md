@@ -180,9 +180,8 @@ La sortie doit lister les deux noms avec le type `secret_text`. Une liste vide v
 - L'adresse autorisée entre dans l'historique de commandes du poste qui joue `semer` ; l'adresse du
   client sur son compte Cloudflare, dans celui du poste qui joue `inventaire`. Purger ces historiques.
 - Les captures de l'épreuve ne montrent jamais un écran de création de clé.
-- Les commits que `depot` pose dans le dépôt du client portent l'identité git du poste, donc celle de
-  l'intégrateur. Le contrôle lit les fichiers, pas l'historique : régler `user.name` et `user.email` du
-  clone avant `depot` si le nom de l'intégrateur ne doit pas y figurer.
+- Les commits que `depot` pose dans le dépôt du client portent toujours l'identité neutre de la livraison
+  (Livraison ColibriCMS, `livraison@colibri.invalid`), quelle que soit l'identité git du poste ou du clone.
 - La clé de construction est large et sans expiration : elle ouvre en écriture Workers, D1 et d'autres
   services du compte du client. Elle vit dans le profil du client.
 - Un changement d'horaire du déclencheur hebdomadaire met jusqu'à un quart d'heure à prendre effet ; la

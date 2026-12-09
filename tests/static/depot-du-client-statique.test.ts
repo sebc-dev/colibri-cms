@@ -7,7 +7,7 @@
  * dépôt préparé. Le test juge ce résultat.
  */
 import { describe, it, expect } from 'vitest';
-import { identiteDeLaFiche } from '../../src/platform/instance/depot-du-client.ts';
+import { IDENTITE_DE_LIVRAISON, identiteDeLaFiche } from '../../src/platform/instance/depot-du-client.ts';
 
 interface Construction {
   readonly code: number | null;
@@ -20,12 +20,21 @@ interface Etat {
   readonly commitImages: string | null;
   readonly contenu: string | null;
   readonly entreesALaRacine: string[];
+  readonly personnes: Personnes[] | null;
+  readonly personnesImages: Personnes[] | null;
+}
+interface Personnes {
+  readonly auteurNom: string;
+  readonly auteurAdresse: string;
+  readonly poseurNom: string;
+  readonly poseurAdresse: string;
 }
 interface Geste {
   readonly code: number | null;
   readonly sortie: string;
 }
 interface Resultat {
+  readonly poste: { nom: string; adresse: string };
   readonly depots: Record<string, Etat & { geste: Geste; construction: Construction }>;
   readonly rejeu: { avant: Etat; apres: Etat; geste: Geste; propre: boolean };
   readonly refus: { geste: Geste; aUnCommit: boolean; aUneBrancheMedia: boolean; entreesALaRacine: string[] };
@@ -179,5 +188,34 @@ describe('préparation du dépôt du client', () => {
     expect(differents).toEqual(['instance.json']);
     expect(a.entreesALaRacine).toEqual(b.entreesALaRacine);
     expect(a.images).toEqual(b.images);
+  });
+
+  const neutre = {
+    auteurNom: IDENTITE_DE_LIVRAISON.nom,
+    auteurAdresse: IDENTITE_DE_LIVRAISON.adresse,
+    poseurNom: IDENTITE_DE_LIVRAISON.nom,
+    poseurAdresse: IDENTITE_DE_LIVRAISON.adresse,
+  };
+
+  it('SC-05a — chaque enregistrement de la branche principale porte l\'identité neutre, malgré une identité réglée sur le poste, le clone et l\'environnement', () => {
+    const { depots, poste } = lire();
+    for (const depot of [depots.a, depots.b]) {
+      expect(depot.personnes?.length, 'au moins un enregistrement').toBeGreaterThan(0);
+      for (const personne of depot.personnes ?? []) expect(personne).toEqual(neutre);
+      const consigne = JSON.stringify(depot.personnes);
+      expect(consigne).not.toContain(poste.nom);
+      expect(consigne).not.toContain(poste.adresse);
+    }
+  });
+
+  it('SC-05b — l\'enregistrement posé sur la branche des images porte l\'identité neutre', () => {
+    const { depots, poste } = lire();
+    for (const depot of [depots.a, depots.b]) {
+      expect(depot.personnesImages?.length, 'la branche des images doit être amorcée').toBeGreaterThan(0);
+      for (const personne of depot.personnesImages ?? []) expect(personne).toEqual(neutre);
+      const consigne = JSON.stringify(depot.personnesImages);
+      expect(consigne).not.toContain(poste.nom);
+      expect(consigne).not.toContain(poste.adresse);
+    }
   });
 });
