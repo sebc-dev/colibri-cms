@@ -627,14 +627,16 @@ describe("le geste inventaire — la clé d'accès de l'intégrateur (change 021
   }
 
   it("SC-03a — wrangler et gh partent sans la clé dans leur environnement, et aucune commande ne la porte en argument", async () => {
+    const composer = await composition();
     const { resultat, lancees } = await jouerAvecLaCle(CLE);
     expect(resultat.code).toBe(0);
     const plateforme = lancees.filter((c) => c.commande === "wrangler" || c.commande === "gh");
     expect(plateforme.length).toBeGreaterThanOrEqual(3);
     for (const c of plateforme) {
-      // La variable est nommée avec la valeur undefined : elle est retirée de l'environnement hérité.
-      expect("CLOUDFLARE_API_TOKEN" in c.env, `${c.commande} retire la clé`).toBe(true)
-      expect(c.env.CLOUDFLARE_API_TOKEN, `${c.commande} ${c.args.join(" ")}`).toBeUndefined();
+      // Dérogation (change 022, ticket 01) : l'environnement jugé est celui que la commande reçoit, une fois composé.
+      const recu = composer({ CLOUDFLARE_API_TOKEN: CLE, PATH: "/usr/bin" }, c.env);
+      expect("CLOUDFLARE_API_TOKEN" in recu, `${c.commande} ${c.args.join(" ")}`).toBe(false);
+      expect(Object.values(recu)).not.toContain(CLE);
       expect(Object.values(c.env)).not.toContain(CLE);
     }
     for (const c of lancees) expect(c.args.join(" ")).not.toContain(CLE);
