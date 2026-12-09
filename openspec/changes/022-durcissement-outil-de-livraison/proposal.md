@@ -27,11 +27,17 @@ l'intégrateur chez le client.
 - **Ce qui lit le poste pour de vrai est prouvé.** Le retrait de la clé de l'environnement d'une
   commande, le découpage de l'historique en enregistrements et la lecture du flux des anciennes
   versions (version manquante, flux coupé, contenu binaire) reçoivent leurs tests, sur leur logique
-  et sur de vrais dépôts.
+  et sur de vrais dépôts. Sur de vrais dépôts, un faux `git` relève ce que reçoit chaque commande
+  git du contrôle : la preuve par les doubles ne peut pas voir une commande lancée à côté du point
+  de retrait de la clé.
+- **Un historique lu de façon incomplète est un refus.** Aujourd'hui, un enregistrement auquel il
+  manque des champs est ignoré sans un mot ; le contrôle échoue désormais en disant que
+  l'historique n'a pas pu être contrôlé.
 - **Trois vérifications du dépôt préparé sont resserrées** : la préparation doit aboutir pour chacun
-  des deux dépôts d'essai et non pour un seul ; un historique neutre doit faire aboutir le contrôle,
-  et pas seulement ne produire aucun refus à ce titre ; une ancienne version portée par la seule
-  branche des images doit être dite « ancienne version ».
+  des deux dépôts d'essai et non pour un seul ; un dépôt préparé avec un fichier d'instance prêt
+  doit passer le contrôle en entier, ce qu'aucun dépôt d'essai ne permet de constater aujourd'hui
+  (le contrôle y rend toujours un refus, pour le domaine réservé et le compte d'exemple) ; une
+  ancienne version portée par la seule branche des images doit être dite « ancienne version ».
 - `docs/livraison.md` dit que la clé n'est confiée à aucune commande.
 
 Aucun changement cassant : les appels des gestes ne changent pas.
@@ -51,10 +57,12 @@ Aucune.
 
 - `livraison-d-instance` : la clé d'accès de la personne qui livre n'est confiée à aucune commande
   lancée par l'outil, quel que soit le geste ; elle ne sert qu'aux lectures de la plateforme qui
-  l'emploient.
+  l'emploient. Un dépôt préparé avec un fichier d'instance prêt passe le contrôle d'instance, et la
+  préparation aboutit pour chaque fichier d'instance.
 - `configuration-d-instance` : le contrôle d'instance échoue, en le disant, quand l'historique du
   dépôt ou les anciennes versions de ses fichiers n'ont pas pu être contrôlés faute de moyen de les
-  lire.
+  lire, ou quand leur lecture est incomplète (enregistrement tronqué, version manquante, lecture
+  coupée). Le refus d'une ancienne version de la branche des images dit « ancienne version ».
 
 ## Impact
 

@@ -6,8 +6,9 @@
   commandes de chaque geste et l'environnement que chacune reçoit.
 - **Statique, sur de vrais dépôts** (`scripts/batir-site-jetable.mjs` joué par Node au `pretest`,
   jugé par `tests/static/depot-du-client-statique.test.ts`) : ce que les doubles ne peuvent pas dire.
-  Une automatisation locale du dépôt ne reçoit pas la clé pendant `depot` ; `controler` aboutit sur
-  un historique neutre ; une ancienne version binaire est lue sans décalage.
+  Une automatisation locale du dépôt ne reçoit pas la clé pendant `depot` ; aucune commande git de
+  `controler` ne la reçoit (faux `git` en tête du `PATH`) ; `controler` rend « prêt » sur un dépôt
+  préparé avec un fichier d'instance prêt ; une ancienne version binaire est lue sans décalage.
 - **Pas d'intégration ni de parcours** : aucune route, aucune liaison de la plateforme, aucun écran.
 - **Pas de recette sur compte réel** : le change ne modifie aucune lecture de la plateforme ; le
   § 52 du cahier reste valable.
@@ -17,7 +18,7 @@
 | Scénario de spec | Oracle |
 |---|---|
 | La préparation ne confie pas la clé aux commandes du dépôt | banc : le témoin « l'automatisation a tourné » est présent ET son relevé dit la clé absente ; `depot` rend 0 |
-| Le contrôle ne confie pas la clé | unité : pour chaque commande lancée par `controler` (exécuteur doublé), l'environnement composé ne porte pas la clé ; la lecture des anciennes versions emploie la même composition |
+| Le contrôle ne confie pas la clé | banc : le relevé du faux `git` porte la lecture des anciennes versions (`cat-file --batch`) ET dit la clé absente pour chaque commande relevée. Unité, en complément : pour chaque commande lancée par `controler` (exécuteur doublé), l'environnement composé ne porte pas la clé |
 | L'inventaire ne confie la clé à aucune commande | unité : aucune des commandes lancées, `git` compris, ne reçoit la clé ; l'inventaire porte membres et déclencheur |
 | La création de la base et le semis partent sans la clé | unité : l'environnement composé pour `wrangler` ne porte pas la clé |
 | Les autres réglages du poste sont transmis | unité : une variable témoin du poste et une variable de `env` sont présentes, la clé absente, y compris quand `env` la passe |
@@ -25,6 +26,21 @@
 | Sans moyen de lire l'historique, avec identifiants | unité : code 1, un refus qui nomme l'historique |
 | Sans identifiant désigné, l'historique n'est pas exigé | unité : aucun refus au titre de l'historique, code 0 |
 | Un point non contrôlé ne masque pas les autres refus | unité : deux refus, le fichier nommé et le point non contrôlé |
+| Un historique tronqué est un refus | unité : le découpage refuse un nombre de champs qui n'est pas un multiple de six ; `controler` rend 1 avec un refus qui nomme l'historique, et aucun refus tiré de l'enregistrement tronqué |
+| Une ancienne version manquante est un refus | unité : l'analyseur du flux signale l'objet `missing` ; `controler` rend 1 avec un refus qui nomme les anciennes versions |
+| Une lecture coupée avant la fin est un refus | unité : fin de flux avant le dernier objet attendu, l'analyseur dit le flux incomplet ; même refus |
+| Une ancienne version binaire ne décale pas la lecture | unité : un contenu à octet nul suivi d'un contenu texte, le second est rendu intact. Banc : le dépôt à ancienne version binaire fait échouer `controler` en nommant le fichier qui la suit, « ancienne version » dite |
+| Une ancienne version sur la branche des images est lue aussi (scénario modifié) | banc : la sortie nomme le fichier ET dit « ancienne version » |
+| Un dépôt préparé avec un fichier d'instance prêt passe le contrôle | banc : `controler` rend 0 et « prêt » sur le dépôt propre, identifiants désignés absents de tout fichier déposé |
+| La préparation aboutit pour chaque fichier d'instance | banc : `geste.code === 0` pour le dépôt `a` et pour le dépôt `b` |
+
+**Pourquoi la clé se prouve au banc.** La composition de l'environnement retire toujours la clé :
+appliquée à ce que l'exécuteur doublé a relevé, elle rend un environnement sans clé quoi que
+l'appelant ait passé. Cet oracle reste donc vert si une commande est lancée sans passer par elle,
+ce qui est le cas de la lecture des anciennes versions. Seul un relevé fait par la commande
+elle-même le voit : l'automatisation locale pour `depot`, le faux `git` pour `controler`.
+L'inventaire, la base et le semis ne lancent leurs commandes que par l'exécuteur de l'outil, sans
+`spawn` propre : leur preuve unitaire tient à celle de la composition, prouvée sur ses cas limites.
 
 Chaque oracle s'écrit avant le code : les tickets partent en `tdd`, sauf si `strategie-verif` en
 décide autrement pour le déplacement de D4, dont le comportement existe déjà.
@@ -56,8 +72,12 @@ absents, croisées avec la liste d'identifiants vide ou non ; liste faite de cha
 pour vide, comme aujourd'hui).
 
 **Vérifications resserrées du dépôt préparé** : `geste.code === 0` pour les dépôts `a` et `b` ; code
-de `controler` égal à 0 sur l'historique neutre ; « ancienne version » dite pour la branche des
-images.
+de `controler` égal à 0 sur un dépôt préparé avec un fichier d'instance prêt (le dépôt à
+l'historique neutre actuel rend 1 : domaine réservé, compte d'exemple, identifiants désignés écrits
+dans le banc déposé) ; « ancienne version » dite pour la branche des images.
+
+**Faux `git` du banc** : il a été appelé (témoin exigé avant de lire le relevé) ; il a relevé
+`cat-file --batch` ; le verdict de `controler` est le même avec et sans lui.
 
 ## Doubles
 
@@ -74,8 +94,8 @@ images.
 
 - **Le `spawn` lui-même** de `lancerCommande` et de la lecture des anciennes versions : `workerd` ne
   lance aucune commande. Leur preuve est indirecte et réelle : le banc joue `depot` et `controler`
-  par l'outil entier, et le relevé de l'automatisation locale ne peut être vrai que si
-  l'environnement composé est bien celui passé à la commande.
+  par l'outil entier, et les relevés de l'automatisation locale et du faux `git` ne peuvent être
+  vrais que si l'environnement composé est bien celui passé à la commande.
 - **Le rôle de membre de la procédure** : hors périmètre, à constater à la prochaine livraison
   (cahier de recette, § 52).
 - Aucun critère n'appelle un constat humain : rien de visuel, aucun effet sur un compte.

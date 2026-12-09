@@ -75,8 +75,10 @@ dérogation, pour que le run ne la prenne pas pour une neutralisation.
 
 Elles travaillent sur des `Uint8Array` et un `TextDecoder`, pas sur `Buffer`, pour tourner dans
 `workerd`. `scripts/livraison.mjs` garde le lancement des commandes et leur confie ce qu'il reçoit.
-Le comportement ne change pas : c'est un déplacement, prouvé par les scénarios de vrai git déjà
-verts au banc.
+Le comportement change sur un seul point : un historique dont le nombre de champs n'est pas un
+multiple de six devient un refus (`historique : illisible`), alors que la boucle actuelle ignore
+l'enregistrement tronqué sans rien dire. Le NUL de fin que `-z` ajoute n'est pas un champ. Tout le
+reste est un déplacement, prouvé par les scénarios de vrai git déjà verts au banc.
 *Conformité* : `src/platform/instance/` est déjà l'adaptateur de l'instance, importé par l'outil
 (ADR-0034) ; aucun import nouveau ne franchit une frontière. `I19` n'est pas concerné.
 
@@ -85,11 +87,22 @@ verts au banc.
 - une automatisation locale (un script `pre-commit`) posée dans les clones qu'il prépare, qui écrit
   dans un fichier hors du dépôt si `CLOUDFLARE_API_TOKEN` lui est parvenue ; le banc joue `depot` avec
   une clé factice sur le poste simulé et consigne ce relevé ;
-- le code de sortie de `controler` sur le dépôt à l'historique neutre, déjà joué mais non consigné
-  de façon à être exigé ;
-- un dépôt dont une ancienne version est un fichier binaire portant un octet nul.
+- un faux `git`, posé en tête du `PATH` pendant que le banc joue `controler` avec la clé factice sur
+  le poste simulé : il écrit dans un fichier hors du dépôt ses arguments et si
+  `CLOUDFLARE_API_TOKEN` lui est parvenue, puis passe la main au vrai `git`, désigné par son chemin
+  absolu. Il relève ainsi chaque commande git du contrôle, celle de D2 comprise, qui ne passe pas
+  par `lancerCommande` : la preuve unitaire ne peut pas la voir (voir `test-plan.md`) ;
+- un dépôt que le contrôle accepte en entier. Le code de `controler` sur le dépôt à l'historique
+  neutre est déjà consigné, et il vaut 1 (relevé du 2026-12-09) pour trois raisons étrangères à
+  l'historique : le fichier d'instance d'essai porte un domaine réservé et un compte d'exemple, et
+  les identifiants à proscrire sont écrits en clair dans `scripts/batir-site-jetable.mjs`, que la
+  préparation dépose. Le banc prépare donc un dépôt avec un fichier d'instance prêt, et compose à
+  l'exécution les identifiants qu'il désigne à ce contrôle, pour qu'aucun fichier déposé ne les
+  porte ; le test exige le code 0 ;
+- un dépôt dont une ancienne version est un fichier binaire portant un octet nul, suivie d'une
+  ancienne version qui porte un identifiant désigné.
 
-La valeur factice est composée à l'exécution, comme la clé factice du ticket 07, pour ne pas
+Les valeurs factices sont composées à l'exécution, comme la clé factice du ticket 07, pour ne pas
 déclencher le contrôle des secrets du produit lui-même.
 
 **D6 — Aucun ADR.** Rien de structurant : D1 applique la parade M2 de la revue de sécurité du
@@ -119,6 +132,13 @@ change 021, D3 étend « illisible = refus », déjà dans la spec vivante.
   locales] → Le banc pose `core.hooksPath` dans le clone qu'il prépare et consigne que
   l'automatisation a bien tourné ; le test exige ce témoin avant de lire le relevé de la clé, sinon
   il prouverait par le vide.
+- [Le faux `git` fausse le contrôle, ou n'est pas appelé et prouve par le vide] → Il ne fait que
+  relever puis lancer le vrai `git` avec les mêmes arguments, la même entrée et le même
+  environnement. Le test exige que son relevé porte la lecture des anciennes versions
+  (`cat-file --batch`) avant de lire ce qu'il dit de la clé.
+- [Le refus d'un historique tronqué (D4) bloque un dépôt sain] → `git log -z` rend toujours six
+  champs par enregistrement ; un compte faux signale une sortie coupée, que le contrôle ne doit pas
+  tenir pour propre.
 
 ## Migration Plan
 

@@ -30,3 +30,18 @@ le poste NE DOIT PAS changer ce que font les gestes qui ne l'emploient pas (FR-0
 #### Scenario: Les autres réglages du poste sont transmis
 - **WHEN** l'outil lance une commande sur un poste où la clé d'accès de la personne qui livre est fournie
 - **THEN** la commande reçoit les autres réglages du poste, sans la clé
+
+### Requirement: Un dépôt préparé par l'outil passe le contrôle d'instance
+
+Un dépôt que l'outil de livraison a préparé à partir d'un fichier d'instance prêt SHALL passer le
+contrôle d'instance en entier : la préparation ne pose dans le dépôt, ni dans ses fichiers ni dans
+son historique, rien que le contrôle refuse. La préparation SHALL aboutir pour chaque fichier
+d'instance bien formé, et pas seulement pour l'un d'eux (FR-098, SC-013).
+
+#### Scenario: Un dépôt préparé avec un fichier d'instance prêt passe le contrôle
+- **WHEN** la préparation est jouée sur un dépôt vide avec un fichier d'instance prêt, puis le contrôle d'instance lancé sur ce dépôt en désignant des identifiants qui n'y figurent pas
+- **THEN** le contrôle rend « prêt »
+
+#### Scenario: La préparation aboutit pour chaque fichier d'instance
+- **WHEN** deux dépôts sont préparés de la même version du produit avec deux fichiers d'instance
+- **THEN** la préparation aboutit pour chacun des deux
