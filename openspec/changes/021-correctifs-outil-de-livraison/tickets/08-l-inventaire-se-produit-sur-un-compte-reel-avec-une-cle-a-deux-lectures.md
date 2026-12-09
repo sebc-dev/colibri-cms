@@ -52,4 +52,4 @@ l'épreuve de révocation.
 
 ## Critères
 
-- [ ] L'inventaire lancé avec une connexion qui donne accès au compte du fichier d'instance, et une clé d'accès qui ne porte que la lecture des réglages du compte et la lecture des Workers, est produit, avec les membres du compte et l'horaire du déclencheur   (SC-08a)
+- [x] L'inventaire lancé avec une connexion qui donne accès au compte du fichier d'instance, et une clé d'accès qui ne porte que la lecture des réglages du compte et la lecture des Workers, est produit, avec les membres du compte et l'horaire du déclencheur   (SC-08a)
