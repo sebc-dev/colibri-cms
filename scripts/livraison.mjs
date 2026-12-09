@@ -9,7 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
-import { controlerLeDepot, controlerLesFichiersVersionnes } from '../src/platform/instance/controle.ts';
+import { controlerLeDepot, controlerLesFichiersVersionnes, controlerLHistorique } from '../src/platform/instance/controle.ts';
 import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
@@ -39,6 +39,16 @@ export async function controler(depot, acces, sortie, proscrits = []) {
       }
     }
     refus.push(...controlerLesFichiersVersionnes(fichiers, proscrits));
+  }
+  // Historique (toutes branches) : lu seulement si des identifiants sont désignés ; illisible = refus.
+  if (typeof acces.historique === 'function' && proscrits.some((p) => p.trim() !== '')) {
+    let enregistrements = null;
+    try {
+      enregistrements = await acces.historique(depot);
+    } catch {
+      refus.push({ champ: 'historique', motif: 'illisible : l’historique du dépôt n’a pas pu être contrôlé' });
+    }
+    if (enregistrements !== null) refus.push(...controlerLHistorique(enregistrements, proscrits));
   }
   for (const r of refus) sortie?.error(`${r.champ} : ${r.motif}`);
   if (refus.length === 0) sortie?.log('Le fichier d’instance est prêt.');
@@ -527,6 +537,32 @@ async function listerLesVersionnes(depot) {
   return r.stdout.split('\0').filter((c) => c !== '');
 }
 
+/**
+ * Enregistrements de toutes les branches (`git log --all`), champs bruts : ni .mailmap ni objets de
+ * remplacement. Un dépôt sans enregistrement rend une liste vide ; tout autre échec lève.
+ */
+async function lireLHistorique(depot) {
+  const env = { GIT_NO_REPLACE_OBJECTS: '1' };
+  const vide = await lancerCommande('git', ['-C', depot, 'rev-parse', '--is-inside-work-tree'], env);
+  if (vide.code !== 0) throw new Error('git rev-parse a échoué dans le dépôt contrôlé');
+  const tetes = await lancerCommande('git', ['-C', depot, 'for-each-ref', '--count=1', '--format=%(refname)'], env);
+  if (tetes.code !== 0) throw new Error('git for-each-ref a échoué dans le dépôt contrôlé');
+  if (tetes.stdout.trim() === '') {
+    const tete = await lancerCommande('git', ['-C', depot, 'rev-parse', '--verify', '-q', 'HEAD'], env);
+    if (tete.code !== 0) return [];
+  }
+  const r = await lancerCommande('git', ['-C', depot, '--no-replace-objects', 'log', '--all', '--no-mailmap', '-z', '--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B'], env);
+  if (r.code !== 0) throw new Error('git log a échoué dans le dépôt contrôlé');
+  const champs = r.stdout.split('\0');
+  const enregistrements = [];
+  // Chaque enregistrement : 6 champs ; le séparateur -z ajoute un NUL de fin d'enregistrement.
+  for (let i = 0; i + 5 < champs.length; i += 6) {
+    const [identifiant, auteurNom, auteurAdresse, poseurNom, poseurAdresse, message] = champs.slice(i, i + 6);
+    enregistrements.push({ identifiant: identifiant.replace(/^\n+/, ''), auteurNom, auteurAdresse, poseurNom, poseurAdresse, message });
+  }
+  return enregistrements;
+}
+
 /** Racine du clone du produit, déduite de l'emplacement de l'outil (`<racine>/scripts/livraison.mjs`). */
 export function racineDuProduit(urlDuModule) {
   return dirname(dirname(fileURLToPath(urlDuModule)));
@@ -571,7 +607,7 @@ const lancement = globalThis.process.argv[1];
 if (lancement && import.meta.url === pathToFileURL(lancement).href) {
   globalThis.process.exitCode = await principal(
     globalThis.process.argv.slice(2),
-    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, executer: lancerCommande, interroger, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
+    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, historique: lireLHistorique, executer: lancerCommande, interroger, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
     globalThis.console,
   );
 }

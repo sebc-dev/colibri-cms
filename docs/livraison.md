@@ -101,6 +101,8 @@ git -C <dépôt> push origin media
 `--proscrire` reçoit la liste des identifiants à proscrire (voir les prérequis). Le contrôle refuse le
 dépôt s'il en trouve un dans un fichier versionné, ou s'il y trouve un secret. `depot` dépose le fichier
 d'instance (`instance.json`) dans le clone ; `base` crée la base dans le compte que ce fichier désigne.
+`controler` lit aussi l'historique (toutes les branches : auteur, personne qui a posé l'enregistrement, message) ; à lancer sur un clone à jour.
+
 Chaque commande doit finir sans refus avant de passer à la suivante. Un refus de `controler` interdit de
 pousser : on corrige chaque ligne signalée (`champ : motif`), puis on rejoue `controler` jusqu'à ce qu'il
 ne refuse plus. Une ligne signalée dans un fichier du produit se corrige dans le produit, par une

@@ -219,3 +219,41 @@ describe('préparation du dépôt du client', () => {
     }
   });
 });
+
+describe("contrôle de l'historique du dépôt du client", () => {
+  interface Controle {
+    readonly code: number | null;
+    readonly sortie: string;
+    readonly inchange: boolean;
+  }
+  interface Historique {
+    readonly neutre: Controle;
+    readonly imagesSeules: Controle & { readonly afficheParGit: string };
+  }
+  const historique = (): Historique => {
+    const consigne = lire() as Resultat & { historique?: Historique };
+    expect(consigne.historique, "scénario d'historique absent de resultat.json").toBeDefined();
+    if (consigne.historique === undefined) throw new Error("scénario d'historique absent de resultat.json");
+    return consigne.historique;
+  };
+  const poste = () => lire().poste;
+
+  it("SC-06c — un enregistrement posé sous l'identité du poste sur la seule branche des images fait échouer le contrôle, même si .mailmap le renomme", () => {
+    const { imagesSeules } = historique();
+    expect(imagesSeules.afficheParGit, ".mailmap doit masquer l'auteur à git log").not.toContain(poste().nom);
+    expect(imagesSeules.code).toBe(1);
+    expect(imagesSeules.sortie).toContain("historique, enregistrement");
+    expect(imagesSeules.sortie).toContain(poste().nom);
+  });
+
+  it("SC-06e — sur un dépôt dont chaque enregistrement porte l'identité neutre, aucun refus au titre de l'historique", () => {
+    const { neutre } = historique();
+    expect(neutre.sortie).not.toContain("historique, enregistrement");
+  });
+
+  it("SC-06g — que le contrôle refuse ou non, les références et l'arbre du dépôt restent identiques", () => {
+    const { neutre, imagesSeules } = historique();
+    expect(neutre.inchange).toBe(true);
+    expect(imagesSeules.inchange).toBe(true);
+  });
+});

@@ -400,5 +400,53 @@ for (const [nom, instance] of [['a', 'a.json'], ['b', 'b.json']]) {
   consigne.refus = { geste, aUnCommit, aUneBrancheMedia, entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git') };
 }
 
+// Contrôle de l'historique (change 021, ticket 06) : le geste `controler --proscrire` est joué pour de vrai.
+// Un enregistrement de la SEULE branche des images porte l'identité du poste ; un `.mailmap` (non suivi)
+// la renomme en identité neutre : le contrôle doit juger ce qui est enregistré, pas ce que git affiche.
+function jouerLeControle(depot, proscrits) {
+  const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', depot, '--proscrire', proscrits], {
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: ENVIRONNEMENT_DU_POSTE,
+  });
+  return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+}
+function etatDesReferences(depot) {
+  return {
+    references: git(depot, ['for-each-ref', '--format=%(refname) %(objectname)']).stdout,
+    statut: git(depot, ['status', '--porcelain', '--ignored']).stdout,
+    nombre: git(depot, ['rev-list', '--all', '--count']).stdout.trim(),
+  };
+}
+{
+  const proscrits = `${POSTE.nom},${POSTE.adresse}`;
+  const neutre = resolve(DEPOT_DU_CLIENT, 'b/depot');
+  const personneNeutre = personnesDe(neutre, 'HEAD')?.[0];
+  const NEUTRE = { nom: personneNeutre?.auteurNom ?? '', adresse: personneNeutre?.auteurAdresse ?? '' };
+  const avantNeutre = etatDesReferences(neutre);
+  const controleNeutre = jouerLeControle(neutre, proscrits);
+  const apresNeutre = etatDesReferences(neutre);
+
+  const clone = resolve(DEPOT_DU_CLIENT, 'historique/depot');
+  cloneVide(clone);
+  jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+  const images = resolve(DEPOT_DU_CLIENT, 'historique/images');
+  git(clone, ['worktree', 'add', '--quiet', images, 'media']);
+  mkdirSync(resolve(images, 'medias'), { recursive: true });
+  writeFileSync(resolve(images, 'medias/posee.png'), 'octets');
+  git(images, ['add', '--all']);
+  git(images, ['-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'images'], { env: ENVIRONNEMENT_DU_POSTE });
+  git(clone, ['worktree', 'remove', '--force', images]);
+  writeFileSync(resolve(clone, '.mailmap'), `${NEUTRE.nom} <${NEUTRE.adresse}> <${POSTE.adresse}>\n${NEUTRE.nom} <${NEUTRE.adresse}> ${POSTE.nom} <${POSTE.adresse}>\n`);
+  const affiche = git(clone, ['log', '--all', '--format=%aN|%aE']).stdout;
+  const avant = etatDesReferences(clone);
+  const controle = jouerLeControle(clone, proscrits);
+  const apres = etatDesReferences(clone);
+  consigne.historique = {
+    neutre: { ...controleNeutre, inchange: JSON.stringify(avantNeutre) === JSON.stringify(apresNeutre) },
+    imagesSeules: { ...controle, afficheParGit: affiche, inchange: JSON.stringify(avant) === JSON.stringify(apres) },
+  };
+}
+
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
 globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${resolve(DEPOT_DU_CLIENT, 'resultat.json')}`);
