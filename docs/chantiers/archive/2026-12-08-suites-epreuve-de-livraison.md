@@ -35,3 +35,14 @@ J'allais demander à l'humain s'il voulait une PR qui porte le change 021 et ses
 - Changer l'horaire du déclencheur en `17 4 * * 2` pour qu'il passe le lundi — j'ai corrigé le seul commentaire ; changer l'horaire est un changement de comportement, que l'humain n'a pas demandé.
 - Écrire `ux.md` et `test-plan.md` pour le change 021 — l'éditrice ne voit rien de ce change ; le plan de test n'est pas requis et n'a pas été demandé.
 - Jouer le ticket 08 sur les comptes témoins — je n'y ai plus d'accès ; l'humain a retenu le compte de recette.
+
+## Issue
+Le change 021 et ses tickets sont entrés dans `main` par la PR #393, puis ses huit tickets ont été
+livrés et fusionnés les 2026-12-08 et 09 (PR #394 à #400, et #402 pour le ticket 08). Les tests que la
+review avait retenus sans que les runs les écrivent sont dans `main` par la PR #401. Le ticket 08 a été
+joué sur le compte de recette : la clé à deux lectures suffit (cahier de test, § 52) ; le rôle de membre
+de la procédure reste à constater à la prochaine livraison. Le change est archivé sous
+`openspec/changes/archive/2026-12-09-021-correctifs-outil-de-livraison/`, ses deltas fusionnés dans les
+specs vivantes. Deux points de l'acquis restent à l'humain : monter le numéro de `package.json` avant
+d'étiqueter la prochaine version, et le sort des branches fusionnées laissées sur la forge. Fermé le
+2026-12-09.
