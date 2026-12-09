@@ -114,6 +114,15 @@ function identifiantsTrouves(texte: string, cherches: readonly string[]): string
   return cherches.filter((proscrit) => bas.includes(proscrit.toLowerCase()));
 }
 
+/** Chemin affiché : chaque caractère de contrôle devient son échappement visible \xHH. */
+function cheminAffichable(chemin: string): string {
+  return Array.from(chemin, (c) => {
+    const code = c.charCodeAt(0);
+    const controle = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+    return controle ? `\\x${code.toString(16).padStart(2, '0')}` : c;
+  }).join('');
+}
+
 /**
  * Contrôle des fichiers versionnés (design D8, familles 2 et 3) : refuse tout
  * identifiant désigné de l'intégrateur (insensible à la casse, y compris dans un
@@ -127,7 +136,8 @@ export function controlerLesFichiersVersionnes(
 ): Refus[] {
   const refus: Refus[] = [];
   const cherches = identifiantsCherches(proscrits);
-  for (const { chemin, texte } of fichiers) {
+  for (const { chemin: brut, texte } of fichiers) {
+    const chemin = cheminAffichable(brut);
     for (const proscrit of identifiantsTrouves(texte, cherches)) {
       refus.push({ champ: chemin, motif: `contient l'identifiant désigné « ${proscrit} »` });
     }
@@ -177,4 +187,20 @@ export function controlerLHistorique(
     }
   }
   return refus;
+}
+
+/**
+ * Contrôle des anciennes versions : chaque version enregistrée d'un fichier (toutes branches, images
+ * comprises) est jugée comme un fichier courant. Un identifiant désigné ou une valeur à forme de clé
+ * d'accès refuse, le refus disant « ancienne version » ; il nomme le fichier (et la ligne pour une clé)
+ * sans jamais recopier la valeur lue. Toujours jugé pour les clés, avec ou sans identifiant désigné.
+ */
+export function controlerLesAnciennesVersions(
+  versions: readonly FichierVersionne[],
+  proscrits: readonly string[],
+): Refus[] {
+  return controlerLesFichiersVersionnes(versions, proscrits).map((r) => ({
+    champ: r.champ,
+    motif: `ancienne version — ${r.motif}`,
+  }));
 }

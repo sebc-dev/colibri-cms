@@ -257,3 +257,73 @@ describe("contrôle de l'historique du dépôt du client", () => {
     expect(imagesSeules.inchange).toBe(true);
   });
 });
+
+describe("contrôle des anciennes versions du dépôt du client", () => {
+  interface Scenario {
+    readonly code: number | null;
+    readonly sortie: string;
+    readonly chemin: string;
+    readonly proscrit?: string;
+    readonly valeur?: string;
+  }
+  interface Anciennes {
+    readonly identifiant: Scenario;
+    readonly supprime: Scenario;
+    readonly images: Scenario;
+    readonly cle: Scenario;
+    readonly sansProscrits: Scenario;
+    readonly propre: { readonly code: number | null; readonly sortie: string };
+  }
+  const anciennes = (): Anciennes => {
+    const consigne = lire() as Resultat & { anciennes?: Anciennes };
+    expect(consigne.anciennes, "scénario d'anciennes versions absent de resultat.json").toBeDefined();
+    if (consigne.anciennes === undefined) throw new Error("scénario d'anciennes versions absent de resultat.json");
+    return consigne.anciennes;
+  };
+  const sansValeur = (s: Scenario) => {
+    expect(s.valeur, 'la valeur factice doit être consignée').toBeDefined();
+    const valeur = s.valeur ?? '';
+    expect(s.sortie).not.toContain(valeur);
+    for (let i = 0; i + 6 <= valeur.length; i++) expect(s.sortie).not.toContain(valeur.slice(i, i + 6));
+  };
+
+  it("SC-07a — un fichier qui a porté l'identifiant proscrit puis l'a perdu fait échouer le contrôle, fichier nommé, « ancienne version » dite", () => {
+    const { identifiant } = anciennes();
+    expect(identifiant.code).toBe(1);
+    expect(identifiant.sortie).toContain(identifiant.chemin);
+    expect(identifiant.sortie).toContain('ancienne version');
+  });
+
+  it("SC-07b — un fichier supprimé du dépôt par un enregistrement suivant et qui portait l'identifiant fait échouer le contrôle", () => {
+    const { supprime } = anciennes();
+    expect(supprime.code).toBe(1);
+    expect(supprime.sortie).toContain(supprime.chemin);
+    expect(supprime.sortie).toContain('ancienne version');
+  });
+
+  it("SC-07c — une ancienne version d'un fichier de la seule branche des images porte l'identifiant : le contrôle échoue en nommant le fichier", () => {
+    const { images } = anciennes();
+    expect(images.code).toBe(1);
+    expect(images.sortie).toContain(images.chemin);
+  });
+
+  it("SC-07d — une clé factice enregistrée puis retirée : le contrôle échoue, nomme le fichier, dit « ancienne version », sans la valeur ni un fragment", () => {
+    const { cle } = anciennes();
+    expect(cle.code).toBe(1);
+    expect(cle.sortie).toContain(cle.chemin);
+    expect(cle.sortie).toContain('ancienne version');
+    sansValeur(cle);
+  });
+
+  it("SC-07e — sans identifiant désigné, une clé factice dans une ancienne version fait échouer le contrôle en nommant le fichier", () => {
+    const { sansProscrits } = anciennes();
+    expect(sansProscrits.code).toBe(1);
+    expect(sansProscrits.sortie).toContain(sansProscrits.chemin);
+    sansValeur(sansProscrits);
+  });
+
+  it("SC-07f — sur un dépôt dont aucune version ne porte de clé ni d'identifiant, aucun refus au titre des anciennes versions", () => {
+    const { propre } = anciennes();
+    expect(propre.sortie).not.toContain('ancienne version');
+  });
+});
