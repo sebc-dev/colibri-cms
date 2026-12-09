@@ -6,7 +6,11 @@
  * Valeurs fictives ; les valeurs à forme de clé sont composées à l'exécution.
  */
 import { describe, it, expect } from "vitest";
-import { controlerLesFichiersVersionnes, controlerLHistorique } from "../../src/platform/instance/controle.ts";
+import {
+  controlerLesAnciennesVersions,
+  controlerLesFichiersVersionnes,
+  controlerLHistorique,
+} from "../../src/platform/instance/controle.ts";
 import { IDENTITE_DE_LIVRAISON } from "../../src/platform/instance/depot-du-client.ts";
 
 const INTEGRATEUR = "agence-fictive";
@@ -455,5 +459,230 @@ describe("contrôle d’instance — le geste lit l’historique", () => {
 
     expect(appels).toEqual([]);
     expect(verdict.code).toBe(0);
+  });
+});
+
+/**
+ * Ticket 07 (021) — le contrôle lit chaque ancienne version de chaque fichier, sur toutes les branches
+ * (images comprises), et refuse un identifiant désigné ou une valeur de forme de clé d'accès qu'une
+ * version enregistrée a portés. Le jugement (`controlerLesAnciennesVersions`) reçoit les versions lues
+ * par l'accès `anciennesVersions(dépôt)` : chemin + texte, un contenu distinct une seule fois. Accès doublé.
+ */
+const VALEUR_DE_CLE = cle.githubFin;
+
+describe("contrôle d’instance — les anciennes versions", () => {
+  it("SC-07a — un fichier qui a porté l’identifiant puis l’a perdu : refus qui nomme le fichier et dit « ancienne version »", () => {
+    const refus = controlerLesAnciennesVersions(
+      [{ chemin: "src/content/pages/accueil.md", texte: `Réalisé par ${INTEGRATEUR}\n` }],
+      [INTEGRATEUR],
+    );
+    expect(refus).toHaveLength(1);
+    expect(refus[0]?.champ).toContain("src/content/pages/accueil.md");
+    expect(messages(refus)).toContain("ancienne version");
+    expect(messages(refus)).toContain(INTEGRATEUR);
+  });
+
+  it("SC-07a — la casse de l’identifiant est indifférente dans une ancienne version", () => {
+    const refus = controlerLesAnciennesVersions(
+      [{ chemin: "README.md", texte: `Contact : ${INTEGRATEUR.toUpperCase()}\n` }],
+      [INTEGRATEUR],
+    );
+    expect(refus).toHaveLength(1);
+    expect(messages(refus)).toContain("README.md");
+  });
+
+  it("SC-07c — une ancienne version d’un fichier de la branche des images porte l’identifiant : refus qui nomme le fichier", () => {
+    const refus = controlerLesAnciennesVersions(
+      [
+        { chemin: "README.md", texte: "Un site vitrine.\n" },
+        { chemin: "medias/photo-atelier.json", texte: `{"legende":"${DOMAINE}"}` },
+      ],
+      [DOMAINE],
+    );
+    expect(refus).toHaveLength(1);
+    expect(messages(refus)).toContain("medias/photo-atelier.json");
+    expect(messages(refus)).not.toContain("README.md");
+  });
+
+  it.each(Object.entries(cle))(
+    "SC-07d — une ancienne version qui a porté une valeur de forme %s : refus qui nomme le fichier et la ligne, dit « ancienne version », sans reproduire la valeur",
+    (_forme, valeur) => {
+      const refus = controlerLesAnciennesVersions(
+        [{ chemin: "config/ci.yml", texte: `a: 1\nb: 2\njeton: ${valeur}\n` }],
+        [],
+      );
+      const sortie = messages(refus);
+      expect(refus.length).toBeGreaterThan(0);
+      expect(sortie).toContain("config/ci.yml");
+      expect(sortie).toContain("ancienne version");
+      expect(sortie).toMatch(/\b3\b/);
+      expect(sortie).not.toContain(valeur);
+      for (let i = 0; i + 6 <= valeur.length; i++) {
+        expect(sortie).not.toContain(valeur.slice(i, i + 6));
+      }
+    },
+  );
+
+  it("SC-07f — aucune version ne porte de valeur de cette forme : aucun refus au titre de l’historique", () => {
+    const refus = controlerLesAnciennesVersions(
+      [
+        { chemin: "README.md", texte: "ghp_ est un préfixe ; github_pat_ aussi.\n" },
+        { chemin: "src/content/pages/accueil.md", texte: "Bienvenue.\n" },
+      ],
+      [INTEGRATEUR],
+    );
+    expect(refus).toEqual([]);
+  });
+
+  it("SC-07f — aucune ancienne version (dépôt sans enregistrement) : aucun refus", () => {
+    expect(controlerLesAnciennesVersions([], [INTEGRATEUR])).toEqual([]);
+  });
+
+  it("SC-07f — liste de proscrits vide et aucune clé : aucun refus", () => {
+    expect(controlerLesAnciennesVersions([{ chemin: "README.md", texte: `${INTEGRATEUR}\n` }], [])).toEqual([]);
+  });
+});
+
+describe("contrôle d’instance — le geste lit les anciennes versions", () => {
+  function avecAnciennes(
+    anciennes: () => unknown,
+    textes: Record<string, string> = { "instance.json": instance, "README.md": "Un site vitrine.\n" },
+  ) {
+    const depot = depotEnMemoire(textes);
+    const ecritures: string[] = [];
+    const appels: string[] = [];
+    const acces: Acces = {
+      ...depot.acces,
+      anciennesVersions: (...args) => {
+        appels.push(args.join(" "));
+        return anciennes();
+      },
+      ecrire: (chemin) => ecritures.push(chemin),
+      executer: (commande) => ecritures.push(commande),
+    };
+    return { ...depot, acces, ecritures, appels };
+  }
+
+  it("SC-07a — le geste échoue (code 1) en nommant le fichier et « ancienne version »", async () => {
+    const { principal } = await livraison();
+    const { acces, sortie, erreurs, appels } = avecAnciennes(() => [
+      { chemin: "src/content/pages/accueil.md", texte: `par ${INTEGRATEUR}\n` },
+    ]);
+
+    const code = await principal(["controler", "/depot", "--proscrire", INTEGRATEUR], acces, sortie);
+
+    expect(code).toBe(1);
+    expect(appels).toEqual(["/depot"]);
+    expect(erreurs.join("\n")).toContain("src/content/pages/accueil.md");
+    expect(erreurs.join("\n")).toContain("ancienne version");
+  });
+
+  it("SC-07b — un fichier supprimé du dépôt qui portait l’identifiant : le geste échoue en nommant le fichier", async () => {
+    const { controler } = await livraison();
+    // « notes.md » n'est plus listé parmi les fichiers versionnés : seule l'ancienne version le porte.
+    const { acces, sortie, erreurs } = avecAnciennes(() => [{ chemin: "notes.md", texte: `à ${INTEGRATEUR}\n` }]);
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(erreurs.join("\n")).toContain("notes.md");
+    expect(erreurs.join("\n")).toContain("ancienne version");
+  });
+
+  it("SC-07c — la branche des images : une ancienne version d’un de ses fichiers refuse le geste en le nommant", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = avecAnciennes(() => [
+      { chemin: "medias/photo-atelier.json", texte: `{"legende":"${DOMAINE}"}` },
+    ]);
+
+    const verdict = await controler("/depot", acces, sortie, [DOMAINE]);
+
+    expect(verdict.code).toBe(1);
+    expect(erreurs.join("\n")).toContain("medias/photo-atelier.json");
+  });
+
+  it("SC-07d — une clé retirée : le geste échoue, nomme le fichier et la version ancienne, sans la valeur", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = avecAnciennes(() => [
+      { chemin: "config/ci.yml", texte: `jeton: ${VALEUR_DE_CLE}\n` },
+    ]);
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    const sortieErreurs = erreurs.join("\n");
+    expect(sortieErreurs).toContain("config/ci.yml");
+    expect(sortieErreurs).toContain("ancienne version");
+    for (let i = 0; i + 6 <= VALEUR_DE_CLE.length; i++) {
+      expect(sortieErreurs).not.toContain(VALEUR_DE_CLE.slice(i, i + 6));
+    }
+  });
+
+  it("SC-07e — sans identifiant désigné, les anciennes versions sont tout de même lues et une clé refuse", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs, appels } = avecAnciennes(() => [
+      { chemin: "config/ci.yml", texte: `jeton: ${VALEUR_DE_CLE}\n` },
+    ]);
+
+    const verdict = await controler("/depot", acces, sortie, []);
+
+    expect(appels).toEqual(["/depot"]);
+    expect(verdict.code).toBe(1);
+    expect(erreurs.join("\n")).toContain("config/ci.yml");
+  });
+
+  it("SC-07f — aucune clé dans aucune version : le geste rend 0 et n’émet aucun refus au titre de l’historique", async () => {
+    const { principal } = await livraison();
+    const { acces, sortie, erreurs } = avecAnciennes(() => [
+      { chemin: "README.md", texte: "Un site vitrine.\n" },
+      { chemin: "medias/photo.json", texte: "{}" },
+    ]);
+
+    const code = await principal(["controler", "/depot", "--proscrire", `${INTEGRATEUR},${DOMAINE}`], acces, sortie);
+
+    expect(code).toBe(0);
+    expect(erreurs).toEqual([]);
+  });
+
+  it("un contenu identique à celui d’un fichier courant n’est pas rejugé : un seul refus pour ce fichier", async () => {
+    const { controler } = await livraison();
+    const texte = `Réalisé par ${INTEGRATEUR}\n`;
+    const { acces, sortie, erreurs } = avecAnciennes(() => [{ chemin: "README.md", texte }], {
+      "instance.json": instance,
+      "README.md": texte,
+    });
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(erreurs.filter((e) => e.includes("README.md"))).toHaveLength(1);
+  });
+
+  it.each<[string, () => unknown]>([
+    [
+      "lecture qui échoue",
+      () => {
+        throw new Error("git cat-file a échoué");
+      },
+    ],
+    ["lecture rejetée", () => Promise.reject(new Error("git cat-file a échoué"))],
+  ])("SC-07f — anciennes versions illisibles (%s) : le contrôle échoue en le disant", async (_nom, anciennes) => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = avecAnciennes(anciennes);
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(erreurs.join("\n")).toContain("ancienne");
+    expect(erreurs.join("\n")).not.toContain("git cat-file a échoué");
+  });
+
+  it("aucune écriture n’est demandée à l’enveloppe, que le contrôle refuse ou non", async () => {
+    const { controler } = await livraison();
+    for (const versions of [[], [{ chemin: "a.md", texte: INTEGRATEUR }]]) {
+      const { acces, sortie, ecritures } = avecAnciennes(() => versions);
+      await controler("/depot", acces, sortie, [INTEGRATEUR]);
+      expect(ecritures).toEqual([]);
+    }
   });
 });

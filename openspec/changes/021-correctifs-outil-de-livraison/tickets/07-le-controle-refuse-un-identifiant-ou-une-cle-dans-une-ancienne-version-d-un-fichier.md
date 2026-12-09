@@ -59,9 +59,9 @@ les métadonnées internes des images ; récupérer les enregistrements de la fo
 
 ## Critères
 
-- [ ] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en nommant le fichier et en disant qu'il s'agit d'une ancienne version, quand ce fichier a porté l'identifiant dans une version enregistrée et qu'un enregistrement suivant l'en a retiré   (SC-07a)
-- [ ] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en nommant le fichier et en disant qu'il s'agit d'une ancienne version, quand un fichier qui portait l'identifiant a été supprimé du dépôt par un enregistrement suivant   (SC-07b)
-- [ ] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en nommant le fichier, quand seule une ancienne version d'un fichier de la branche des images le porte   (SC-07c)
-- [ ] Quand un fichier a porté une valeur de la forme d'une clé d'accès dans une version enregistrée et qu'un enregistrement suivant l'en a retirée, le contrôle échoue en nommant ce fichier et en disant qu'il s'agit d'une ancienne version, et le message ne reproduit ni la valeur ni aucune partie d'elle   (SC-07d)
-- [ ] Le contrôle lancé sans désigner d'identifiant, sur un dépôt dont une ancienne version d'un fichier porte une valeur de la forme d'une clé d'accès, échoue en nommant ce fichier   (SC-07e)
-- [ ] Quand aucune version enregistrée d'aucun fichier ne porte de valeur de la forme d'une clé d'accès, aucun refus n'est émis au titre de l'historique   (SC-07f)
+- [x] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en nommant le fichier et en disant qu'il s'agit d'une ancienne version, quand ce fichier a porté l'identifiant dans une version enregistrée et qu'un enregistrement suivant l'en a retiré   (SC-07a)
+- [x] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en nommant le fichier et en disant qu'il s'agit d'une ancienne version, quand un fichier qui portait l'identifiant a été supprimé du dépôt par un enregistrement suivant   (SC-07b)
+- [x] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en nommant le fichier, quand seule une ancienne version d'un fichier de la branche des images le porte   (SC-07c)
+- [x] Quand un fichier a porté une valeur de la forme d'une clé d'accès dans une version enregistrée et qu'un enregistrement suivant l'en a retirée, le contrôle échoue en nommant ce fichier et en disant qu'il s'agit d'une ancienne version, et le message ne reproduit ni la valeur ni aucune partie d'elle   (SC-07d)
+- [x] Le contrôle lancé sans désigner d'identifiant, sur un dépôt dont une ancienne version d'un fichier porte une valeur de la forme d'une clé d'accès, échoue en nommant ce fichier   (SC-07e)
+- [x] Quand aucune version enregistrée d'aucun fichier ne porte de valeur de la forme d'une clé d'accès, aucun refus n'est émis au titre de l'historique   (SC-07f)

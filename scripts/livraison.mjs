@@ -9,7 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
-import { controlerLeDepot, controlerLesFichiersVersionnes, controlerLHistorique } from '../src/platform/instance/controle.ts';
+import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique } from '../src/platform/instance/controle.ts';
 import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
@@ -26,8 +26,9 @@ export async function controler(depot, acces, sortie, proscrits = []) {
   if (typeof lire !== 'function') throw new TypeError('accès fichiers : « lire » manquant');
   const refus = await controlerLeDepot(depot, lire);
   // Fichiers versionnés : listés par l'accès « lister » (git ls-files), lus un à un ; aucune écriture.
+  const fichiersCourants = [];
   if (typeof acces.lister === 'function') {
-    const fichiers = [];
+    const fichiers = fichiersCourants;
     for (const chemin of await acces.lister(depot)) {
       try {
         fichiers.push({ chemin, texte: String(await lire(`${depot}/${chemin}`, 'utf8')) });
@@ -49,6 +50,20 @@ export async function controler(depot, acces, sortie, proscrits = []) {
       refus.push({ champ: 'historique', motif: 'illisible : l’historique du dépôt n’a pas pu être contrôlé' });
     }
     if (enregistrements !== null) refus.push(...controlerLHistorique(enregistrements, proscrits));
+  }
+  // Anciennes versions (toutes branches) : toujours lues, avec ou sans identifiant désigné ; illisible = refus.
+  if (typeof acces.anciennesVersions === 'function') {
+    let versions = null;
+    try {
+      versions = await acces.anciennesVersions(depot);
+    } catch {
+      refus.push({ champ: 'anciennes versions', motif: 'illisibles : les anciennes versions des fichiers n’ont pas pu être contrôlées' });
+    }
+    if (versions !== null) {
+      const courants = new Set(fichiersCourants.map((f) => `${f.chemin}\0${f.texte}`));
+      const aJuger = versions.filter((v) => !courants.has(`${v.chemin}\0${v.texte}`));
+      refus.push(...controlerLesAnciennesVersions(aJuger, proscrits));
+    }
   }
   for (const r of refus) sortie?.error(`${r.champ} : ${r.motif}`);
   if (refus.length === 0) sortie?.log('Le fichier d’instance est prêt.');
@@ -538,6 +553,64 @@ async function listerLesVersionnes(depot) {
 }
 
 /**
+ * Versions de tous les fichiers de toutes les branches : `git rev-list --all --objects` puis
+ * `git cat-file --batch` en flux. Un contenu distinct n'est rendu qu'une fois, avec un chemin qui le porte ;
+ * objets de remplacement ignorés ; aucune écriture. Tout échec lève.
+ */
+async function lireLesAnciennesVersions(depot) {
+  const { spawn } = await import('node:child_process');
+  const env = { GIT_NO_REPLACE_OBJECTS: '1' };
+  const liste = await lancerCommande('git', ['-C', depot, '--no-replace-objects', 'rev-list', '--all', '--objects'], env);
+  if (liste.code !== 0) throw new Error('git rev-list a échoué dans le dépôt contrôlé');
+  const chemins = new Map();
+  for (const ligne of liste.stdout.split('\n')) {
+    const espace = ligne.indexOf(' ');
+    if (espace > 0 && !chemins.has(ligne.slice(0, espace))) chemins.set(ligne.slice(0, espace), ligne.slice(espace + 1));
+  }
+  if (chemins.size === 0) return [];
+  const versions = [];
+  await new Promise((resolver, rejeter) => {
+    const environnement = { ...globalThis.process.env, ...env };
+    const enfant = spawn('git', ['-C', depot, '--no-replace-objects', 'cat-file', '--batch'], { env: environnement });
+    const ordre = [...chemins.keys()];
+    let tampon = globalThis.Buffer.alloc(0);
+    let indice = 0;
+    let echec = false;
+    const vider = () => {
+      for (;;) {
+        const fin = tampon.indexOf(0x0a);
+        if (fin === -1) return;
+        const entete = tampon.subarray(0, fin).toString('utf8').split(' ');
+        const sha = ordre[indice];
+        if (entete[1] === 'missing' || entete.length < 3) {
+          echec = true;
+          return;
+        }
+        const taille = Number(entete[2]);
+        if (tampon.length < fin + 1 + taille + 1) return;
+        if (entete[1] === 'blob') {
+          versions.push({ chemin: chemins.get(sha), texte: tampon.subarray(fin + 1, fin + 1 + taille).toString('utf8') });
+        }
+        tampon = tampon.subarray(fin + 1 + taille + 1);
+        indice += 1;
+      }
+    };
+    enfant.stdout.on('data', (morceau) => {
+      tampon = globalThis.Buffer.concat([tampon, morceau]);
+      vider();
+    });
+    enfant.on('error', rejeter);
+    enfant.on('close', (code) => {
+      if (code !== 0 || echec || indice !== ordre.length) rejeter(new Error('git cat-file a échoué dans le dépôt contrôlé'));
+      else resolver(undefined);
+    });
+    enfant.stdin.on('error', () => undefined);
+    enfant.stdin.end(`${ordre.join('\n')}\n`);
+  });
+  return versions;
+}
+
+/**
  * Enregistrements de toutes les branches (`git log --all`), champs bruts : ni .mailmap ni objets de
  * remplacement. Un dépôt sans enregistrement rend une liste vide ; tout autre échec lève.
  */
@@ -607,7 +680,7 @@ const lancement = globalThis.process.argv[1];
 if (lancement && import.meta.url === pathToFileURL(lancement).href) {
   globalThis.process.exitCode = await principal(
     globalThis.process.argv.slice(2),
-    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, historique: lireLHistorique, executer: lancerCommande, interroger, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
+    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, historique: lireLHistorique, anciennesVersions: lireLesAnciennesVersions, executer: lancerCommande, interroger, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
     globalThis.console,
   );
 }

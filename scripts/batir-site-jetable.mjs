@@ -448,5 +448,67 @@ function etatDesReferences(depot) {
   };
 }
 
+// Contrôle des anciennes versions (change 021, ticket 07) : vrai git, valeurs factices composées ici.
+{
+  const PROSCRIT = 'agence-fictive-07';
+  const VALEUR = `ghp_${'a1B2c3D4e5'.repeat(3)}a1B2c3`;
+  const enregistrer = (depot, message) => {
+    git(depot, ['add', '--all']);
+    git(depot, ['-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', message], { env: ENVIRONNEMENT_DU_POSTE });
+  };
+  const depotNeuf = (nom) => {
+    const clone = resolve(DEPOT_DU_CLIENT, `anciennes/${nom}`);
+    cloneVide(clone);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    return clone;
+  };
+  const scenario = (depot, chemin, proscrits, valeur) => {
+    const avant = etatDesReferences(depot);
+    const r = spawnSync(
+      globalThis.process.execPath,
+      [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', depot, ...(proscrits ? ['--proscrire', proscrits] : [])],
+      { encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_DU_POSTE },
+    );
+    const apres = etatDesReferences(depot);
+    return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}`, chemin, proscrit: proscrits || undefined, valeur, inchange: JSON.stringify(avant) === JSON.stringify(apres) };
+  };
+
+  // Identifiant puis retiré du fichier ; autre fichier supprimé ensuite.
+  const a = depotNeuf('identifiant');
+  writeFileSync(resolve(a, 'notes-integrateur.md'), `Réalisé par ${PROSCRIT}\n`);
+  writeFileSync(resolve(a, 'remerciements.md'), `Merci ${PROSCRIT}\n`);
+  enregistrer(a, 'ajout');
+  writeFileSync(resolve(a, 'notes-integrateur.md'), 'Notes.\n');
+  git(a, ['rm', '--quiet', 'remerciements.md']);
+  enregistrer(a, 'retrait');
+  const identifiant = scenario(a, 'notes-integrateur.md', PROSCRIT);
+  const supprime = scenario(a, 'remerciements.md', PROSCRIT);
+
+  // Seule la branche des images porte l'identifiant dans une version ancienne.
+  const i = depotNeuf('images');
+  const arbreImages = resolve(DEPOT_DU_CLIENT, 'anciennes/images-arbre');
+  git(i, ['worktree', 'add', '--quiet', arbreImages, 'media']);
+  mkdirSync(resolve(arbreImages, 'medias'), { recursive: true });
+  writeFileSync(resolve(arbreImages, 'medias/legende-ancienne.json'), `{"legende":"${PROSCRIT}"}\n`);
+  enregistrer(arbreImages, 'images');
+  writeFileSync(resolve(arbreImages, 'medias/legende-ancienne.json'), '{"legende":""}\n');
+  enregistrer(arbreImages, 'images retirées');
+  git(i, ['worktree', 'remove', '--force', arbreImages]);
+  const images = scenario(i, 'medias/legende-ancienne.json', PROSCRIT);
+
+  // Clé factice enregistrée puis retirée ; contrôle avec puis sans identifiant désigné.
+  const c = depotNeuf('cle');
+  writeFileSync(resolve(c, 'jeton-ancien.yml'), `a: 1\njeton: ${VALEUR}\n`);
+  enregistrer(c, 'ajout');
+  writeFileSync(resolve(c, 'jeton-ancien.yml'), 'a: 1\n');
+  enregistrer(c, 'retrait');
+  const cle = scenario(c, 'jeton-ancien.yml', PROSCRIT, VALEUR);
+  const sansProscrits = scenario(c, 'jeton-ancien.yml', '', VALEUR);
+
+  const propre = depotNeuf('propre');
+  const { code, sortie } = scenario(propre, '', PROSCRIT);
+  consigne.anciennes = { identifiant, supprime, images, cle, sansProscrits, propre: { code, sortie } };
+}
+
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
 globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${resolve(DEPOT_DU_CLIENT, 'resultat.json')}`);

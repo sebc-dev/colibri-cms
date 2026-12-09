@@ -102,6 +102,11 @@ git -C <dépôt> push origin media
 dépôt s'il en trouve un dans un fichier versionné, ou s'il y trouve un secret. `depot` dépose le fichier
 d'instance (`instance.json`) dans le clone ; `base` crée la base dans le compte que ce fichier désigne.
 `controler` lit aussi l'historique (toutes les branches : auteur, personne qui a posé l'enregistrement, message) ; à lancer sur un clone à jour.
+Il lit aussi chaque ancienne version de chaque fichier, sur toutes les branches (images comprises) : un identifiant
+désigné ou une valeur de la forme d'une clé d'accès enregistré puis retiré fait refuser le dépôt (« ancienne version »),
+avec ou sans `--proscrire` pour les clés ; le refus nomme le fichier, jamais la valeur. Avant le premier envoi, rejouer
+la préparation sur un clone neuf. Après un envoi, révoquer la clé chez l'émetteur et en créer une autre : le dépôt reste
+refusé, c'est le signal voulu.
 
 Chaque commande doit finir sans refus avant de passer à la suivante. Un refus de `controler` interdit de
 pousser : on corrige chaque ligne signalée (`champ : motif`), puis on rejoue `controler` jusqu'à ce qu'il
