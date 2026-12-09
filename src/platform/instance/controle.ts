@@ -103,6 +103,17 @@ const FORMES_DE_CLE = [
   /\bcf(?:ut|at|k)_[A-Za-z0-9_-]{20,}/,
 ];
 
+/** Identifiants désignés retenus : espaces de bord retirés, vides écartés. */
+function identifiantsCherches(proscrits: readonly string[]): string[] {
+  return proscrits.map((p) => p.trim()).filter((p) => p !== '');
+}
+
+/** Identifiants désignés présents dans le texte, comparaison insensible à la casse, dans l'ordre reçu. */
+function identifiantsTrouves(texte: string, cherches: readonly string[]): string[] {
+  const bas = texte.toLowerCase();
+  return cherches.filter((proscrit) => bas.includes(proscrit.toLowerCase()));
+}
+
 /**
  * Contrôle des fichiers versionnés (design D8, familles 2 et 3) : refuse tout
  * identifiant désigné de l'intégrateur (insensible à la casse, y compris dans un
@@ -115,19 +126,55 @@ export function controlerLesFichiersVersionnes(
   proscrits: readonly string[],
 ): Refus[] {
   const refus: Refus[] = [];
-  const cherches = proscrits.map((p) => p.trim()).filter((p) => p !== '');
+  const cherches = identifiantsCherches(proscrits);
   for (const { chemin, texte } of fichiers) {
-    const bas = texte.toLowerCase();
-    for (const proscrit of cherches) {
-      if (bas.includes(proscrit.toLowerCase())) {
-        refus.push({ champ: chemin, motif: `contient l'identifiant désigné « ${proscrit} »` });
-      }
+    for (const proscrit of identifiantsTrouves(texte, cherches)) {
+      refus.push({ champ: chemin, motif: `contient l'identifiant désigné « ${proscrit} »` });
     }
     texte.split(/\r?\n/).forEach((ligne, i) => {
       if (FORMES_DE_CLE.some((forme) => forme.test(ligne))) {
         refus.push({ champ: `${chemin} (ligne ${String(i + 1)})`, motif: "valeur à forme de clé d'accès" });
       }
     });
+  }
+  return refus;
+}
+
+/** Un enregistrement de l'historique, tel que lu par l'accès `historique` (champs bruts, sans .mailmap). */
+export interface EnregistrementDHistorique {
+  identifiant: string;
+  auteurNom: string;
+  auteurAdresse: string;
+  poseurNom: string;
+  poseurAdresse: string;
+  message: string;
+}
+
+/**
+ * Contrôle de l'historique : refuse tout identifiant désigné dans l'auteur, la personne qui a posé
+ * l'enregistrement ou le message (insensible à la casse). Le refus nomme l'enregistrement, l'endroit
+ * et l'identifiant tel que reçu ; aucun contenu de l'historique n'est recopié.
+ */
+export function controlerLHistorique(
+  enregistrements: readonly EnregistrementDHistorique[],
+  proscrits: readonly string[],
+): Refus[] {
+  const refus: Refus[] = [];
+  const cherches = identifiantsCherches(proscrits);
+  for (const e of enregistrements) {
+    const endroits: [string, string][] = [
+      ["l'auteur", `${e.auteurNom}\n${e.auteurAdresse}`],
+      ["la personne qui l'a posé", `${e.poseurNom}\n${e.poseurAdresse}`],
+      ["le message", e.message],
+    ];
+    for (const [endroit, texte] of endroits) {
+      for (const proscrit of identifiantsTrouves(texte, cherches)) {
+        refus.push({
+          champ: `historique, enregistrement ${e.identifiant}`,
+          motif: `${endroit} contient l'identifiant désigné « ${proscrit} »`,
+        });
+      }
+    }
   }
   return refus;
 }

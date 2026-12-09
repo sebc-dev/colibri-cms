@@ -54,10 +54,10 @@ les enregistrements de la forge avant de contrôler ; réécrire un historique r
 
 ## Critères
 
-- [ ] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en désignant l'enregistrement et l'identifiant trouvé, quand un enregistrement de l'historique porte cet identifiant dans le nom ou l'adresse de son auteur, ou de la personne qui l'a posé   (SC-06a)
-- [ ] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en désignant l'enregistrement et l'identifiant trouvé, quand le message d'un enregistrement de l'historique le porte   (SC-06b)
-- [ ] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en désignant l'enregistrement, quand seul un enregistrement de la branche des images le porte   (SC-06c)
-- [ ] Quand l'identifiant désigné figure dans l'auteur d'un enregistrement avec une autre casse, le contrôle échoue de la même façon   (SC-06d)
-- [ ] Le contrôle lancé sur un dépôt dont chaque enregistrement porte l'identité neutre de la livraison, en désignant des identifiants qui ne figurent dans aucun enregistrement, n'émet aucun refus au titre de l'historique   (SC-06e)
-- [ ] Quand l'historique du dépôt ne peut pas être lu, le contrôle échoue en le disant, sans tenir l'historique pour propre   (SC-06f)
-- [ ] Que le contrôle refuse ou non, aucun enregistrement n'est ajouté, retiré ni modifié dans le dépôt   (SC-06g)
+- [x] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en désignant l'enregistrement et l'identifiant trouvé, quand un enregistrement de l'historique porte cet identifiant dans le nom ou l'adresse de son auteur, ou de la personne qui l'a posé   (SC-06a)
+- [x] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en désignant l'enregistrement et l'identifiant trouvé, quand le message d'un enregistrement de l'historique le porte   (SC-06b)
+- [x] Le contrôle lancé en désignant un identifiant de l'intégrateur échoue en désignant l'enregistrement, quand seul un enregistrement de la branche des images le porte   (SC-06c)
+- [x] Quand l'identifiant désigné figure dans l'auteur d'un enregistrement avec une autre casse, le contrôle échoue de la même façon   (SC-06d)
+- [x] Le contrôle lancé sur un dépôt dont chaque enregistrement porte l'identité neutre de la livraison, en désignant des identifiants qui ne figurent dans aucun enregistrement, n'émet aucun refus au titre de l'historique   (SC-06e)
+- [x] Quand l'historique du dépôt ne peut pas être lu, le contrôle échoue en le disant, sans tenir l'historique pour propre   (SC-06f)
+- [x] Que le contrôle refuse ou non, aucun enregistrement n'est ajouté, retiré ni modifié dans le dépôt   (SC-06g)
