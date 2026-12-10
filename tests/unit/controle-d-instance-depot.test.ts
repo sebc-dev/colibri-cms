@@ -166,6 +166,8 @@ function depotEnMemoire(textes: Record<string, string | Error>) {
       return contenu;
     },
     lister: () => Object.keys(textes),
+    historique: () => [],
+    anciennesVersions: () => [],
   };
   const sortie: Sortie = { log: (m) => journal.push(m), error: (m) => erreurs.push(m) };
   return { acces, sortie, lus, erreurs, journal };
@@ -701,5 +703,132 @@ describe("contrôle d’instance — le geste lit les anciennes versions", () =>
       await controler("/depot", acces, sortie, [INTEGRATEUR]);
       expect(ecritures).toEqual([]);
     }
+  });
+});
+
+describe("contrôle d’instance — un point non joué fait échouer le contrôle", () => {
+  const VERSIONS_MANQUANTES = "anciennes versions : non contrôlées";
+  const HISTORIQUE_MANQUANT = "historique : non contrôlé";
+
+  function sans(...moyens: ("historique" | "anciennesVersions")[]) {
+    const depot = depotEnMemoire({ "instance.json": instance, "README.md": "Un site vitrine.\n" });
+    const acces: Acces = Object.fromEntries(Object.entries(depot.acces).filter(([nom]) => !(moyens as string[]).includes(nom)));
+    return { ...depot, acces };
+  }
+
+  function lignes(erreurs: string[]): string {
+    return erreurs.join("\n");
+  }
+
+  it("SC-02a — sans le moyen de lire les anciennes versions, le contrôle échoue en le disant, sans autre refus", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = sans("anciennesVersions");
+
+    const verdict = await controler("/depot", acces, sortie, []);
+
+    expect(verdict.code).toBe(1);
+    expect(verdict.refus).toHaveLength(1);
+    expect(lignes(erreurs)).toContain(VERSIONS_MANQUANTES);
+    expect(lignes(erreurs)).not.toContain("prêt");
+  });
+
+  it("SC-02a — le manque se lit aussi par le geste en ligne de commande : code 1", async () => {
+    const { principal } = await livraison();
+    const { acces, sortie, erreurs } = sans("anciennesVersions");
+
+    const code = await principal(["controler", "/depot"], acces, sortie);
+
+    expect(code).toBe(1);
+    expect(lignes(erreurs)).toContain(VERSIONS_MANQUANTES);
+  });
+
+  it("SC-02a — les deux moyens présents, rien d’autre refusé : le contrôle rend « prêt »", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie } = sans();
+
+    expect(await controler("/depot", acces, sortie, [INTEGRATEUR])).toEqual({ code: 0, refus: [] });
+  });
+
+  it("SC-02b — identifiants désignés, sans le moyen de lire l’historique : le contrôle échoue en le disant", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = sans("historique");
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(verdict.refus).toHaveLength(1);
+    expect(lignes(erreurs)).toContain(HISTORIQUE_MANQUANT);
+    expect(lignes(erreurs)).not.toContain(VERSIONS_MANQUANTES);
+  });
+
+  it("SC-02b — des identifiants blancs ne comptent pas comme désignés : pas de refus d’historique", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = sans("historique");
+
+    const verdict = await controler("/depot", acces, sortie, [" ", ""]);
+
+    expect(verdict).toEqual({ code: 0, refus: [] });
+    expect(lignes(erreurs)).not.toContain(HISTORIQUE_MANQUANT);
+  });
+
+  it("SC-02c — sans identifiant désigné et sans moyen de lire l’historique, anciennes versions lisibles : aucun refus d’historique", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = sans("historique");
+
+    const verdict = await controler("/depot", acces, sortie, []);
+
+    expect(verdict).toEqual({ code: 0, refus: [] });
+    expect(lignes(erreurs)).not.toContain("historique");
+  });
+
+  it("SC-02c — sans les deux moyens et sans identifiant : seul le refus des anciennes versions", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = sans("historique", "anciennesVersions");
+
+    const verdict = await controler("/depot", acces, sortie, []);
+
+    expect(verdict.code).toBe(1);
+    expect(verdict.refus).toHaveLength(1);
+    expect(lignes(erreurs)).toContain(VERSIONS_MANQUANTES);
+    expect(lignes(erreurs)).not.toContain(HISTORIQUE_MANQUANT);
+  });
+
+  it("SC-02b — sans les deux moyens et avec identifiants : les deux manques sont refusés ensemble", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = sans("historique", "anciennesVersions");
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(verdict.refus).toHaveLength(2);
+    expect(lignes(erreurs)).toContain(VERSIONS_MANQUANTES);
+    expect(lignes(erreurs)).toContain(HISTORIQUE_MANQUANT);
+  });
+
+  it("SC-02d — sans le moyen de lire les anciennes versions, un fichier porteur d’un identifiant est nommé avec le manque", async () => {
+    const { controler } = await livraison();
+    const depot = depotEnMemoire({ "instance.json": instance, "README.md": `Contact : ${INTEGRATEUR}\n` });
+    const acces: Acces = { lire: depot.acces.lire, lister: depot.acces.lister, historique: depot.acces.historique };
+
+    const verdict = await controler("/depot", acces, depot.sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(lignes(depot.erreurs)).toContain("README.md");
+    expect(lignes(depot.erreurs)).toContain(VERSIONS_MANQUANTES);
+  });
+
+  it("SC-02a — le contrôle sans moyen n’écrit rien et n’exécute rien", async () => {
+    const { controler } = await livraison();
+    const depot = sans("historique", "anciennesVersions");
+    const ecritures: string[] = [];
+    const acces: Acces = {
+      ...depot.acces,
+      ecrire: (chemin) => ecritures.push(chemin),
+      executer: (commande) => ecritures.push(commande),
+    };
+
+    await controler("/depot", acces, depot.sortie, [INTEGRATEUR]);
+
+    expect(ecritures).toEqual([]);
   });
 });

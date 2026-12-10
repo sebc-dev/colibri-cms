@@ -141,6 +141,8 @@ describe("contrôle d’instance", () => {
       ecrire: (chemin: string) => appels.push(`ecrire ${chemin}`),
       supprimer: (chemin: string) => appels.push(`supprimer ${chemin}`),
       renommer: (chemin: string) => appels.push(`renommer ${chemin}`),
+      historique: () => [],
+      anciennesVersions: () => [],
     };
 
     const verdict = await controler("/depot-du-client", acces);
