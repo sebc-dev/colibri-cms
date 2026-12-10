@@ -555,8 +555,11 @@ function etatDesReferences(depot) {
     { mode: 0o755 },
   );
   const depot = resolve(DEPOT_DU_CLIENT, 'b/depot');
+  // Un identifiant est désigné pour que le contrôle lise aussi l'historique (`git log --all`) : valeur
+  // factice composée ici, absente du dépôt contrôlé.
+  const proscrit = ['identifiant', 'banc', String(40 * 1000 + 22)].join('-');
   const jouer = (env) => {
-    const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', depot], { encoding: 'utf8', stdio: 'pipe', env });
+    const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', depot, '--proscrire', proscrit], { encoding: 'utf8', stdio: 'pipe', env });
     return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
   };
   const sansFaux = jouer(ENVIRONNEMENT_AVEC_CLE);
