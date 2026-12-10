@@ -49,3 +49,10 @@ faut-il une assertion qui juge encore ce que le geste passe lui-même ?
 ## Écarté
 - Forcer le vert en reprenant sans arbitrage — le doute de la ceinture porte sur le fond.
 - Rétablir l'ancienne assertion — le ticket dit que ces entrées disparaissent des appels.
+
+## Issue
+L'humain a accepté la retouche du test SC-03a telle quelle, comme dérogation déclarée au ticket
+(commit `ad7d38b`, la retouche seule). La reprise du run avec `rerun: "2"` a abouti : PR #405. La
+review avait retenu `coverage-F-1` (le banc ne lisait pas l'historique sous faux git) sans que le
+run puisse l'appliquer, un test étant à modifier ; il a été ajouté à la main (commits `7ce7e15` et
+`0054862`), panne volontaire à l'appui. Fermé le 2026-12-10.
