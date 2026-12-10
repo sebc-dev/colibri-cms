@@ -365,7 +365,7 @@ describe("la clé d'accès de la personne qui livre, jouée au banc (change 022,
     // Témoins : ls-files pour le dépôt, log --all pour l'historique, cat-file --batch pour les anciennes versions.
     expect(releves.some((ligne) => ligne.includes('cat-file --batch')), 'lecture des anciennes versions non relevée').toBe(true);
     expect(releves.some((ligne) => ligne.includes('ls-files')), 'lecture des fichiers versionnés non relevée').toBe(true);
-    expect(releves.some((ligne) => / log --all/.test(ligne)), "lecture de l'historique non relevée").toBe(true);
+    expect(releves.some((ligne) => ligne.includes(' log --all')), "lecture de l'historique non relevée").toBe(true);
     expect(releves.filter((ligne) => !ligne.startsWith('cle=non ')), 'une commande a reçu la clé').toEqual([]);
     expect(releves.join('\n')).not.toContain(cle);
   });
