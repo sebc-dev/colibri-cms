@@ -233,6 +233,35 @@ const ENVIRONNEMENT_DU_POSTE = {
   GIT_COMMITTER_EMAIL: POSTE.adresse,
 };
 
+// Change 022, ticket 01 : la clé d'accès de la personne qui livre est fournie sur le poste simulé, pour
+// chaque geste de l'outil. Valeur factice composée ici, pour que le contrôle des secrets ne la prenne
+// pas pour une vraie clé. Les enregistrements du banc lui-même, eux, se font sans elle.
+const CLE_FACTICE = ['cle', 'Banc', String(40 * 1000 + 22)].join('_');
+const ENVIRONNEMENT_AVEC_CLE = { ...ENVIRONNEMENT_DU_POSTE, CLOUDFLARE_API_TOKEN: CLE_FACTICE };
+
+/**
+ * Automatisation locale posée dans un clone : un script `pre-commit` qui écrit, hors du dépôt, qu'il a
+ * tourné et si la clé lui est parvenue. `core.hooksPath` est réglé dans le clone : le poste ne peut pas
+ * la désactiver. Le relevé est le fichier `hook-releve.txt` du dossier qui contient le clone.
+ */
+function poserLAutomatisationLocale(clone) {
+  const dossier = resolve(dirname(clone), 'automatisation');
+  mkdirSync(dossier, { recursive: true });
+  const releve = resolve(dirname(clone), 'hook-releve.txt');
+  writeFileSync(
+    resolve(dossier, 'pre-commit'),
+    `#!/bin/sh\nif [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "cle=oui" >> '${releve}'; else echo "cle=non" >> '${releve}'; fi\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  git(clone, ['config', 'core.hooksPath', dossier]);
+}
+
+/** Ce que l'automatisation locale a relevé dans ce clone, ligne à ligne ; vide si elle n'a pas tourné. */
+function releveDeLAutomatisation(clone) {
+  const releve = resolve(dirname(clone), 'hook-releve.txt');
+  return existsSync(releve) ? readFileSync(releve, 'utf8').split('\n').filter(Boolean) : [];
+}
+
 /** Auteur et personne qui a posé, de chaque enregistrement d'une branche. */
 function personnesDe(depot, reference) {
   const r = git(depot, ['log', '--format=%an|%ae|%cn|%ce', reference], { tolerer: true });
@@ -289,7 +318,7 @@ function jouerLeGeste(produit, cible, instance) {
   const r = spawnSync(
     globalThis.process.execPath,
     [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', cible, '--version', ETIQUETTE, '--instance', instance],
-    { cwd: produit, encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_DU_POSTE },
+    { cwd: produit, encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_AVEC_CLE },
   );
   return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
@@ -346,6 +375,7 @@ function cloneVide(chemin) {
   git(chemin, ['init', '--quiet', '--initial-branch=main']);
   git(chemin, ['config', 'user.name', POSTE.nom]);
   git(chemin, ['config', 'user.email', POSTE.adresse]);
+  poserLAutomatisationLocale(chemin);
 }
 
 rmSync(DEPOT_DU_CLIENT, { recursive: true, force: true });
@@ -365,7 +395,7 @@ for (const [nom, instance] of [['a', 'a.json'], ['b', 'b.json']]) {
   const clone = resolve(dossier, 'depot');
   cloneVide(clone);
   const geste = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, instance));
-  const etat = { ...etatDuDepot(clone), personnes: personnesDe(clone, 'HEAD'), personnesImages: personnesDe(clone, 'media') };
+  const etat = { ...etatDuDepot(clone), personnes: personnesDe(clone, 'HEAD'), personnesImages: personnesDe(clone, 'media'), automatisation: releveDeLAutomatisation(clone) };
   consigne.depots[nom] = { geste, ...etat, construction: batirLeDepotPrepare(clone, dossier) };
 }
 
@@ -407,7 +437,7 @@ function jouerLeControle(depot, proscrits) {
   const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', depot, '--proscrire', proscrits], {
     encoding: 'utf8',
     stdio: 'pipe',
-    env: ENVIRONNEMENT_DU_POSTE,
+    env: ENVIRONNEMENT_AVEC_CLE,
   });
   return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
@@ -467,7 +497,7 @@ function etatDesReferences(depot) {
     const r = spawnSync(
       globalThis.process.execPath,
       [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', depot, ...(proscrits ? ['--proscrire', proscrits] : [])],
-      { encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_DU_POSTE },
+      { encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_AVEC_CLE },
     );
     const apres = etatDesReferences(depot);
     return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}`, chemin, proscrit: proscrits || undefined, valeur, inchange: JSON.stringify(avant) === JSON.stringify(apres) };
@@ -508,6 +538,38 @@ function etatDesReferences(depot) {
   const propre = depotNeuf('propre');
   const { code, sortie } = scenario(propre, '', PROSCRIT);
   consigne.anciennes = { identifiant, supprime, images, cle, sansProscrits, propre: { code, sortie } };
+}
+
+// La clé d'accès pendant le contrôle (change 022, ticket 01) : un faux `git`, en tête du PATH, relève ses
+// arguments et si la clé lui est parvenue, puis passe la main au vrai `git` (chemin absolu, mêmes
+// arguments, même entrée, même environnement). Le même contrôle est joué sans faux `git` : même verdict.
+{
+  const vraiGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  if (vraiGit === '') echouer('git est introuvable : le faux git du banc ne peut pas lui passer la main.');
+  const dossierFaux = resolve(DEPOT_DU_CLIENT, 'faux-git');
+  const releveFaux = resolve(DEPOT_DU_CLIENT, 'faux-git-releve.txt');
+  mkdirSync(dossierFaux, { recursive: true });
+  writeFileSync(
+    resolve(dossierFaux, 'git'),
+    `#!/bin/sh\nif [ -n "$CLOUDFLARE_API_TOKEN" ]; then c=oui; else c=non; fi\nprintf 'cle=%s args=%s\\n' "$c" "$*" >> '${releveFaux}'\nexec '${vraiGit}' "$@"\n`,
+    { mode: 0o755 },
+  );
+  const depot = resolve(DEPOT_DU_CLIENT, 'b/depot');
+  // Un identifiant est désigné pour que le contrôle lise aussi l'historique (`git log --all`) : valeur
+  // factice composée ici, absente du dépôt contrôlé.
+  const proscrit = ['identifiant', 'banc', String(40 * 1000 + 22)].join('-');
+  const jouer = (env) => {
+    const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', depot, '--proscrire', proscrit], { encoding: 'utf8', stdio: 'pipe', env });
+    return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+  };
+  const sansFaux = jouer(ENVIRONNEMENT_AVEC_CLE);
+  const avecFaux = jouer({ ...ENVIRONNEMENT_AVEC_CLE, PATH: `${dossierFaux}:${ENVIRONNEMENT_AVEC_CLE.PATH ?? ''}` });
+  consigne.cleDuControle = {
+    cle: CLE_FACTICE,
+    sansFaux,
+    avecFaux,
+    releves: existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean) : [],
+  };
 }
 
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));

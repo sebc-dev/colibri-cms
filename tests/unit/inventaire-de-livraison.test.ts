@@ -627,14 +627,16 @@ describe("le geste inventaire — la clé d'accès de l'intégrateur (change 021
   }
 
   it("SC-03a — wrangler et gh partent sans la clé dans leur environnement, et aucune commande ne la porte en argument", async () => {
+    const composer = await composition();
     const { resultat, lancees } = await jouerAvecLaCle(CLE);
     expect(resultat.code).toBe(0);
     const plateforme = lancees.filter((c) => c.commande === "wrangler" || c.commande === "gh");
     expect(plateforme.length).toBeGreaterThanOrEqual(3);
     for (const c of plateforme) {
-      // La variable est nommée avec la valeur undefined : elle est retirée de l'environnement hérité.
-      expect("CLOUDFLARE_API_TOKEN" in c.env, `${c.commande} retire la clé`).toBe(true)
-      expect(c.env.CLOUDFLARE_API_TOKEN, `${c.commande} ${c.args.join(" ")}`).toBeUndefined();
+      // Dérogation (change 022, ticket 01) : l'environnement jugé est celui que la commande reçoit, une fois composé.
+      const recu = composer({ CLOUDFLARE_API_TOKEN: CLE, PATH: "/usr/bin" }, c.env);
+      expect("CLOUDFLARE_API_TOKEN" in recu, `${c.commande} ${c.args.join(" ")}`).toBe(false);
+      expect(Object.values(recu)).not.toContain(CLE);
       expect(Object.values(c.env)).not.toContain(CLE);
     }
     for (const c of lancees) expect(c.args.join(" ")).not.toContain(CLE);
@@ -673,6 +675,94 @@ describe("le geste inventaire — la clé d'accès de l'intégrateur (change 021
     expect(ecritures).toHaveLength(0);
     expect(erreurs.join("\n")).toMatch(/membres du compte/);
     expect(erreurs.join("\n")).not.toContain(CLE);
+  });
+});
+
+type Composer = (poste: Record<string, string | undefined>, env: Record<string, string | undefined>) => Record<string, string>;
+
+/** La composition de l'environnement d'une commande, exportée par l'outil (change 022, ticket 01). */
+async function composition(): Promise<Composer> {
+  const module = (await import("../../scripts/livraison.mjs")) as unknown as { environnementDeLaCommande?: Composer };
+  expect(module.environnementDeLaCommande, "l'outil doit exporter environnementDeLaCommande").toBeTypeOf("function");
+  if (module.environnementDeLaCommande === undefined) throw new Error("environnementDeLaCommande absent");
+  return module.environnementDeLaCommande;
+}
+
+describe("l'inventaire, la clé d'accès fournie — aucune commande ne la reçoit (change 022, ticket 01)", () => {
+  const CLE = CLE_FACTICE;
+  type Environnement = Record<string, string | undefined>;
+  const POSTE: Environnement = { PATH: "/usr/bin", CLOUDFLARE_API_TOKEN: CLE };
+
+  /** Joue le geste de bout en bout avec la clé sur le poste, et relève ce que chaque commande a reçu en paramètre. */
+  async function jouerEnLigneDeCommandeAvecLaCle() {
+    const { principal } = (await import("../../scripts/livraison.mjs")) as {
+      principal: (
+        argv: string[],
+        acces: Record<string, unknown>,
+        sortie: { log: (m: string) => void; error: (m: string) => void },
+      ) => Promise<number>;
+    };
+    const lancees: (CommandeLancee & { env: Environnement })[] = [];
+    const interrogees: string[] = [];
+    const ecritures: { chemin: string; contenu: string }[] = [];
+    const code = await avecCleFactice(() =>
+      principal(
+        ["inventaire", "/depot", ADRESSE_DU_CLIENT, "--sortie", "/hors-depot"],
+        {
+          lire: () => Promise.resolve(JSON.stringify(INSTANCE)),
+          executer: (commande: string, args: string[], env: Environnement) => {
+            lancees.push({ commande, args, env });
+            if (commande === "git") {
+              return Promise.resolve({
+                code: 128,
+                stdout: "",
+                stderr: "fatal: not a git repository (or any of the parent directories): .git",
+              });
+            }
+            return Promise.resolve({ code: 0, stdout: REPONSES[lectureDe(commande, args)], stderr: "" });
+          },
+          interroger: (chemin: string) => {
+            interrogees.push(chemin);
+            if (chemin.endsWith("/schedules")) return Promise.resolve({ code: 0, stdout: HORAIRES_EN_SERVICE, stderr: "" });
+            return Promise.resolve({ code: 0, stdout: REPONSES.membres, stderr: "" });
+          },
+          ecrire: (chemin: string, contenu: string) => {
+            ecritures.push({ chemin, contenu });
+            return Promise.resolve();
+          },
+          maintenant: () => new Date("2026-11-24T10:00:00Z"),
+        },
+        { log: () => undefined, error: () => undefined },
+      ),
+    );
+    return { code, lancees, interrogees, ecritures };
+  }
+
+  it("SC-01c — aucune commande lancée, la question posée à git sur l'emplacement comprise, ne reçoit la clé", async () => {
+    const composer = await composition();
+    const { code, lancees } = await jouerEnLigneDeCommandeAvecLaCle();
+
+    expect(code).toBe(0);
+    expect(lancees.map((c) => c.commande)).toEqual(expect.arrayContaining(["git", "wrangler", "gh"]));
+    for (const c of lancees) {
+      const recu = composer(POSTE, c.env);
+      expect("CLOUDFLARE_API_TOKEN" in recu, `${c.commande} ${c.args.join(" ")}`).toBe(false);
+      expect(Object.values(recu)).not.toContain(CLE);
+      expect(c.args.join(" ")).not.toContain(CLE);
+    }
+  });
+
+  it("SC-01c — l'inventaire porte les membres du compte et l'horaire du déclencheur, lus sans commande", async () => {
+    const { code, lancees, interrogees, ecritures } = await jouerEnLigneDeCommandeAvecLaCle();
+
+    expect(code).toBe(0);
+    expect(interrogees.some((c) => c.endsWith("/members"))).toBe(true);
+    expect(interrogees.some((c) => c.endsWith("/schedules"))).toBe(true);
+    expect(lancees.map((c) => c.commande)).not.toContain("curl");
+    expect(ecritures).toHaveLength(1);
+    expect(ecritures[0].contenu).toContain(MEMBRE_TIERS);
+    expect(ecritures[0].contenu).toContain("17 4 * * 1");
+    expect(ecritures[0].contenu).not.toContain(CLE);
   });
 });
 

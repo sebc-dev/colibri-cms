@@ -376,3 +376,156 @@ describe("livraison — une commande introuvable", () => {
     expect(lancees.filter(estInsertion)).toEqual([]);
   });
 });
+
+/**
+ * Change 022, ticket 01 — la clé d'accès de la personne qui livre n'est confiée à aucune commande.
+ * La composition de l'environnement d'une commande est une fonction pure, exportée par l'outil :
+ * elle part de l'environnement du poste, applique celui de l'appelant, retire les `undefined`,
+ * puis retire toujours la clé. Ce qu'une commande lancée reçoit réellement se prouve au banc
+ * (tests/static) ; ici, la composition sur ses cas limites, appliquée à ce que les gestes passent.
+ */
+type Environnement = Record<string, string | undefined>;
+type Composer = (poste: Environnement, env: Environnement) => Record<string, string>;
+
+const CLE_DE_LA_PERSONNE = ["cle", "Livraison", String(6 * 7 * 1000 + 13)].join("_");
+
+async function composition(): Promise<Composer> {
+  const module = (await import("../../scripts/livraison.mjs")) as unknown as {
+    environnementDeLaCommande?: Composer;
+  };
+  expect(module.environnementDeLaCommande, "l'outil doit exporter environnementDeLaCommande").toBeTypeOf("function");
+  if (module.environnementDeLaCommande === undefined) throw new Error("environnementDeLaCommande absent");
+  return module.environnementDeLaCommande;
+}
+
+describe("livraison — l'environnement d'une commande (change 022, ticket 01)", () => {
+  it("SC-01e — poste avec clé : les autres réglages du poste sont reçus, la clé ne l'est pas", async () => {
+    const composer = await composition();
+    const poste = { PATH: "/usr/bin", HOME: "/home/integrateur", CLOUDFLARE_API_TOKEN: CLE_DE_LA_PERSONNE };
+
+    const recu = composer(poste, {});
+
+    expect(recu).toEqual({ PATH: "/usr/bin", HOME: "/home/integrateur" });
+    expect("CLOUDFLARE_API_TOKEN" in recu).toBe(false);
+    expect(Object.values(recu)).not.toContain(CLE_DE_LA_PERSONNE);
+  });
+
+  it("SC-01e — poste sans clé : l'environnement est celui du poste, rien n'est inventé", async () => {
+    const composer = await composition();
+
+    expect(composer({ PATH: "/usr/bin", HOME: "/home/integrateur" }, {})).toEqual({
+      PATH: "/usr/bin",
+      HOME: "/home/integrateur",
+    });
+  });
+
+  it("SC-01e — clé passée par l'appelant : elle est retirée aussi, sans liste d'exceptions", async () => {
+    const composer = await composition();
+
+    const recu = composer({ PATH: "/usr/bin" }, { CLOUDFLARE_API_TOKEN: CLE_DE_LA_PERSONNE, LC_ALL: "C" });
+
+    expect(recu).toEqual({ PATH: "/usr/bin", LC_ALL: "C" });
+    expect(Object.values(recu)).not.toContain(CLE_DE_LA_PERSONNE);
+  });
+
+  it("SC-01e — clé du poste et clé de l'appelant différentes : aucune des deux n'est reçue", async () => {
+    const composer = await composition();
+
+    const recu = composer(
+      { PATH: "/usr/bin", CLOUDFLARE_API_TOKEN: CLE_DE_LA_PERSONNE },
+      { CLOUDFLARE_API_TOKEN: `${CLE_DE_LA_PERSONNE}_autre` },
+    );
+
+    expect(recu).toEqual({ PATH: "/usr/bin" });
+  });
+
+  it("SC-01e — l'environnement de l'appelant surcharge celui du poste", async () => {
+    const composer = await composition();
+
+    const recu = composer({ CLOUDFLARE_ACCOUNT_ID: COMPTE_PAR_DEFAUT, PATH: "/usr/bin" }, { CLOUDFLARE_ACCOUNT_ID: COMPTE });
+
+    expect(recu).toEqual({ CLOUDFLARE_ACCOUNT_ID: COMPTE, PATH: "/usr/bin" });
+  });
+
+  it("SC-01e — une autre variable valant undefined est retirée de l'environnement reçu", async () => {
+    const composer = await composition();
+
+    const recu = composer({ PATH: "/usr/bin", GH_TOKEN: "x" }, { GH_TOKEN: undefined });
+
+    expect(recu).toEqual({ PATH: "/usr/bin" });
+    expect("GH_TOKEN" in recu).toBe(false);
+  });
+
+  it("SC-01e — environnement de l'appelant vide : celui du poste moins la clé", async () => {
+    const composer = await composition();
+
+    expect(composer({ HOME: "/h", CLOUDFLARE_API_TOKEN: CLE_DE_LA_PERSONNE }, {})).toEqual({ HOME: "/h" });
+  });
+
+  it("SC-01e — poste sans aucune variable : seul l'environnement de l'appelant, sans la clé", async () => {
+    const composer = await composition();
+
+    expect(composer({}, {})).toEqual({});
+    expect(composer({}, { LC_ALL: "C", CLOUDFLARE_API_TOKEN: CLE_DE_LA_PERSONNE })).toEqual({ LC_ALL: "C" });
+  });
+
+  it("SC-01e — la composition ne modifie ni le poste ni l'environnement de l'appelant", async () => {
+    const composer = await composition();
+    const poste = { PATH: "/usr/bin", CLOUDFLARE_API_TOKEN: CLE_DE_LA_PERSONNE };
+    const env = { LC_ALL: "C", GH_TOKEN: undefined };
+
+    composer(poste, env);
+
+    expect(poste).toEqual({ PATH: "/usr/bin", CLOUDFLARE_API_TOKEN: CLE_DE_LA_PERSONNE });
+    expect(env).toEqual({ LC_ALL: "C", GH_TOKEN: undefined });
+  });
+});
+
+describe("livraison — base et semis, la clé du poste (change 022, ticket 01)", () => {
+  const POSTE_AVEC_CLE: Environnement = { PATH: "/usr/bin", CLOUDFLARE_API_TOKEN: CLE_DE_LA_PERSONNE };
+
+  /** Exécuteur qui relève l'environnement passé par le geste, pour le jouer ensuite à travers la composition. */
+  function releveur(reponse: (args: string[]) => Sortie) {
+    const relevees: { args: string[]; env: Environnement }[] = [];
+    const executer = (_commande: string, args: string[], env: Environnement): Promise<Sortie> => {
+      relevees.push({ args, env });
+      return Promise.resolve(reponse(args));
+    };
+    return { executer, relevees };
+  }
+
+  it("SC-01d — base : chaque commande de la plateforme part sans la clé du poste, sur le compte du fichier d'instance", async () => {
+    const composer = await composition();
+    const { executer, relevees } = releveur((args) => (args.includes("list") ? listeVide : { code: 0, stdout: "", stderr: "" }));
+
+    const resultat = await creerLaBase("/depot", lireInstance(instance()), executer);
+
+    expect(resultat.code).toBe(0);
+    expect(relevees.some((c) => c.args.includes("create"))).toBe(true);
+    for (const { args, env } of relevees) {
+      const recu = composer(POSTE_AVEC_CLE, env);
+      expect("CLOUDFLARE_API_TOKEN" in recu, args.join(" ")).toBe(false);
+      expect(Object.values(recu)).not.toContain(CLE_DE_LA_PERSONNE);
+      expect(recu.CLOUDFLARE_ACCOUNT_ID).toBe(COMPTE);
+      expect(args.join(" ")).not.toContain(CLE_DE_LA_PERSONNE);
+    }
+  });
+
+  it("SC-01d — semer : la lecture et l'insertion partent sans la clé du poste, sur le compte du fichier d'instance", async () => {
+    const composer = await composition();
+    const { executer, relevees } = releveur((args) =>
+      (args.at(-1) ?? "").startsWith("select") ? tableLue() : { code: 0, stdout: "[]", stderr: "" },
+    );
+
+    const resultat = await semerLaPremiereAdresse("/depot", "claire@example.com", lireInstance(instance()), executer);
+
+    expect(resultat.code).toBe(0);
+    expect(relevees).toHaveLength(2);
+    for (const { args, env } of relevees) {
+      const recu = composer(POSTE_AVEC_CLE, env);
+      expect("CLOUDFLARE_API_TOKEN" in recu, args.join(" ")).toBe(false);
+      expect(recu.CLOUDFLARE_ACCOUNT_ID).toBe(COMPTE);
+      expect(args.join(" ")).not.toContain(CLE_DE_LA_PERSONNE);
+    }
+  });
+});

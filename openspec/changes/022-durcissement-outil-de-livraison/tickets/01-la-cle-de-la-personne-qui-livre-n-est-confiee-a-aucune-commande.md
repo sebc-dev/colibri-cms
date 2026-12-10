@@ -77,8 +77,8 @@ anciennes versions, traités par d'autres tickets.
 
 ## Critères
 
-- [ ] La préparation du dépôt du client, jouée sur un poste où la clé d'accès est fournie et sur un dépôt qui porte une automatisation locale déclenchée à chaque enregistrement, aboutit, et cette automatisation n'a pas reçu la clé   (SC-01a)
-- [ ] Le contrôle d'instance, joué sur un poste où la clé d'accès est fournie, ne confie la clé à aucune commande lancée pour lire le dépôt, son historique ou ses anciennes versions   (SC-01b)
-- [ ] L'inventaire, lancé alors que la clé d'accès est fournie, ne confie la clé à aucune commande qu'il lance, celle qui juge l'emplacement désigné comprise, et porte les membres du compte et l'horaire du déclencheur   (SC-01c)
-- [ ] Quand la base est créée, ou la première adresse autorisée semée, sur un poste où la clé d'accès est fournie, la commande de la plateforme part sans cette clé et agit par la connexion   (SC-01d)
-- [ ] Une commande lancée par l'outil sur un poste où la clé d'accès est fournie reçoit les autres réglages du poste, sans la clé   (SC-01e)
+- [x] La préparation du dépôt du client, jouée sur un poste où la clé d'accès est fournie et sur un dépôt qui porte une automatisation locale déclenchée à chaque enregistrement, aboutit, et cette automatisation n'a pas reçu la clé   (SC-01a)
+- [x] Le contrôle d'instance, joué sur un poste où la clé d'accès est fournie, ne confie la clé à aucune commande lancée pour lire le dépôt, son historique ou ses anciennes versions   (SC-01b)
+- [x] L'inventaire, lancé alors que la clé d'accès est fournie, ne confie la clé à aucune commande qu'il lance, celle qui juge l'emplacement désigné comprise, et porte les membres du compte et l'horaire du déclencheur   (SC-01c)
+- [x] Quand la base est créée, ou la première adresse autorisée semée, sur un poste où la clé d'accès est fournie, la commande de la plateforme part sans cette clé et agit par la connexion   (SC-01d)
+- [x] Une commande lancée par l'outil sur un poste où la clé d'accès est fournie reçoit les autres réglages du poste, sans la clé   (SC-01e)
