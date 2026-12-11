@@ -722,14 +722,14 @@ describe("contrôle d’instance — un point non joué fait échouer le contrô
 
   it("SC-02a — sans le moyen de lire les anciennes versions, le contrôle échoue en le disant, sans autre refus", async () => {
     const { controler } = await livraison();
-    const { acces, sortie, erreurs } = sans("anciennesVersions");
+    const { acces, sortie, erreurs, journal } = sans("anciennesVersions");
 
     const verdict = await controler("/depot", acces, sortie, []);
 
     expect(verdict.code).toBe(1);
     expect(verdict.refus).toHaveLength(1);
     expect(lignes(erreurs)).toContain(VERSIONS_MANQUANTES);
-    expect(lignes(erreurs)).not.toContain("prêt");
+    expect(lignes(journal)).not.toContain("prêt");
   });
 
   it("SC-02a — le manque se lit aussi par le geste en ligne de commande : code 1", async () => {
