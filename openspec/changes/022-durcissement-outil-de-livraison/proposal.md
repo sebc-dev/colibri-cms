@@ -23,7 +23,8 @@ l'intégrateur chez le client.
 - **Le contrôle d'instance échoue quand un de ses points n'a pas pu être joué.** Aujourd'hui,
   l'historique du dépôt et les anciennes versions des fichiers ne sont lus que si le moyen de les
   lire est fourni ; sans lui, le point est sauté sans un mot et le contrôle peut rendre « prêt ». Il
-  refuse désormais, en nommant le point non contrôlé.
+  en va de même des fichiers versionnés quand le moyen de les lister manque. Il refuse désormais,
+  en nommant le point non contrôlé.
 - **Ce qui lit le poste pour de vrai est prouvé.** Le retrait de la clé de l'environnement d'une
   commande, le découpage de l'historique en enregistrements et la lecture du flux des anciennes
   versions (version manquante, flux coupé, contenu binaire) reçoivent leurs tests, sur leur logique
@@ -59,9 +60,10 @@ Aucune.
   lancée par l'outil, quel que soit le geste ; elle ne sert qu'aux lectures de la plateforme qui
   l'emploient. Un dépôt préparé avec un fichier d'instance prêt passe le contrôle d'instance, et la
   préparation aboutit pour chaque fichier d'instance.
-- `configuration-d-instance` : le contrôle d'instance échoue, en le disant, quand l'historique du
-  dépôt ou les anciennes versions de ses fichiers n'ont pas pu être contrôlés faute de moyen de les
-  lire, ou quand leur lecture est incomplète (enregistrement tronqué, version manquante, lecture
+- `configuration-d-instance` : le contrôle d'instance échoue, en le disant, quand les fichiers
+  versionnés du dépôt, son historique ou les anciennes versions de ses fichiers n'ont pas pu être
+  contrôlés faute de moyen de les lister ou de les lire, ou quand la lecture de l'historique ou des
+  anciennes versions est incomplète (enregistrement tronqué, version manquante, lecture
   coupée). Le refus d'une ancienne version de la branche des images dit « ancienne version ».
 
 ## Impact
@@ -72,8 +74,8 @@ Aucune.
 - **Tests** : `tests/unit/controle-d-instance-depot.test.ts`, `tests/unit/inventaire-de-livraison.test.ts`,
   `tests/unit/plateforme-de-livraison.test.ts`, `tests/unit/depot-du-client.test.ts`,
   `tests/static/depot-du-client-statique.test.ts`, et le banc `scripts/batir-site-jetable.mjs`. Des
-  tests existants du contrôle fournissent désormais les deux moyens de lecture : leurs doublures sont
-  complétées, aucune assertion n'est retirée.
+  tests existants du contrôle fournissent désormais les trois moyens (lister, historique, anciennes
+  versions) : leurs doublures sont complétées, aucune assertion n'est retirée.
 - **Documents** : `docs/livraison.md`.
 - **Ligne de commande de l'intégrateur** : inchangée. Une personne qui comptait sur sa clé d'accès
   pour faire agir la commande de la plateforme dans `base` ou `semer` doit passer par la connexion,
