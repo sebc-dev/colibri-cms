@@ -52,7 +52,7 @@ réelle fournit déjà les deux moyens.
 
 ## Critères
 
-- [ ] Joué sans le moyen de lire les anciennes versions des fichiers, le contrôle d'instance échoue en disant que les anciennes versions n'ont pas été contrôlées, et ne rend pas « prêt », même si aucun autre point n'est refusé   (SC-02a)
-- [ ] Joué avec une liste d'identifiants à proscrire, sans le moyen de lire l'historique du dépôt, le contrôle échoue en disant que l'historique n'a pas été contrôlé   (SC-02b)
-- [ ] Joué sans liste d'identifiants à proscrire et sans le moyen de lire l'historique, les anciennes versions étant lisibles et sans clé, le contrôle ne refuse rien au titre de l'historique   (SC-02c)
-- [ ] Joué sans le moyen de lire les anciennes versions, sur un dépôt dont un fichier versionné porte un identifiant à proscrire, le contrôle échoue en nommant ce fichier et en disant que les anciennes versions n'ont pas été contrôlées   (SC-02d)
+- [x] Joué sans le moyen de lire les anciennes versions des fichiers, le contrôle d'instance échoue en disant que les anciennes versions n'ont pas été contrôlées, et ne rend pas « prêt », même si aucun autre point n'est refusé   (SC-02a)
+- [x] Joué avec une liste d'identifiants à proscrire, sans le moyen de lire l'historique du dépôt, le contrôle échoue en disant que l'historique n'a pas été contrôlé   (SC-02b)
+- [x] Joué sans liste d'identifiants à proscrire et sans le moyen de lire l'historique, les anciennes versions étant lisibles et sans clé, le contrôle ne refuse rien au titre de l'historique   (SC-02c)
+- [x] Joué sans le moyen de lire les anciennes versions, sur un dépôt dont un fichier versionné porte un identifiant à proscrire, le contrôle échoue en nommant ce fichier et en disant que les anciennes versions n'ont pas été contrôlées   (SC-02d)

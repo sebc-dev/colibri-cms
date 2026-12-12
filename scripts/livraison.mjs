@@ -42,7 +42,10 @@ export async function controler(depot, acces, sortie, proscrits = []) {
     refus.push(...controlerLesFichiersVersionnes(fichiers, proscrits));
   }
   // Historique (toutes branches) : lu seulement si des identifiants sont désignés ; illisible = refus.
-  if (typeof acces.historique === 'function' && proscrits.some((p) => p.trim() !== '')) {
+  const designes = proscrits.some((p) => p.trim() !== '');
+  if (typeof acces.historique !== 'function') {
+    if (designes) refus.push({ champ: 'historique', motif: 'non contrôlé' });
+  } else if (designes) {
     let enregistrements = null;
     try {
       enregistrements = await acces.historique(depot);
@@ -52,7 +55,9 @@ export async function controler(depot, acces, sortie, proscrits = []) {
     if (enregistrements !== null) refus.push(...controlerLHistorique(enregistrements, proscrits));
   }
   // Anciennes versions (toutes branches) : toujours lues, avec ou sans identifiant désigné ; illisible = refus.
-  if (typeof acces.anciennesVersions === 'function') {
+  if (typeof acces.anciennesVersions !== 'function') {
+    refus.push({ champ: 'anciennes versions', motif: 'non contrôlées' });
+  } else {
     let versions = null;
     try {
       versions = await acces.anciennesVersions(depot);
