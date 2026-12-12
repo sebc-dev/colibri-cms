@@ -141,6 +141,7 @@ describe("contrôle d’instance", () => {
       ecrire: (chemin: string) => appels.push(`ecrire ${chemin}`),
       supprimer: (chemin: string) => appels.push(`supprimer ${chemin}`),
       renommer: (chemin: string) => appels.push(`renommer ${chemin}`),
+      lister: () => [],
       historique: () => [],
       anciennesVersions: () => [],
     };

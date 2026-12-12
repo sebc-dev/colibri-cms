@@ -706,15 +706,16 @@ describe("contrôle d’instance — le geste lit les anciennes versions", () =>
   });
 });
 
+/** Un dépôt en mémoire auquel manquent les moyens d’accès nommés. */
+function sans(...moyens: ("lister" | "historique" | "anciennesVersions")[]) {
+  const depot = depotEnMemoire({ "instance.json": instance, "README.md": "Un site vitrine.\n" });
+  const acces: Acces = Object.fromEntries(Object.entries(depot.acces).filter(([nom]) => !(moyens as string[]).includes(nom)));
+  return { ...depot, acces };
+}
+
 describe("contrôle d’instance — un point non joué fait échouer le contrôle", () => {
   const VERSIONS_MANQUANTES = "anciennes versions : non contrôlées";
   const HISTORIQUE_MANQUANT = "historique : non contrôlé";
-
-  function sans(...moyens: ("historique" | "anciennesVersions")[]) {
-    const depot = depotEnMemoire({ "instance.json": instance, "README.md": "Un site vitrine.\n" });
-    const acces: Acces = Object.fromEntries(Object.entries(depot.acces).filter(([nom]) => !(moyens as string[]).includes(nom)));
-    return { ...depot, acces };
-  }
 
   function lignes(erreurs: string[]): string {
     return erreurs.join("\n");
@@ -830,5 +831,70 @@ describe("contrôle d’instance — un point non joué fait échouer le contrô
     await controler("/depot", acces, depot.sortie, [INTEGRATEUR]);
 
     expect(ecritures).toEqual([]);
+  });
+});
+
+describe("contrôle d’instance — sans le moyen de lister les fichiers versionnés", () => {
+  const FICHIERS_MANQUANTS = "fichiers versionnés : non contrôlés";
+  const VERSIONS_MANQUANTES = "anciennes versions : non contrôlées";
+  const HISTORIQUE_MANQUANT = "historique : non contrôlé";
+
+  it("SC-05a — sans le moyen de lister, le contrôle échoue en le disant et ne rend pas « prêt »", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs, journal } = sans("lister");
+
+    const verdict = await controler("/depot", acces, sortie, []);
+
+    expect(verdict.code).toBe(1);
+    expect(verdict.refus).toHaveLength(1);
+    expect(erreurs.join("\n")).toContain(FICHIERS_MANQUANTS);
+    expect(journal.join("\n")).not.toContain("prêt");
+  });
+
+  it("SC-05a — le manque se lit aussi par le geste en ligne de commande : code 1", async () => {
+    const { principal } = await livraison();
+    const { acces, sortie, erreurs } = sans("lister");
+
+    const code = await principal(["controler", "/depot"], acces, sortie);
+
+    expect(code).toBe(1);
+    expect(erreurs.join("\n")).toContain(FICHIERS_MANQUANTS);
+  });
+
+  it("SC-05a — avec identifiants désignés, les trois manques sont refusés ensemble", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie, erreurs } = sans("lister", "historique", "anciennesVersions");
+
+    const verdict = await controler("/depot", acces, sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(verdict.refus).toHaveLength(3);
+    const texte = erreurs.join("\n");
+    expect(texte).toContain(FICHIERS_MANQUANTS);
+    expect(texte).toContain(VERSIONS_MANQUANTES);
+    expect(texte).toContain(HISTORIQUE_MANQUANT);
+  });
+
+  it("SC-05a — sans lister, une ancienne version porteuse d’un identifiant est nommée avec le manque", async () => {
+    const { controler } = await livraison();
+    const depot = depotEnMemoire({ "instance.json": instance });
+    const acces: Acces = {
+      lire: depot.acces.lire,
+      historique: depot.acces.historique,
+      anciennesVersions: () => [{ chemin: "ancien.md", texte: `Contact : ${INTEGRATEUR}\n` }],
+    };
+
+    const verdict = await controler("/depot", acces, depot.sortie, [INTEGRATEUR]);
+
+    expect(verdict.code).toBe(1);
+    expect(depot.erreurs.join("\n")).toContain("ancien.md");
+    expect(depot.erreurs.join("\n")).toContain(FICHIERS_MANQUANTS);
+  });
+
+  it("SC-05a — les trois moyens présents, rien d’autre refusé : le contrôle rend « prêt »", async () => {
+    const { controler } = await livraison();
+    const { acces, sortie } = sans();
+
+    expect(await controler("/depot", acces, sortie, [INTEGRATEUR])).toEqual({ code: 0, refus: [] });
   });
 });
