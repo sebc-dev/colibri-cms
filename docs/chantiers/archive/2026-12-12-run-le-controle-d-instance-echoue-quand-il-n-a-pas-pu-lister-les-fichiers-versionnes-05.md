@@ -43,3 +43,9 @@ relancer `/scd-spec-dev:run 05`, qui repartait du début.
 ## Écarté
 - Reprise sans jeton `rerun` — le cache aurait resservi le même échec à l'identique.
 - Désactiver la règle par un commentaire `eslint-disable` — c'est une échappatoire, refusée par le projet.
+
+## Issue
+L'humain a confié la retouche du test : la fonction d'aide `sans` est passée au niveau du fichier,
+partagée par les deux blocs, sans changer d'assertion ni de cas. La reprise du run avec
+`rerun: "2"` a abouti : PR #408 (commit `80ee36c`). La review n'a retenu aucun finding (6 rejetés).
+Fermé le 2026-12-12.
