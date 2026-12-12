@@ -222,7 +222,9 @@ const IDENTITE = ['-c', 'user.name=Jetable', '-c', 'user.email=jetable@colibri.i
 
 // Identité factice du poste de l'intégrateur : réglée dans le clone, au niveau du poste entier et
 // dans l'environnement ; `depot` doit n'en laisser aucune trace dans l'historique.
-const POSTE = { nom: 'Integrateur Factice', adresse: 'integrateur-factice@poste.colibri.test' };
+// Composées ici (change 022, ticket 04) : le script du banc est déposé dans le dépôt préparé, et le contrôle
+// d'instance y chercherait ces identifiants désignés s'ils y figuraient en clair.
+const POSTE = { nom: ['Integrateur', 'Factice'].join(' '), adresse: ['integrateur-factice', 'poste.colibri.test'].join('@') };
 const REGLAGE_DU_POSTE = resolve(DEPOT_DU_CLIENT, 'poste.gitconfig');
 const ENVIRONNEMENT_DU_POSTE = {
   ...globalThis.process.env,
@@ -386,7 +388,12 @@ composerLeProduitJetable(PRODUIT_JETABLE);
 const INSTANCES = resolve(DEPOT_DU_CLIENT, 'instances');
 mkdirSync(INSTANCES, { recursive: true });
 ecrireUneInstance(resolve(INSTANCES, 'a.json'), 'client-a.colibri.test');
-ecrireUneInstance(resolve(INSTANCES, 'b.json'), 'client-b.colibri.test', { depotDePublication: 'client-b/site' });
+// Le dépôt `b` reçoit un fichier d'instance prêt (change 022, ticket 04) : domaine non réservé, compte qui n'est
+// pas celui d'exemple, expéditeur dans ce domaine. Valeurs composées ici.
+ecrireUneInstance(resolve(INSTANCES, 'b.json'), ['client-b', 'banc-colibri', 'org'].join('.'), {
+  depotDePublication: 'client-b/site',
+  compteCloudflare: 'fedcba9876543210'.repeat(2),
+});
 ecrireUneInstance(resolve(INSTANCES, 'refusee.json'), 'client-c.colibri.test', { champInconnu: 'x' });
 
 const consigne = { etiquette: ETIQUETTE, poste: POSTE, depots: {} };
@@ -480,7 +487,7 @@ function etatDesReferences(depot) {
 
 // Contrôle des anciennes versions (change 021, ticket 07) : vrai git, valeurs factices composées ici.
 {
-  const PROSCRIT = 'agence-fictive-07';
+  const PROSCRIT = ['agence', 'fictive', '07'].join('-');
   const VALEUR = `ghp_${'a1B2c3D4e5'.repeat(3)}a1B2c3`;
   const enregistrer = (depot, message) => {
     git(depot, ['add', '--all']);
