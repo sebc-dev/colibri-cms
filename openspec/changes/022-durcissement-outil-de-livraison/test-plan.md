@@ -22,6 +22,7 @@
 | L'inventaire ne confie la clé à aucune commande | unité : aucune des commandes lancées, `git` compris, ne reçoit la clé ; l'inventaire porte membres et déclencheur |
 | La création de la base et le semis partent sans la clé | unité : l'environnement composé pour `wrangler` ne porte pas la clé |
 | Les autres réglages du poste sont transmis | unité : une variable témoin du poste et une variable de `env` sont présentes, la clé absente, y compris quand `env` la passe |
+| Sans moyen de lister les fichiers versionnés, le contrôle échoue | unité : code 1, un refus qui nomme les fichiers versionnés, pas de « prêt » |
 | Sans moyen de lire les anciennes versions, le contrôle échoue | unité : code 1, un refus qui nomme les anciennes versions, pas de « prêt » |
 | Sans moyen de lire l'historique, avec identifiants | unité : code 1, un refus qui nomme l'historique |
 | Sans identifiant désigné, l'historique n'est pas exigé | unité : aucun refus au titre de l'historique, code 0 |
@@ -69,7 +70,9 @@ enregistrement tronqué) ; nom d'auteur avec caractères accentués.
 
 **Contrôle sans moyen de lecture (D3)** : les quatre combinaisons des deux moyens présents ou
 absents, croisées avec la liste d'identifiants vide ou non ; liste faite de chaînes blanches (tenue
-pour vide, comme aujourd'hui).
+pour vide, comme aujourd'hui). Pour `lister` : absent seul, absent avec les deux autres moyens
+(les refus s'ajoutent), et absent alors qu'une ancienne version porte un identifiant désigné (elle
+est jugée et nommée, le manque aussi).
 
 **Vérifications resserrées du dépôt préparé** : `geste.code === 0` pour les dépôts `a` et `b` ; code
 de `controler` égal à 0 sur un dépôt préparé avec un fichier d'instance prêt (le dépôt à
@@ -83,7 +86,7 @@ dans le banc déposé) ; « ancienne version » dite pour la branche des images.
 
 - **L'exécuteur de commandes**, déjà doublé par `executeurEnregistre` : il relève commande,
   arguments et environnement. Rien de plus.
-- **Les moyens de lecture du contrôle** (`historique`, `anciennesVersions`) : des fonctions qui
+- **Les moyens de lecture du contrôle** (`lister`, `historique`, `anciennesVersions`) : des fonctions qui
   rendent une liste, ou absentes. Les tests existants en reçoivent une qui rend une liste vide.
 - **Aucun double pour la logique de D4** : elle est pure, on lui donne des octets.
 - **Pas de double de git** : ce qui dépend de git se prouve au banc, sur un vrai dépôt. Doubler la

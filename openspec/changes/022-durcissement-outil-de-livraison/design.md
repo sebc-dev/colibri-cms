@@ -55,15 +55,19 @@ environnement vient de la fonction de D1.
 **D3 — `controler` exige ses moyens de lecture et refuse sans eux.** `anciennesVersions` manquant :
 refus `anciennes versions : non contrôlées`, toujours. `historique` manquant : refus
 `historique : non contrôlé`, seulement si des identifiants sont désignés (il n'est lu que dans ce
-cas). Le refus s'ajoute aux autres, il ne les remplace pas, et le geste rend le code 1.
+cas). `lister` manquant : refus `fichiers versionnés : non contrôlés`, toujours ; c'est le point qui
+cherche les identifiants et les clés dans le dépôt tel qu'il sera envoyé. Sans `lister`, aucun
+fichier courant n'est connu : toutes les anciennes versions lues sont jugées, sans rien écarter. Le
+refus s'ajoute aux autres, il ne les remplace pas, et le geste rend le code 1.
 *Alternative écartée* : lever un `TypeError`, comme `inventaire` pour un accès requis. Le contrôle
 rend une liste de refus que la personne qui livre lit ; une exception couperait les autres refus et
 sortirait de ce format.
 *Effet sur les tests existants* : le harnais `depotEnMemoire` de
 `tests/unit/controle-d-instance-depot.test.ts` et les tests du contrôle écrits au change 020
 fournissent un accès sans ces deux moyens. Ils reçoivent des doublures qui rendent une liste vide.
-C'est une retouche de tests existants, sans assertion retirée : le ticket qui porte D3 la déclare en
-dérogation, pour que le run ne la prenne pas pour une neutralisation.
+Les tests du contrôle qui ne passent que « lire » reçoivent de même une doublure de `lister`.
+C'est une retouche de tests existants, sans assertion retirée : chaque ticket qui porte une part de
+D3 la déclare en dérogation, pour que le run ne la prenne pas pour une neutralisation.
 
 **D4 — La logique de lecture sort de l'outil, en fonctions pures.** Deux fonctions rejoignent
 `src/platform/instance/controle.ts`, à côté du jugement qu'elles alimentent :

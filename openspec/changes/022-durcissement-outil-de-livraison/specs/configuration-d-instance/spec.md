@@ -2,11 +2,16 @@
 
 ### Requirement: Le contrôle d'instance échoue quand un de ses points n'a pas pu être joué
 
-Le contrôle d'instance SHALL ne jamais tenir pour passé un point qu'il n'a pas joué. Quand
-l'historique du dépôt ou les anciennes versions de ses fichiers n'ont pas pu être contrôlés parce
-que le moyen de les lire manque, il échoue en nommant le point non contrôlé, comme il le fait quand
-la lecture échoue. Il NE DOIT PAS rendre « prêt » dans ce cas, et il ne modifie ni les fichiers ni
-l'historique (FR-098, SC-013).
+Le contrôle d'instance SHALL ne jamais tenir pour passé un point qu'il n'a pas joué. Quand les
+fichiers versionnés du dépôt, son historique ou les anciennes versions de ses fichiers n'ont pas pu
+être contrôlés parce que le moyen de les lister ou de les lire manque, il échoue en nommant le point
+non contrôlé, comme il le fait quand la lecture échoue. Il NE DOIT PAS rendre « prêt » dans ce cas,
+et il ne modifie ni les fichiers ni l'historique (FR-098, SC-013).
+
+#### Scenario: Sans moyen de lister les fichiers versionnés, le contrôle échoue
+- **WHEN** le contrôle d'instance est joué sans le moyen de lister les fichiers versionnés du dépôt
+- **THEN** le contrôle échoue en disant que les fichiers versionnés n'ont pas été contrôlés
+- **AND** il ne rend pas « prêt », même si aucun autre point n'est refusé
 
 #### Scenario: Sans moyen de lire les anciennes versions, le contrôle échoue
 - **WHEN** le contrôle d'instance est joué sans le moyen de lire les anciennes versions des fichiers
