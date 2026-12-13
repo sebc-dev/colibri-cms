@@ -127,6 +127,16 @@ describe("lecture des anciennes versions — analyse du flux de git cat-file --b
     expect(lu.refus[0]?.motif).toContain("n’ont pas pu être contrôlées");
   });
 
+  it("SC-03b — un en-tête dont la taille n'est pas un entier positif est un flux illisible", () => {
+    const sha = "1".repeat(40);
+    for (const flux of [`${sha} blob abc\nxyz\n`, `${sha} blob -1\n\n`, `${sha} blob 1.5\nxy\n`]) {
+      const lu = lireLeFluxDesAnciennesVersions([octets(flux)], ["a.md"]);
+      expect(lu.refus, flux).toHaveLength(1);
+      expect(lu.refus[0]?.champ, flux).toBe(INACHEVEES);
+      expect(lu.versions, flux).toEqual([]);
+    }
+  });
+
   it("SC-03c — un flux qui s'arrête avant la dernière version attendue échoue, y compris vide", () => {
     const un = objet("blob", octets("a\n"));
     const court = lireLeFluxDesAnciennesVersions([un], ["a.md", "b.md"]);
