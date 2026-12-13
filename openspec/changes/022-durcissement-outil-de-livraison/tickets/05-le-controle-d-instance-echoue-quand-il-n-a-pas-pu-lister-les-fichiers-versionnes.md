@@ -57,4 +57,4 @@ coupée), traitée par le ticket 03. Le banc des vrais dépôts : l'enveloppe r�
 
 ## Critères
 
-- [ ] Joué sans le moyen de lister les fichiers versionnés du dépôt, le contrôle d'instance échoue en disant que les fichiers versionnés n'ont pas été contrôlés, et ne rend pas « prêt », même si aucun autre point n'est refusé   (SC-05a)
+- [x] Joué sans le moyen de lister les fichiers versionnés du dépôt, le contrôle d'instance échoue en disant que les fichiers versionnés n'ont pas été contrôlés, et ne rend pas « prêt », même si aucun autre point n'est refusé   (SC-05a)

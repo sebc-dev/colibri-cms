@@ -40,6 +40,8 @@ export async function controler(depot, acces, sortie, proscrits = []) {
       }
     }
     refus.push(...controlerLesFichiersVersionnes(fichiers, proscrits));
+  } else {
+    refus.push({ champ: 'fichiers versionnés', motif: 'non contrôlés' });
   }
   // Historique (toutes branches) : lu seulement si des identifiants sont désignés ; illisible = refus.
   const designes = proscrits.some((p) => p.trim() !== '');
