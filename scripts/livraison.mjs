@@ -9,7 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
-import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique } from '../src/platform/instance/controle.ts';
+import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique, decouperLHistorique, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
 import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
@@ -575,45 +575,22 @@ async function lireLesAnciennesVersions(depot) {
     if (espace > 0 && !chemins.has(ligne.slice(0, espace))) chemins.set(ligne.slice(0, espace), ligne.slice(espace + 1));
   }
   if (chemins.size === 0) return [];
-  const versions = [];
+  const ordre = [...chemins.keys()];
+  const morceaux = [];
   await new Promise((resolver, rejeter) => {
     const enfant = spawn('git', ['-C', depot, '--no-replace-objects', 'cat-file', '--batch'], { env: environnementDeLaCommande(globalThis.process.env, env) });
-    const ordre = [...chemins.keys()];
-    let tampon = globalThis.Buffer.alloc(0);
-    let indice = 0;
-    let echec = false;
-    const vider = () => {
-      for (;;) {
-        const fin = tampon.indexOf(0x0a);
-        if (fin === -1) return;
-        const entete = tampon.subarray(0, fin).toString('utf8').split(' ');
-        const sha = ordre[indice];
-        if (entete[1] === 'missing' || entete.length < 3) {
-          echec = true;
-          return;
-        }
-        const taille = Number(entete[2]);
-        if (tampon.length < fin + 1 + taille + 1) return;
-        if (entete[1] === 'blob') {
-          versions.push({ chemin: chemins.get(sha), texte: tampon.subarray(fin + 1, fin + 1 + taille).toString('utf8') });
-        }
-        tampon = tampon.subarray(fin + 1 + taille + 1);
-        indice += 1;
-      }
-    };
-    enfant.stdout.on('data', (morceau) => {
-      tampon = globalThis.Buffer.concat([tampon, morceau]);
-      vider();
-    });
+    enfant.stdout.on('data', (morceau) => morceaux.push(new Uint8Array(morceau)));
     enfant.on('error', rejeter);
     enfant.on('close', (code) => {
-      if (code !== 0 || echec || indice !== ordre.length) rejeter(new Error('git cat-file a échoué dans le dépôt contrôlé'));
+      if (code !== 0) rejeter(new Error('git cat-file a échoué dans le dépôt contrôlé'));
       else resolver(undefined);
     });
     enfant.stdin.on('error', () => undefined);
     enfant.stdin.end(`${ordre.join('\n')}\n`);
   });
-  return versions;
+  const lu = lireLeFluxDesAnciennesVersions(morceaux, ordre.map((sha) => chemins.get(sha)));
+  if (lu.refus.length > 0) throw new Error('git cat-file a échoué dans le dépôt contrôlé');
+  return lu.versions;
 }
 
 /**
@@ -632,14 +609,9 @@ async function lireLHistorique(depot) {
   }
   const r = await lancerCommande('git', ['-C', depot, '--no-replace-objects', 'log', '--all', '--no-mailmap', '-z', '--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B'], env);
   if (r.code !== 0) throw new Error('git log a échoué dans le dépôt contrôlé');
-  const champs = r.stdout.split('\0');
-  const enregistrements = [];
-  // Chaque enregistrement : 6 champs ; le séparateur -z ajoute un NUL de fin d'enregistrement.
-  for (let i = 0; i + 5 < champs.length; i += 6) {
-    const [identifiant, auteurNom, auteurAdresse, poseurNom, poseurAdresse, message] = champs.slice(i, i + 6);
-    enregistrements.push({ identifiant: identifiant.replace(/^\n+/, ''), auteurNom, auteurAdresse, poseurNom, poseurAdresse, message });
-  }
-  return enregistrements;
+  const lu = decouperLHistorique(r.stdout);
+  if (lu.refus.length > 0) throw new Error('git log a produit une sortie incomplète dans le dépôt contrôlé');
+  return lu.enregistrements;
 }
 
 /** Racine du clone du produit, déduite de l'emplacement de l'outil (`<racine>/scripts/livraison.mjs`). */
