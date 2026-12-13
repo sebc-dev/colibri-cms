@@ -54,6 +54,6 @@ ou du contrôle.
 
 ## Critères
 
-- [ ] Quand la préparation est jouée sur un dépôt vide avec un fichier d'instance prêt, puis le contrôle d'instance lancé sur ce dépôt en désignant des identifiants qui n'y figurent pas, le contrôle rend « prêt »   (SC-04a)
-- [ ] Quand deux dépôts sont préparés de la même version du produit avec deux fichiers d'instance, la préparation aboutit pour chacun des deux   (SC-04b)
-- [ ] Quand le contrôle est lancé en désignant un identifiant de l'intégrateur, et que seule une ancienne version d'un fichier de la branche des images le porte, le contrôle échoue en nommant ce fichier et en disant qu'il s'agit d'une ancienne version   (SC-04c)
+- [x] Quand la préparation est jouée sur un dépôt vide avec un fichier d'instance prêt, puis le contrôle d'instance lancé sur ce dépôt en désignant des identifiants qui n'y figurent pas, le contrôle rend « prêt »   (SC-04a)
+- [x] Quand deux dépôts sont préparés de la même version du produit avec deux fichiers d'instance, la préparation aboutit pour chacun des deux   (SC-04b)
+- [x] Quand le contrôle est lancé en désignant un identifiant de l'intégrateur, et que seule une ancienne version d'un fichier de la branche des images le porte, le contrôle échoue en nommant ce fichier et en disant qu'il s'agit d'une ancienne version   (SC-04c)

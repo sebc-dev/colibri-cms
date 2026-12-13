@@ -382,3 +382,43 @@ describe("la clé d'accès de la personne qui livre, jouée au banc (change 022,
     expect(avecFaux.sortie).not.toContain(cle);
   });
 });
+
+describe("un dépôt préparé par l'outil passe le contrôle d'instance (change 022, ticket 04)", () => {
+  interface Sortie {
+    readonly code: number | null;
+    readonly sortie: string;
+  }
+  interface Scenario extends Sortie {
+    readonly chemin: string;
+  }
+  interface Anciennes {
+    readonly images: Scenario;
+    readonly propre: Sortie;
+  }
+  const anciennes = (): Anciennes => {
+    const consigne = lire() as Resultat & { anciennes?: Anciennes };
+    if (consigne.anciennes === undefined) throw new Error("scénario d'anciennes versions absent de resultat.json");
+    return consigne.anciennes;
+  };
+
+  it("SC-04a — un dépôt préparé avec un fichier d'instance prêt, contrôlé avec des identifiants absents, est « prêt » (code 0)", () => {
+    const { propre } = anciennes();
+    expect(propre.code).toBe(0);
+    expect(propre.sortie).toContain('prêt');
+  });
+
+  it('SC-04b — la préparation aboutit pour chacun des deux dépôts, préparés de la même version avec deux fichiers d\'instance', () => {
+    const { depots } = lire();
+    expect(Object.keys(depots).sort((x, y) => x.localeCompare(y))).toEqual(['a', 'b']);
+    for (const [nom, depot] of Object.entries(depots)) {
+      expect(depot.geste.code, `dépôt ${nom} : la préparation doit aboutir`).toBe(0);
+    }
+  });
+
+  it("SC-04c — une ancienne version d'un fichier de la branche des images porte l'identifiant : échec, fichier nommé, « ancienne version » dite", () => {
+    const { images } = anciennes();
+    expect(images.code).toBe(1);
+    expect(images.sortie).toContain(images.chemin);
+    expect(images.sortie).toContain('ancienne version');
+  });
+});
