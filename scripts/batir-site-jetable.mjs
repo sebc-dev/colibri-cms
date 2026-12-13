@@ -544,7 +544,16 @@ function etatDesReferences(depot) {
 
   const propre = depotNeuf('propre');
   const { code, sortie } = scenario(propre, '', PROSCRIT);
-  consigne.anciennes = { identifiant, supprime, images, cle, sansProscrits, propre: { code, sortie } };
+  // Une ancienne version binaire (octets nuls) suivie, dans la lecture, d'une ancienne version qui porte l'identifiant.
+  const d = depotNeuf('binaire');
+  writeFileSync(resolve(d, 'aa-binaire.bin'), globalThis.Buffer.from([0x89, 0x00, 0xff, 0x00, 0x0a, 0x00, 0xc3]));
+  writeFileSync(resolve(d, 'zz-notes-integrateur.md'), `Réalisé par ${PROSCRIT}\n`);
+  enregistrer(d, 'ajout');
+  git(d, ['rm', '--quiet', 'aa-binaire.bin', 'zz-notes-integrateur.md']);
+  enregistrer(d, 'retrait');
+  const binaire = scenario(d, 'zz-notes-integrateur.md', PROSCRIT);
+
+  consigne.anciennes = { identifiant, supprime, images, cle, sansProscrits, binaire, propre: { code, sortie } };
 }
 
 // La clé d'accès pendant le contrôle (change 022, ticket 01) : un faux `git`, en tête du PATH, relève ses

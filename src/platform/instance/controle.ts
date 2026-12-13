@@ -204,3 +204,78 @@ export function controlerLesAnciennesVersions(
     motif: `ancienne version — ${r.motif}`,
   }));
 }
+
+const HISTORIQUE_ILLISIBLE: Refus = {
+  champ: 'historique',
+  motif: 'illisible : l’historique du dépôt n’a pas pu être contrôlé',
+};
+
+const VERSIONS_ILLISIBLES: Refus = {
+  champ: 'anciennes versions',
+  motif: 'illisibles : les anciennes versions des fichiers n’ont pas pu être contrôlées',
+};
+
+/**
+ * Découpe la sortie de `git log -z` (six champs par enregistrement, le NUL final n'est pas un champ).
+ * Un nombre de champs qui n'est pas un multiple de six est un refus : aucun enregistrement n'est tiré
+ * d'un paquet tronqué.
+ */
+export function decouperLHistorique(sortie: string): {
+  enregistrements: EnregistrementDHistorique[];
+  refus: Refus[];
+} {
+  if (sortie === '') return { enregistrements: [], refus: [] };
+  const champs = sortie.split('\0');
+  if (champs[champs.length - 1] === '') champs.pop();
+  if (champs.length % 6 !== 0) return { enregistrements: [], refus: [HISTORIQUE_ILLISIBLE] };
+  const enregistrements: EnregistrementDHistorique[] = [];
+  for (let i = 0; i < champs.length; i += 6) {
+    const [identifiant = '', auteurNom = '', auteurAdresse = '', poseurNom = '', poseurAdresse = '', message = ''] =
+      champs.slice(i, i + 6);
+    enregistrements.push({
+      identifiant: identifiant.replace(/^\n+/, ''),
+      auteurNom,
+      auteurAdresse,
+      poseurNom,
+      poseurAdresse,
+      message,
+    });
+  }
+  return { enregistrements, refus: [] };
+}
+
+/**
+ * Analyse le flux de `git cat-file --batch` reçu morceau par morceau, dans l'ordre des objets
+ * attendus (un chemin par objet). Les fichiers (blob) sont rendus avec leur chemin ; les autres objets
+ * sont comptés sans être rendus. Objet manquant, en-tête illisible ou flux arrêté trop tôt : refus.
+ */
+export function lireLeFluxDesAnciennesVersions(
+  morceaux: readonly Uint8Array[],
+  chemins: readonly string[],
+): { versions: FichierVersionne[]; refus: Refus[] } {
+  const total = morceaux.reduce((n, m) => n + m.length, 0);
+  const flux = new Uint8Array(total);
+  let ecrit = 0;
+  for (const m of morceaux) {
+    flux.set(m, ecrit);
+    ecrit += m.length;
+  }
+  const decodeur = new TextDecoder();
+  const versions: FichierVersionne[] = [];
+  let position = 0;
+  for (const chemin of chemins) {
+    const fin = flux.indexOf(0x0a, position);
+    if (fin === -1) return { versions, refus: [VERSIONS_ILLISIBLES] };
+    const entete = decodeur.decode(flux.subarray(position, fin)).split(' ');
+    if (entete[1] === 'missing' || entete.length < 3) return { versions, refus: [VERSIONS_ILLISIBLES] };
+    const taille = Number(entete[2]);
+    if (!Number.isInteger(taille) || taille < 0) return { versions, refus: [VERSIONS_ILLISIBLES] };
+    const debut = fin + 1;
+    if (flux.length < debut + taille + 1) return { versions, refus: [VERSIONS_ILLISIBLES] };
+    if (entete[1] === 'blob') {
+      versions.push({ chemin, texte: decodeur.decode(flux.subarray(debut, debut + taille)) });
+    }
+    position = debut + taille + 1;
+  }
+  return { versions, refus: [] };
+}

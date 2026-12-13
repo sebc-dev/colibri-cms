@@ -329,6 +329,24 @@ describe("contrôle des anciennes versions du dépôt du client", () => {
   });
 });
 
+describe("une ancienne version binaire ne décale pas la lecture des suivantes, jouée au banc (change 022, ticket 03)", () => {
+  interface Scenario {
+    readonly code: number | null;
+    readonly sortie: string;
+    readonly chemin: string;
+  }
+
+  it("SC-03d — une ancienne version binaire puis une ancienne version qui porte l'identifiant : le contrôle échoue en nommant ce second fichier, « ancienne version » dite", () => {
+    const consigne = lire() as Resultat & { anciennes?: { binaire?: Scenario } };
+    const binaire = consigne.anciennes?.binaire;
+    expect(binaire, 'scénario binaire absent de resultat.json').toBeDefined();
+    if (binaire === undefined) throw new Error('scénario binaire absent de resultat.json');
+    expect(binaire.code).toBe(1);
+    expect(binaire.sortie).toContain(binaire.chemin);
+    expect(binaire.sortie).toContain('ancienne version');
+  });
+});
+
 describe("la clé d'accès de la personne qui livre, jouée au banc (change 022, ticket 01)", () => {
   interface Sortie {
     readonly code: number | null;

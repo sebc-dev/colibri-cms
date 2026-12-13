@@ -2,7 +2,7 @@
 
 **Bloqué par :** 01
 **Vérif :** tdd
-**Fichiers :** `src/platform/instance/controle.ts`, `scripts/livraison.mjs`, `scripts/batir-site-jetable.mjs`, `tests/unit/controle-d-instance-depot.test.ts`, `tests/static/depot-du-client-statique.test.ts`
+**Fichiers :** `src/platform/instance/controle.ts`, `scripts/livraison.mjs`, `scripts/batir-site-jetable.mjs`, `tests/unit/controle-d-instance-lecture.test.ts`, `tests/static/depot-du-client-statique.test.ts`
 
 ## Ce que ça livre
 
@@ -66,7 +66,7 @@ quand un moyen de lecture manque.
 
 ## Critères
 
-- [ ] Quand la lecture de l'historique rend un enregistrement auquel il manque des champs, le contrôle d'instance échoue en disant que l'historique n'a pas pu être contrôlé, et aucun enregistrement incomplet n'est jugé   (SC-03a)
-- [ ] Quand une ancienne version attendue manque à la lecture, le contrôle échoue en disant que les anciennes versions n'ont pas pu être contrôlées   (SC-03b)
-- [ ] Quand la lecture des anciennes versions s'arrête avant la dernière version attendue, le contrôle échoue en disant que les anciennes versions n'ont pas pu être contrôlées   (SC-03c)
-- [ ] Quand une ancienne version est un fichier binaire et qu'une autre ancienne version, lue après elle, porte un identifiant désigné, le contrôle échoue en nommant ce second fichier et en disant qu'il s'agit d'une ancienne version   (SC-03d)
+- [x] Quand la lecture de l'historique rend un enregistrement auquel il manque des champs, le contrôle d'instance échoue en disant que l'historique n'a pas pu être contrôlé, et aucun enregistrement incomplet n'est jugé   (SC-03a)
+- [x] Quand une ancienne version attendue manque à la lecture, le contrôle échoue en disant que les anciennes versions n'ont pas pu être contrôlées   (SC-03b)
+- [x] Quand la lecture des anciennes versions s'arrête avant la dernière version attendue, le contrôle échoue en disant que les anciennes versions n'ont pas pu être contrôlées   (SC-03c)
+- [x] Quand une ancienne version est un fichier binaire et qu'une autre ancienne version, lue après elle, porte un identifiant désigné, le contrôle échoue en nommant ce second fichier et en disant qu'il s'agit d'une ancienne version   (SC-03d)
