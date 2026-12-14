@@ -671,3 +671,90 @@ describe('la préparation refuse une version qui n\'est pas une suite de celle q
     expect(sansNom.propre).toBe(true);
   });
 });
+
+describe('la préparation refuse un clone en retard sur le dépôt du client (change 023, ticket 04)', () => {
+  interface Fige {
+    readonly references: string;
+    readonly statut: string;
+    readonly nombre: string;
+    readonly fichiers: Record<string, string> | null;
+    readonly entreesALaRacine: string[];
+  }
+  interface Refus {
+    readonly geste: Geste;
+    readonly avant: Fige;
+    readonly apres: Fige;
+    readonly propre: boolean;
+  }
+  interface Retard {
+    readonly enRetard: Refus & { readonly enregistrementManquant: string };
+    readonly injoignable: Refus;
+    readonly filet: {
+      readonly preparation: Geste;
+      readonly publication: string;
+      readonly envoi: Geste;
+      readonly teteDuDepotDuClient: string;
+      readonly publicationPresente: boolean;
+    };
+  }
+  const retard = (): Retard => {
+    const consigne = lire() as Resultat & { retard?: Retard };
+    if (consigne.retard === undefined) throw new Error('scénario du clone en retard absent de resultat.json');
+    return consigne.retard;
+  };
+
+  it("SC-04a — un clone auquel manque un enregistrement du dépôt du client : arrêt en disant qu'il n'est pas à jour, dépôt non modifié", () => {
+    const { enRetard } = retard();
+    expect(enRetard.geste.code).not.toBe(0);
+    expect(enRetard.geste.sortie).toMatch(/pas à jour/);
+    expect(enRetard.avant.nombre, 'témoin : le clone portait des enregistrements').not.toBe('0');
+    expect(enRetard.enregistrementManquant, "témoin : l'enregistrement reçu par le dépôt du client").toMatch(/^[0-9a-f]{40}$/);
+    expect(enRetard.apres).toEqual(enRetard.avant);
+    expect(enRetard.propre).toBe(true);
+  });
+
+  it("SC-04b — dépôt déjà préparé dont l'origine ne peut pas être interrogée : arrêt en le disant, sans tenir le clone pour à jour", () => {
+    const { injoignable } = retard();
+    expect(injoignable.geste.code).not.toBe(0);
+    expect(injoignable.geste.sortie).toMatch(/interrog|joindre|joignable|répond/i);
+    expect(injoignable.geste.sortie).not.toMatch(/^.*clone est à jour/m);
+    expect(injoignable.avant.nombre, 'témoin : le dépôt portait des enregistrements').not.toBe('0');
+    expect(injoignable.apres).toEqual(injoignable.avant);
+    expect(injoignable.propre).toBe(true);
+  });
+
+  it("SC-04c — une publication reçue après la préparation rejouée : l'envoi ordinaire est refusé et la publication y figure toujours", () => {
+    const { filet } = retard();
+    expect(filet.preparation.code, filet.preparation.sortie).toBe(0);
+    expect(filet.envoi.code, filet.envoi.sortie).not.toBe(0);
+    expect(filet.envoi.sortie).toMatch(/rejected|non-fast-forward|fetch first|refus/i);
+    expect(filet.publication).toMatch(/^[0-9a-f]{40}$/);
+    expect(filet.teteDuDepotDuClient).toBe(filet.publication);
+    expect(filet.publicationPresente).toBe(true);
+  });
+});
+
+describe("l'interrogation du dépôt du client ne reçoit pas la clé d'accès (change 023, ticket 04)", () => {
+  interface SansCle {
+    readonly cle: string;
+    readonly geste: Geste;
+    readonly releveDeLOrigine: string[];
+  }
+  const sansCle = (): SansCle => {
+    const consigne = lire() as Resultat & { retard?: { sansCle?: SansCle } };
+    const scenario = consigne.retard?.sansCle;
+    if (scenario === undefined) throw new Error("relevé de l'interrogation de l'origine absent de resultat.json");
+    return scenario;
+  };
+
+  it("SC-04a — la préparation rejouée, la clé fournie, interroge le dépôt du client sans lui confier la clé", () => {
+    const { geste, releveDeLOrigine, cle } = sansCle();
+    expect(geste.code, geste.sortie).toBe(0);
+    // Témoin : l'interrogation de l'origine a bien été relevée par le faux git.
+    const interrogations = releveDeLOrigine.filter((ligne) => ligne.includes('ls-remote') && ligne.includes('origin'));
+    expect(interrogations.length, "interrogation de l'origine non relevée").toBeGreaterThan(0);
+    expect(releveDeLOrigine.filter((ligne) => !ligne.startsWith('cle=non ')), 'une commande a reçu la clé').toEqual([]);
+    expect(releveDeLOrigine.join('\n')).not.toContain(cle);
+    expect(geste.sortie).not.toContain(cle);
+  });
+});

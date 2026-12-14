@@ -765,5 +765,88 @@ function etatDesReferences(depot) {
   };
 }
 
+// Change 023, ticket 04 : clone en retard sur le dépôt du client, origine injoignable, filet de l'envoi refusé.
+{
+  const racine = resolve(DEPOT_DU_CLIENT, 'retard');
+  const figer = (depot) => ({
+    ...etatDesReferences(depot),
+    fichiers: empreintes(depot, 'HEAD'),
+    entreesALaRacine: readdirSync(depot).filter((nom) => nom !== '.git').sort(),
+  });
+  const propreDe = (depot) => git(depot, ['status', '--porcelain']).stdout.trim() === '';
+  const tete = (depot) => git(depot, ['rev-parse', 'HEAD']).stdout.trim();
+  // Dépôt du client (nu) et clone préparé puis envoyé, comme le fait l'intégrateur.
+  const preparer = (nom) => {
+    const nu = resolve(racine, `${nom}/client.git`);
+    mkdirSync(nu, { recursive: true });
+    git(nu, ['init', '--quiet', '--bare', '--initial-branch=main']);
+    const clone = resolve(racine, `${nom}/depot`);
+    cloneVide(clone);
+    git(clone, ['remote', 'add', 'origin', nu]);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    git(clone, ['push', '--quiet', 'origin', 'HEAD:main']);
+    return { nu, clone };
+  };
+  // Une publication de l'éditrice : un enregistrement ajouté au dépôt du client depuis un autre clone.
+  const publier = (nu, nom) => {
+    const autre = resolve(racine, `${nom}/editrice`);
+    git(racine, ['clone', '--quiet', nu, autre]);
+    writeFileSync(resolve(autre, 'content/publication.json'), '{"marque":"publie"}\n');
+    git(autre, ['add', '--all']);
+    git(autre, [...IDENTITE, '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'publication']);
+    git(autre, ['push', '--quiet', 'origin', 'HEAD:main']);
+    return tete(autre);
+  };
+
+  const a = preparer('en-retard');
+  const manquant = publier(a.nu, 'en-retard');
+  const avantA = figer(a.clone);
+  const gesteA = jouerLeGeste(PRODUIT_JETABLE, a.clone, null, ETIQUETTE_SUIVANTE);
+  const enRetard = { geste: gesteA, avant: avantA, apres: figer(a.clone), propre: propreDe(a.clone), enregistrementManquant: manquant };
+
+  const b = preparer('injoignable');
+  git(b.clone, ['remote', 'set-url', 'origin', resolve(racine, 'injoignable/inexistant.git')]);
+  const avantB = figer(b.clone);
+  const gesteB = jouerLeGeste(PRODUIT_JETABLE, b.clone, null, ETIQUETTE_SUIVANTE);
+  const injoignable = { geste: gesteB, avant: avantB, apres: figer(b.clone), propre: propreDe(b.clone) };
+
+  const c = preparer('filet');
+  const preparation = jouerLeGeste(PRODUIT_JETABLE, c.clone, null, ETIQUETTE_SUIVANTE);
+  const publication = publier(c.nu, 'filet');
+  const envoi = git(c.clone, ['push', 'origin', 'HEAD:main'], { tolerer: true });
+  const teteDuDepotDuClient = git(c.nu, ['rev-parse', 'refs/heads/main']).stdout.trim();
+  const publicationPresente = git(c.nu, ['cat-file', '-e', `${publication}^{commit}`], { tolerer: true }).status === 0;
+  // La clé d'accès pendant l'interrogation de l'origine : même relevé par faux `git` que le change 022. Le faux
+  // `git`, en tête du PATH, note ses arguments et si la clé lui est parvenue, puis passe la main au vrai.
+  const vraiGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  if (vraiGit === '') echouer('git est introuvable : le faux git du banc ne peut pas lui passer la main.');
+  const dossierFaux = resolve(racine, 'faux-git');
+  const releveFaux = resolve(racine, 'faux-git-releve.txt');
+  mkdirSync(dossierFaux, { recursive: true });
+  writeFileSync(
+    resolve(dossierFaux, 'git'),
+    `#!/bin/sh\nif [ -n "$CLOUDFLARE_API_TOKEN" ]; then c=oui; else c=non; fi\nprintf 'cle=%s args=%s\\n' "$c" "$*" >> '${releveFaux}'\nexec '${vraiGit}' "$@"\n`,
+    { mode: 0o755 },
+  );
+  const d = preparer('sans-cle');
+  const rejoue = spawnSync(
+    globalThis.process.execPath,
+    [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', d.clone, '--version', ETIQUETTE_SUIVANTE],
+    { cwd: PRODUIT_JETABLE, encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_AVEC_CLE, PATH: `${dossierFaux}:${ENVIRONNEMENT_AVEC_CLE.PATH ?? ''}` } },
+  );
+  const sansCle = {
+    cle: CLE_FACTICE,
+    geste: { code: rejoue.status, sortie: `${rejoue.stdout ?? ''}${rejoue.stderr ?? ''}` },
+    releveDeLOrigine: existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean) : [],
+  };
+
+  consigne.retard = {
+    enRetard,
+    injoignable,
+    sansCle,
+    filet: { preparation, publication, envoi: { code: envoi.status, sortie: `${envoi.stdout ?? ''}${envoi.stderr ?? ''}` }, teteDuDepotDuClient, publicationPresente },
+  };
+}
+
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
 globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${resolve(DEPOT_DU_CLIENT, 'resultat.json')}`);

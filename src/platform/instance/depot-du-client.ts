@@ -126,3 +126,22 @@ export function neutraliserPourUnMessage(texte: string): string {
   }
   return propre.length > 64 ? `${propre.slice(0, 64)}…` : propre;
 }
+
+export type TeteDeLOrigine =
+  | { readonly etat: 'absente' }
+  | { readonly etat: 'identique' }
+  | { readonly etat: 'en-retard'; readonly enregistrement: string };
+
+/**
+ * Compare la tête de `main` rendue par `git ls-remote --heads origin main` à celle du clone. Une origine
+ * sans `main` (dépôt vide) n'est pas concernée ; un enregistrement rendu qui n'est pas celui du clone
+ * le met en retard. Une réponse qui n'a pas la forme d'un enregistrement n'est jamais prise pour « à jour ».
+ */
+export function jugerLaTeteDeLOrigine(sortie: string, tete: string): TeteDeLOrigine | null {
+  const lignes = sortie.split('\n').filter((ligne) => ligne.trim() !== '');
+  if (lignes.length === 0) return { etat: 'absente' };
+  const ligne = lignes.find((l) => l.split(/\s+/)[1] === 'refs/heads/main');
+  const enregistrement = ligne?.split(/\s+/)[0] ?? '';
+  if (!/^[0-9a-f]{40}$/.test(enregistrement)) return null;
+  return enregistrement === tete ? { etat: 'identique' } : { etat: 'en-retard', enregistrement };
+}
