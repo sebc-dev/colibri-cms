@@ -48,6 +48,6 @@ ADR-0023.
 
 ## Critères
 
-- [ ] Quand la préparation est rejouée sur un clone local auquel manque un enregistrement que le dépôt du client a reçu, la préparation s'arrête en disant que le clone n'est pas à jour, et le dépôt n'est pas modifié   (SC-04a)
-- [ ] Quand la préparation est rejouée sur un dépôt déjà préparé, et que le dépôt du client ne peut pas être interrogé, la préparation s'arrête en le disant, sans tenir le clone pour à jour   (SC-04b)
-- [ ] Quand le dépôt du client reçoit une publication de l'éditrice après que la préparation a été rejouée et avant l'envoi, l'envoi est refusé par le dépôt du client, et la publication de l'éditrice y figure toujours   (SC-04c)
+- [x] Quand la préparation est rejouée sur un clone local auquel manque un enregistrement que le dépôt du client a reçu, la préparation s'arrête en disant que le clone n'est pas à jour, et le dépôt n'est pas modifié   (SC-04a)
+- [x] Quand la préparation est rejouée sur un dépôt déjà préparé, et que le dépôt du client ne peut pas être interrogé, la préparation s'arrête en le disant, sans tenir le clone pour à jour   (SC-04b)
+- [x] Quand le dépôt du client reçoit une publication de l'éditrice après que la préparation a été rejouée et avant l'envoi, l'envoi est refusé par le dépôt du client, et la publication de l'éditrice y figure toujours   (SC-04c)

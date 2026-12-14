@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique, decouperLHistorique, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
-import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, lireLeNomDeVersion, neutraliserPourUnMessage, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
+import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, jugerLaTeteDeLOrigine, lireLeNomDeVersion, neutraliserPourUnMessage, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
@@ -345,6 +345,20 @@ export async function preparerLeDepot(cible, options, acces, sortie) {
     texteInstance = enregistre.stdout;
     const refus = lireCommeLaConstruction(texteInstance);
     if (refus) return refus;
+  }
+
+  // 2quater. Un dépôt déjà préparé qui a une origine : le clone doit porter la tête de main de l'origine.
+  //    L'interrogation ne reçoit pas la clé d'accès (voir `acces.executer`) ; l'outil ne pousse jamais.
+  if (aDejaUnCommit && (await succes(cible, ['remote', 'get-url', 'origin']))) {
+    const tete = await git(cible, ['rev-parse', 'HEAD']);
+    const distante = await git(cible, ['ls-remote', '--heads', 'origin', 'main']);
+    const jugement = distante.code === 0 ? jugerLaTeteDeLOrigine(distante.stdout, tete.stdout.trim()) : null;
+    if (jugement === null) {
+      return refuser(`Le dépôt du client n'a pas pu être interrogé (${neutraliserPourUnMessage(distante.stderr.trim())}) : le clone n'est pas tenu pour à jour ; le dépôt n'a pas été modifié.`);
+    }
+    if (jugement.etat === 'en-retard') {
+      return refuser("Le clone n'est pas à jour : il ne porte pas le même dernier enregistrement que le dépôt du client ; le dépôt n'a pas été modifié.");
+    }
   }
 
   // 2ter. La version en place (HEAD:VERSION) doit être une ascendante de la version désignée ; avant toute écriture.

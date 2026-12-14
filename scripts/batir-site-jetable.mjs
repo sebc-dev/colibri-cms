@@ -765,5 +765,63 @@ function etatDesReferences(depot) {
   };
 }
 
+// Change 023, ticket 04 : clone en retard sur le dépôt du client, origine injoignable, filet de l'envoi refusé.
+{
+  const racine = resolve(DEPOT_DU_CLIENT, 'retard');
+  const figer = (depot) => ({
+    ...etatDesReferences(depot),
+    fichiers: empreintes(depot, 'HEAD'),
+    entreesALaRacine: readdirSync(depot).filter((nom) => nom !== '.git').sort(),
+  });
+  const propreDe = (depot) => git(depot, ['status', '--porcelain']).stdout.trim() === '';
+  const tete = (depot) => git(depot, ['rev-parse', 'HEAD']).stdout.trim();
+  // Dépôt du client (nu) et clone préparé puis envoyé, comme le fait l'intégrateur.
+  const preparer = (nom) => {
+    const nu = resolve(racine, `${nom}/client.git`);
+    mkdirSync(nu, { recursive: true });
+    git(nu, ['init', '--quiet', '--bare', '--initial-branch=main']);
+    const clone = resolve(racine, `${nom}/depot`);
+    cloneVide(clone);
+    git(clone, ['remote', 'add', 'origin', nu]);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    git(clone, ['push', '--quiet', 'origin', 'HEAD:main']);
+    return { nu, clone };
+  };
+  // Une publication de l'éditrice : un enregistrement ajouté au dépôt du client depuis un autre clone.
+  const publier = (nu, nom) => {
+    const autre = resolve(racine, `${nom}/editrice`);
+    git(racine, ['clone', '--quiet', nu, autre]);
+    writeFileSync(resolve(autre, 'content/publication.json'), '{"marque":"publie"}\n');
+    git(autre, ['add', '--all']);
+    git(autre, [...IDENTITE, '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'publication']);
+    git(autre, ['push', '--quiet', 'origin', 'HEAD:main']);
+    return tete(autre);
+  };
+
+  const a = preparer('en-retard');
+  const manquant = publier(a.nu, 'en-retard');
+  const avantA = figer(a.clone);
+  const gesteA = jouerLeGeste(PRODUIT_JETABLE, a.clone, null, ETIQUETTE_SUIVANTE);
+  const enRetard = { geste: gesteA, avant: avantA, apres: figer(a.clone), propre: propreDe(a.clone), enregistrementManquant: manquant };
+
+  const b = preparer('injoignable');
+  git(b.clone, ['remote', 'set-url', 'origin', resolve(racine, 'injoignable/inexistant.git')]);
+  const avantB = figer(b.clone);
+  const gesteB = jouerLeGeste(PRODUIT_JETABLE, b.clone, null, ETIQUETTE_SUIVANTE);
+  const injoignable = { geste: gesteB, avant: avantB, apres: figer(b.clone), propre: propreDe(b.clone) };
+
+  const c = preparer('filet');
+  const preparation = jouerLeGeste(PRODUIT_JETABLE, c.clone, null, ETIQUETTE_SUIVANTE);
+  const publication = publier(c.nu, 'filet');
+  const envoi = git(c.clone, ['push', 'origin', 'HEAD:main'], { tolerer: true });
+  const teteDuDepotDuClient = git(c.nu, ['rev-parse', 'refs/heads/main']).stdout.trim();
+  const publicationPresente = git(c.nu, ['cat-file', '-e', `${publication}^{commit}`], { tolerer: true }).status === 0;
+  consigne.retard = {
+    enRetard,
+    injoignable,
+    filet: { preparation, publication, envoi: { code: envoi.status, sortie: `${envoi.stdout ?? ''}${envoi.stderr ?? ''}` }, teteDuDepotDuClient, publicationPresente },
+  };
+}
+
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
 globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${resolve(DEPOT_DU_CLIENT, 'resultat.json')}`);
