@@ -334,7 +334,7 @@ function ecrireUneInstance(chemin, domaine, supplement = {}) {
 function jouerLeGeste(produit, cible, instance, version = ETIQUETTE) {
   const r = spawnSync(
     globalThis.process.execPath,
-    [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', cible, '--version', version, '--instance', instance],
+    [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', cible, '--version', version, ...(instance === null ? [] : ['--instance', instance])],
     { cwd: produit, encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_AVEC_CLE },
   );
   return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
@@ -496,6 +496,54 @@ for (const [nom, instance] of [['a', 'a.json'], ['b', 'b.json']]) {
     };
   }
   consigne.montee = { etiquetteSuivante: ETIQUETTE_SUIVANTE, fichierRetire: FICHIER_RETIRE, fichierAjoute: FICHIER_AJOUTE, depots: montee };
+}
+
+// Change 023, ticket 02 : sans fichier d'instance désigné, la préparation garde celui du dépôt.
+{
+  const lireDuDepot = (clone) => git(clone, ['show', 'HEAD:instance.json'], { tolerer: true }).stdout;
+  const etatComplet = (clone) => ({ ...etatDesReferences(clone), fichiers: empreintes(clone, 'HEAD'), entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort() });
+  const garde = {};
+  // a : dépôt préparé, publication, puis version suivante rejouée SANS fichier d'instance.
+  {
+    const clone = resolve(DEPOT_DU_CLIENT, 'garde-a/depot');
+    cloneVide(clone);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    const avant = lireDuDepot(clone);
+    const geste = jouerLeGeste(PRODUIT_JETABLE, clone, null, ETIQUETTE_SUIVANTE);
+    garde.gardee = {
+      geste,
+      avant,
+      apres: lireDuDepot(clone),
+      fichiers: empreintes(clone, 'HEAD'),
+      message: git(clone, ['log', '-1', '--format=%s', 'HEAD']).stdout.trim(),
+      propre: git(clone, ['status', '--porcelain']).stdout.trim() === '',
+    };
+  }
+  // b : le fichier d'instance enregistré dans le dépôt serait refusé par la construction.
+  {
+    const clone = resolve(DEPOT_DU_CLIENT, 'garde-b/depot');
+    cloneVide(clone);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    writeFileSync(resolve(clone, 'instance.json'), readFileSync(resolve(INSTANCES, 'refusee.json'), 'utf8'));
+    git(clone, ['add', '--all']);
+    git(clone, [...IDENTITE, 'commit', '--quiet', '-m', 'fichier d\'instance modifié à la main']);
+    const avant = etatComplet(clone);
+    const geste = jouerLeGeste(PRODUIT_JETABLE, clone, null, ETIQUETTE_SUIVANTE);
+    garde.refusee = { geste, avant, apres: etatComplet(clone), propre: git(clone, ['status', '--porcelain']).stdout.trim() === '' };
+  }
+  // c : dépôt vide, aucun fichier d'instance désigné.
+  {
+    const clone = resolve(DEPOT_DU_CLIENT, 'garde-c/depot');
+    cloneVide(clone);
+    const geste = jouerLeGeste(PRODUIT_JETABLE, clone, null);
+    garde.vide = {
+      geste,
+      aUnCommit: git(clone, ['rev-parse', '--verify', '--quiet', 'HEAD'], { tolerer: true }).status === 0,
+      aUneBrancheMedia: git(clone, ['rev-parse', '--verify', '--quiet', 'refs/heads/media'], { tolerer: true }).status === 0,
+      entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git'),
+    };
+  }
+  consigne.garde = { etiquetteSuivante: ETIQUETTE_SUIVANTE, ...garde };
 }
 
 // Contrôle de l'historique (change 021, ticket 06) : le geste `controler --proscrire` est joué pour de vrai.

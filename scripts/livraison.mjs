@@ -265,13 +265,13 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
 }
 
 /**
- * Geste `depot <dépôt> --version <étiquette> --instance <fichier>` : prépare, en local seulement
+ * Geste `depot <dépôt> --version <étiquette> [--instance <fichier>]` : prépare, en local seulement
  * (rien n'est poussé), le clone du dépôt du client depuis une version du produit. Lancé depuis un
  * clone du produit (`produit`). Tout est composé dans des dossiers temporaires et vérifié AVANT
  * la première écriture dans le dépôt : un refus le laisse intact. Sur un dépôt déjà préparé,
  * le contenu du site et la branche des images ne sont pas touchés.
  * @param {string} cible clone local du dépôt du client
- * @param {{ version: string, instance: string, pagesDeDepart?: string, produit?: string }} options
+ * @param {{ version: string, instance?: string, pagesDeDepart?: string, produit?: string }} options
  *   `pagesDeDepart` : dossier de pages qui remplace `content/pages/` au premier remplissage (recette)
  * @param {{ executer: import('../src/platform/instance/plateforme-de-livraison.ts').Executeur }} acces
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
@@ -287,17 +287,25 @@ export async function preparerLeDepot(cible, options, acces, sortie) {
   const git = (dossier, args) => executer('git', ['-C', dossier, ...args], {});
   const succes = async (dossier, args) => (await git(dossier, args)).code === 0;
 
-  // 1. Le fichier d'instance, par la lecture de la construction, avant toute autre chose.
-  let texteInstance;
-  try {
-    texteInstance = lireSync(options.instance, 'utf8');
-  } catch {
-    return refuser(`${options.instance} : le fichier d'instance est illisible ; le dépôt n'a pas été modifié.`);
-  }
-  try {
-    lireLeFichierDInstance(texteInstance);
-  } catch (erreur) {
-    return refuser(`${erreur instanceof Error ? erreur.message : String(erreur)} Le dépôt n'a pas été modifié.`);
+  // 1. Le fichier d'instance désigné, par la lecture de la construction, avant toute autre chose.
+  //    Sans fichier désigné, c'est celui du dépôt qui est gardé (voir 2bis).
+  let texteInstance = null;
+  const lireCommeLaConstruction = (texte) => {
+    try {
+      lireLeFichierDInstance(texte);
+      return null;
+    } catch (erreur) {
+      return refuser(`${erreur instanceof Error ? erreur.message : String(erreur)} Le dépôt n'a pas été modifié.`);
+    }
+  };
+  if (options.instance !== undefined) {
+    try {
+      texteInstance = lireSync(options.instance, 'utf8');
+    } catch {
+      return refuser(`${options.instance} : le fichier d'instance est illisible ; le dépôt n'a pas été modifié.`);
+    }
+    const refus = lireCommeLaConstruction(texteInstance);
+    if (refus) return refus;
   }
 
   // 2. La version et le dépôt.
@@ -324,6 +332,20 @@ export async function preparerLeDepot(cible, options, acces, sortie) {
     }
   }
   const decision = decider({ aDejaUnCommit, brancheDesImagesPosee });
+
+  // 2bis. Sans fichier désigné : celui que le dépôt enregistre (HEAD:instance.json), relu comme la construction.
+  if (texteInstance === null) {
+    if (!aDejaUnCommit) {
+      return refuser("Aucun fichier d'instance n'est désigné et le dépôt est vide : désignez le fichier d'instance avec --instance ; le dépôt n'a pas été modifié.");
+    }
+    const enregistre = await git(cible, ['show', 'HEAD:instance.json']);
+    if (enregistre.code !== 0) {
+      return refuser("Aucun fichier d'instance n'est désigné et le dépôt n'en porte pas : désignez le fichier d'instance avec --instance ; le dépôt n'a pas été modifié.");
+    }
+    texteInstance = enregistre.stdout;
+    const refus = lireCommeLaConstruction(texteInstance);
+    if (refus) return refus;
+  }
 
   // « node:os » n'existe pas dans workerd, où les tests chargent ce module : il n'est chargé qu'ici.
   const { tmpdir } = await import('node:os');
@@ -453,8 +475,8 @@ function lireLesOptionsDuDepot(argv, sortie) {
   };
   const version = valeur('--version');
   const instance = valeur('--instance');
-  if (!cible || cible.startsWith('--') || !version || !instance) {
-    sortie.error('usage : livraison.mjs depot <dépôt> --version <étiquette> --instance <fichier>');
+  if (!cible || cible.startsWith('--') || !version || (reste.includes('--instance') && instance === undefined)) {
+    sortie.error("usage : livraison.mjs depot <dépôt> --version <étiquette> [--instance <fichier>] (--instance attend un fichier ; il est facultatif sur un dépôt déjà préparé)");
     return null;
   }
   return { cible, version, instance };

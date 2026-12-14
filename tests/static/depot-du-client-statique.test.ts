@@ -537,3 +537,53 @@ describe('une instance en service reçoit une version plus récente par la prép
     }
   });
 });
+
+describe("le fichier d'instance du dépôt est gardé quand aucun n'est désigné (change 023, ticket 02)", () => {
+  interface Garde {
+    readonly etiquetteSuivante: string;
+    readonly gardee: { geste: Geste; avant: string; apres: string; fichiers: Record<string, string> | null; message: string; propre: boolean };
+    readonly refusee: { geste: Geste; avant: DepotFige; apres: DepotFige; propre: boolean };
+    readonly vide: { geste: Geste; aUnCommit: boolean; aUneBrancheMedia: boolean; entreesALaRacine: string[] };
+  }
+  interface DepotFige {
+    readonly references: string;
+    readonly statut: string;
+    readonly nombre: string;
+    readonly fichiers: Record<string, string> | null;
+    readonly entreesALaRacine: string[];
+  }
+  const garde = (): Garde => {
+    const consigne = lire() as Resultat & { garde?: Garde };
+    if (consigne.garde === undefined) throw new Error('scénario du fichier d\'instance gardé absent de resultat.json');
+    return consigne.garde;
+  };
+
+  it("SC-02a — rejouée avec une version plus récente sans désigner de fichier d'instance, le fichier d'instance du dépôt est identique à ce qu'il était", () => {
+    const { gardee, etiquetteSuivante } = garde();
+    expect(gardee.geste.code, gardee.geste.sortie).toBe(0);
+    // Témoins : le dépôt portait bien un fichier d'instance, et la version suivante a bien été posée.
+    expect(gardee.avant.length).toBeGreaterThan(0);
+    expect(gardee.message).toContain(etiquetteSuivante);
+    expect(gardee.apres).toBe(gardee.avant);
+    expect(gardee.propre).toBe(true);
+  });
+
+  it("SC-02b — sans fichier désigné, celui du dépôt que la construction refuserait arrête la préparation en nommant le champ, et le dépôt n'est pas modifié", () => {
+    const { refusee } = garde();
+    expect(refusee.geste.code).not.toBe(0);
+    expect(refusee.geste.sortie).toContain('champInconnu');
+    expect(refusee.geste.sortie).toContain("Le dépôt n'a pas été modifié");
+    expect(refusee.avant.nombre, 'témoin : le dépôt portait des enregistrements').not.toBe('0');
+    expect(refusee.apres).toEqual(refusee.avant);
+    expect(refusee.propre).toBe(true);
+  });
+
+  it("SC-02c — lancée sur un dépôt vide sans désigner de fichier d'instance, la préparation s'arrête en le disant, et le dépôt n'est pas modifié", () => {
+    const { vide } = garde();
+    expect(vide.geste.code).not.toBe(0);
+    expect(vide.geste.sortie).toMatch(/fichier d['’]instance/);
+    expect(vide.aUnCommit).toBe(false);
+    expect(vide.aUneBrancheMedia).toBe(false);
+    expect(vide.entreesALaRacine).toEqual([]);
+  });
+});
