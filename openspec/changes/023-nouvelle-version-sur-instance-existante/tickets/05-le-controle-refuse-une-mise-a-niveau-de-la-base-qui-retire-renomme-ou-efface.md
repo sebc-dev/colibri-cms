@@ -61,10 +61,10 @@ contrôle sur une étape de la CI au-delà de la suite de tests.
 
 ## Critères
 
-- [ ] Quand le contrôle lit une mise à niveau postérieure à la première version livrée qui retire une table ou une colonne, le contrôle échoue en nommant le fichier et l'instruction   (SC-05a)
-- [ ] Quand le contrôle lit une mise à niveau postérieure à la première version livrée qui renomme une table ou une colonne, le contrôle échoue en nommant le fichier et l'instruction   (SC-05b)
-- [ ] Quand le contrôle lit une mise à niveau postérieure à la première version livrée qui efface des lignes, le contrôle échoue en nommant le fichier et l'instruction   (SC-05c)
-- [ ] Quand le contrôle lit une mise à niveau qui ajoute une colonne obligatoire sans valeur par défaut, le contrôle échoue en nommant le fichier et la colonne   (SC-05d)
-- [ ] Quand le contrôle lit une mise à niveau qui ajoute une table, un index, ou une colonne facultative ou dotée d'une valeur par défaut, le contrôle ne refuse rien   (SC-05e)
-- [ ] Quand le contrôle lit les mises à niveau que portait déjà la première version livrée, il ne refuse rien à leur titre   (SC-05f)
-- [ ] Quand le contrôle est joué sur les mises à niveau du produit, il ne refuse rien   (SC-05g)
+- [x] Quand le contrôle lit une mise à niveau postérieure à la première version livrée qui retire une table ou une colonne, le contrôle échoue en nommant le fichier et l'instruction   (SC-05a)
+- [x] Quand le contrôle lit une mise à niveau postérieure à la première version livrée qui renomme une table ou une colonne, le contrôle échoue en nommant le fichier et l'instruction   (SC-05b)
+- [x] Quand le contrôle lit une mise à niveau postérieure à la première version livrée qui efface des lignes, le contrôle échoue en nommant le fichier et l'instruction   (SC-05c)
+- [x] Quand le contrôle lit une mise à niveau qui ajoute une colonne obligatoire sans valeur par défaut, le contrôle échoue en nommant le fichier et la colonne   (SC-05d)
+- [x] Quand le contrôle lit une mise à niveau qui ajoute une table, un index, ou une colonne facultative ou dotée d'une valeur par défaut, le contrôle ne refuse rien   (SC-05e)
+- [x] Quand le contrôle lit les mises à niveau que portait déjà la première version livrée, il ne refuse rien à leur titre   (SC-05f)
+- [x] Quand le contrôle est joué sur les mises à niveau du produit, il ne refuse rien   (SC-05g)

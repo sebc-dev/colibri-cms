@@ -118,7 +118,7 @@ La colonne **ADR** suit la grille du plugin `scd-spec-dev` : un numéro rend l'i
 | I17 | l'occurrence de `ignore_check_constraints`, sous `src/` ou `migrations/` | ADR-0030 |
 | I18 | l'occurrence de `api.cloudflare.com`, sous `src/` hors de `src/platform/adresses-cloudflare/` — *(porteur non encore posé : à honorer dès que la zone existe)* | ADR-0033 |
 | I19 | la chaîne `instance.json` dans un appel de lecture hors de `src/platform/instance/` ; l'une des trois clés dans un fichier `wrangler*.jsonc` versionné — *(porteur non encore posé : `astro.config.ts` lit encore le fichier lui-même jusqu'au change 020)* | ADR-0034 |
-| I20 | l'occurrence de l'une de ces instructions, ou d'un `add column … not null` sans `default`, dans un fichier de `migrations/` au numéro supérieur à `0017` — *(porteur non encore posé : le contrôle arrive avec le change 023)* | ADR-0037 |
+| I20 | l'occurrence de l'une de ces instructions, ou d'un `add column … not null` sans `default`, dans un fichier de `migrations/` au numéro supérieur à `0017` — porteur : `src/core/mises-a-niveau/controle.ts`, joué sur `migrations/` par `tests/static/mises-a-niveau-statique.test.ts` | ADR-0037 |
 
 Trois invariants (`I1`, `I2`, `I5`) reposent sur des décisions encore
 candidates (`docs/adr/_candidates/`) : ils restent tenus par la CI (`boundaries`, `analyse`), mais la
