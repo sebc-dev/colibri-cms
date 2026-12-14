@@ -101,3 +101,30 @@ describe("l'identité neutre de la livraison", () => {
     expect(IDENTITE_DE_LIVRAISON.nom).not.toBe("");
   });
 });
+
+describe("le geste depot — l'option --instance sans valeur (change 023, ticket 02)", () => {
+  it.each([
+    ["en fin d'arguments", ["depot", "/depot", "--version", "v1", "--instance"]],
+    ["suivie d'une autre option", ["depot", "/depot", "--instance", "--version", "v1"]],
+  ])("--instance %s est refusée par l'usage, avant toute commande", async (_cas, argv) => {
+    const { principal } = (await import("../../scripts/livraison.mjs")) as {
+      principal: (
+        argv: string[],
+        acces: Record<string, unknown>,
+        sortie: { log: (m: string) => void; error: (m: string) => void },
+      ) => Promise<number>;
+    };
+    const lancees: string[] = [];
+    const erreurs: string[] = [];
+    const executer = (commande: string) => {
+      lancees.push(commande);
+      return Promise.resolve({ code: 0, stdout: "", stderr: "" });
+    };
+
+    const code = await principal(argv, { executer }, { log: () => undefined, error: (m: string) => erreurs.push(m) });
+
+    expect(code).toBe(2);
+    expect(erreurs.join("\n")).toContain("usage");
+    expect(lancees).toHaveLength(0);
+  });
+});
