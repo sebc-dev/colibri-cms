@@ -816,9 +816,34 @@ function etatDesReferences(depot) {
   const envoi = git(c.clone, ['push', 'origin', 'HEAD:main'], { tolerer: true });
   const teteDuDepotDuClient = git(c.nu, ['rev-parse', 'refs/heads/main']).stdout.trim();
   const publicationPresente = git(c.nu, ['cat-file', '-e', `${publication}^{commit}`], { tolerer: true }).status === 0;
+  // La clé d'accès pendant l'interrogation de l'origine : même relevé par faux `git` que le change 022. Le faux
+  // `git`, en tête du PATH, note ses arguments et si la clé lui est parvenue, puis passe la main au vrai.
+  const vraiGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  if (vraiGit === '') echouer('git est introuvable : le faux git du banc ne peut pas lui passer la main.');
+  const dossierFaux = resolve(racine, 'faux-git');
+  const releveFaux = resolve(racine, 'faux-git-releve.txt');
+  mkdirSync(dossierFaux, { recursive: true });
+  writeFileSync(
+    resolve(dossierFaux, 'git'),
+    `#!/bin/sh\nif [ -n "$CLOUDFLARE_API_TOKEN" ]; then c=oui; else c=non; fi\nprintf 'cle=%s args=%s\\n' "$c" "$*" >> '${releveFaux}'\nexec '${vraiGit}' "$@"\n`,
+    { mode: 0o755 },
+  );
+  const d = preparer('sans-cle');
+  const rejoue = spawnSync(
+    globalThis.process.execPath,
+    [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', d.clone, '--version', ETIQUETTE_SUIVANTE],
+    { cwd: PRODUIT_JETABLE, encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_AVEC_CLE, PATH: `${dossierFaux}:${ENVIRONNEMENT_AVEC_CLE.PATH ?? ''}` } },
+  );
+  const sansCle = {
+    cle: CLE_FACTICE,
+    geste: { code: rejoue.status, sortie: `${rejoue.stdout ?? ''}${rejoue.stderr ?? ''}` },
+    releveDeLOrigine: existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean) : [],
+  };
+
   consigne.retard = {
     enRetard,
     injoignable,
+    sansCle,
     filet: { preparation, publication, envoi: { code: envoi.status, sortie: `${envoi.stdout ?? ''}${envoi.stderr ?? ''}` }, teteDuDepotDuClient, publicationPresente },
   };
 }

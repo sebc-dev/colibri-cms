@@ -733,3 +733,28 @@ describe('la préparation refuse un clone en retard sur le dépôt du client (ch
     expect(filet.publicationPresente).toBe(true);
   });
 });
+
+describe("l'interrogation du dépôt du client ne reçoit pas la clé d'accès (change 023, ticket 04)", () => {
+  interface SansCle {
+    readonly cle: string;
+    readonly geste: Geste;
+    readonly releveDeLOrigine: string[];
+  }
+  const sansCle = (): SansCle => {
+    const consigne = lire() as Resultat & { retard?: { sansCle?: SansCle } };
+    const scenario = consigne.retard?.sansCle;
+    if (scenario === undefined) throw new Error("relevé de l'interrogation de l'origine absent de resultat.json");
+    return scenario;
+  };
+
+  it("SC-04a — la préparation rejouée, la clé fournie, interroge le dépôt du client sans lui confier la clé", () => {
+    const { geste, releveDeLOrigine, cle } = sansCle();
+    expect(geste.code, geste.sortie).toBe(0);
+    // Témoin : l'interrogation de l'origine a bien été relevée par le faux git.
+    const interrogations = releveDeLOrigine.filter((ligne) => ligne.includes('ls-remote') && ligne.includes('origin'));
+    expect(interrogations.length, "interrogation de l'origine non relevée").toBeGreaterThan(0);
+    expect(releveDeLOrigine.filter((ligne) => !ligne.startsWith('cle=non ')), 'une commande a reçu la clé').toEqual([]);
+    expect(releveDeLOrigine.join('\n')).not.toContain(cle);
+    expect(geste.sortie).not.toContain(cle);
+  });
+});

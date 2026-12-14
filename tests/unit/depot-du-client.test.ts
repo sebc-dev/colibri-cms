@@ -11,6 +11,7 @@ import {
   decider,
   estExclu,
   identiteDeLaFiche,
+  jugerLaTeteDeLOrigine,
   lireLeNomDeVersion,
   neutraliserPourUnMessage,
   specificationsDExclusion,
@@ -170,5 +171,41 @@ describe("le nom de version lu dans le dépôt (change 023, ticket 03)", () => {
     const juste = "a".repeat(64);
     expect(neutraliserPourUnMessage(juste)).toBe(juste);
     expect(neutraliserPourUnMessage("a".repeat(70))).toBe(`${juste}…`);
+  });
+});
+
+describe("la réponse du dépôt du client sur sa branche principale (change 023, ticket 04)", () => {
+  const SHA = "0123456789abcdef0123456789abcdef01234567";
+  const AUTRE = "fedcba9876543210fedcba9876543210fedcba98";
+
+  it("SC-04a — le même enregistrement que celui du clone : le clone est à jour", () => {
+    expect(jugerLaTeteDeLOrigine(`${SHA}\trefs/heads/main\n`, SHA)).toEqual({ etat: "identique" });
+  });
+
+  it("SC-04a — un autre enregistrement que celui du clone : le clone est en retard, l'enregistrement est rendu", () => {
+    expect(jugerLaTeteDeLOrigine(`${SHA}\trefs/heads/main\n`, AUTRE)).toEqual({ etat: "en-retard", enregistrement: SHA });
+  });
+
+  it("SC-04a — parmi plusieurs lignes, c'est celle de la branche principale qui est jugée", () => {
+    const sortie = `${AUTRE}\trefs/heads/media\n${SHA}\trefs/heads/main\n`;
+    expect(jugerLaTeteDeLOrigine(sortie, SHA)).toEqual({ etat: "identique" });
+    expect(jugerLaTeteDeLOrigine(sortie, AUTRE)).toEqual({ etat: "en-retard", enregistrement: SHA });
+  });
+
+  it.each([
+    ["vide", ""],
+    ["des espaces et des retours à la ligne", " \n\n  \n"],
+  ])("SC-04a — une réponse %s : le dépôt du client n'a pas de branche principale", (_cas, sortie) => {
+    expect(jugerLaTeteDeLOrigine(sortie, SHA)).toEqual({ etat: "absente" });
+  });
+
+  it.each([
+    ["un enregistrement tronqué", `${SHA.slice(0, 39)}\trefs/heads/main\n`],
+    ["un enregistrement en majuscules", `${SHA.toUpperCase()}\trefs/heads/main\n`],
+    ["un texte libre", "fatal: unable to access\n"],
+    ["une autre branche seulement", `${SHA}\trefs/heads/media\n`],
+  ])("SC-04b — une réponse sans forme d'enregistrement (%s) n'est jamais prise pour à jour", (_cas, sortie) => {
+    expect(jugerLaTeteDeLOrigine(sortie, SHA)).toBeNull();
+    expect(jugerLaTeteDeLOrigine(sortie, "")).toBeNull();
   });
 });
