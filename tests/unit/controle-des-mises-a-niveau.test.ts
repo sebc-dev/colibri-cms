@@ -29,6 +29,13 @@ describe("contrôle des mises à niveau", () => {
     expect(colonne[0]?.instruction.toLowerCase()).toContain("drop column");
   });
 
+  it("SC-05a — le retrait d'une colonne écrit sans le mot COLUMN est refusé", () => {
+    const refus = controlerUneMiseANiveau(FICHIER, "alter table demandes drop suite;");
+    expect(refus).toHaveLength(1);
+    expect(refus[0]?.fichier).toBe(FICHIER);
+    expect(refus[0]?.instruction.toLowerCase()).toContain("drop suite");
+  });
+
   it("SC-05a — casse mêlée et instruction sur plusieurs lignes sont refusées", () => {
     expect(controlerUneMiseANiveau(FICHIER, "DrOp   TaBlE demandes;")).toHaveLength(1);
     expect(controlerUneMiseANiveau(FICHIER, "alter table demandes\n  drop\n  column suite;")).toHaveLength(1);
