@@ -11,6 +11,8 @@ import {
   decider,
   estExclu,
   identiteDeLaFiche,
+  lireLeNomDeVersion,
+  neutraliserPourUnMessage,
   specificationsDExclusion,
 } from "../../src/platform/instance/depot-du-client.ts";
 
@@ -126,5 +128,47 @@ describe("le geste depot — l'option --instance sans valeur (change 023, ticket
     expect(code).toBe(2);
     expect(erreurs.join("\n")).toContain("usage");
     expect(lancees).toHaveLength(0);
+  });
+});
+
+describe("le nom de version lu dans le dépôt (change 023, ticket 03)", () => {
+  it("SC-03c — un nom en forme d'étiquette est rendu sans son retour à la ligne final", () => {
+    expect(lireLeNomDeVersion("v-jetable\n")).toBe("v-jetable");
+    expect(lireLeNomDeVersion("v1.2.3\r\n")).toBe("v1.2.3");
+    expect(lireLeNomDeVersion("v1.2.3")).toBe("v1.2.3");
+  });
+
+  it("SC-03c — un nom de 64 caractères est admis, un nom de 65 ne l'est pas", () => {
+    const limite = `v${"a".repeat(63)}`;
+    expect(lireLeNomDeVersion(limite)).toBe(limite);
+    expect(lireLeNomDeVersion(`${limite}a`)).toBeNull();
+  });
+
+  it.each([
+    ["vide", ""],
+    ["une ligne vide", "\n"],
+    ["une option de commande", "--upload-pack=x"],
+    ["un tiret en tête", "-v1"],
+    ["une espace", "v 1"],
+    ["un point-virgule", "v1;x"],
+    ["deux lignes", "v1\nv2"],
+    ["deux retours à la ligne finaux", "v1\n\n"],
+    ["un caractère de contrôle", "v1\u001b"],
+  ])("SC-03d — un texte qui n'a pas la forme d'une étiquette (%s) n'est pas un nom de version", (_cas, texte) => {
+    expect(lireLeNomDeVersion(texte)).toBeNull();
+  });
+
+  it("SC-03d — un contenu non maîtrisé perd ses caractères de contrôle avant d'entrer dans un message", () => {
+    expect(neutraliserPourUnMessage("\u001b[2J")).toBe("?[2J");
+    expect(neutraliserPourUnMessage("a\u007fb")).toBe("a?b");
+    expect(neutraliserPourUnMessage("\u0085")).toBe("?");
+    expect(neutraliserPourUnMessage("a\u2028b\u2029c")).toBe("a?b?c");
+    expect(neutraliserPourUnMessage("v1\nfaux message")).toBe("v1?faux message");
+  });
+
+  it("SC-03d — un contenu de 64 caractères est rendu tel quel, un contenu plus long est coupé à 64 et marqué", () => {
+    const juste = "a".repeat(64);
+    expect(neutraliserPourUnMessage(juste)).toBe(juste);
+    expect(neutraliserPourUnMessage("a".repeat(70))).toBe(`${juste}…`);
   });
 });

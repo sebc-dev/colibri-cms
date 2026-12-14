@@ -52,8 +52,8 @@ dans l'administration. Le clone en retard (04).
 
 ## Critères
 
-- [ ] Quand la préparation aboutit, sur un dépôt vide ou déjà préparé, le dépôt porte le nom de la version posée   (SC-03a)
-- [ ] Quand la préparation est rejouée avec une version plus récente, le dépôt porte le nom de la nouvelle version, et plus celui de l'ancienne   (SC-03b)
-- [ ] Quand la préparation est rejouée en désignant une version antérieure à celle que le dépôt porte, la préparation s'arrête en nommant les deux versions, et le dépôt n'est pas modifié   (SC-03c)
-- [ ] Quand le dépôt porte le nom d'une version que le clone du produit ne connaît pas, la préparation s'arrête en nommant cette version, et le dépôt n'est pas modifié   (SC-03d)
-- [ ] Quand la préparation est rejouée avec une version sur un dépôt préparé qui ne porte aucun nom de version, la préparation aboutit, et elle dit que la version en place n'était pas connue   (SC-03e)
+- [x] Quand la préparation aboutit, sur un dépôt vide ou déjà préparé, le dépôt porte le nom de la version posée   (SC-03a)
+- [x] Quand la préparation est rejouée avec une version plus récente, le dépôt porte le nom de la nouvelle version, et plus celui de l'ancienne   (SC-03b)
+- [x] Quand la préparation est rejouée en désignant une version antérieure à celle que le dépôt porte, la préparation s'arrête en nommant les deux versions, et le dépôt n'est pas modifié   (SC-03c)
+- [x] Quand le dépôt porte le nom d'une version que le clone du produit ne connaît pas, la préparation s'arrête en nommant cette version, et le dépôt n'est pas modifié   (SC-03d)
+- [x] Quand la préparation est rejouée avec une version sur un dépôt préparé qui ne porte aucun nom de version, la préparation aboutit, et elle dit que la version en place n'était pas connue   (SC-03e)

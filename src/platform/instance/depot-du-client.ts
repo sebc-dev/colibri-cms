@@ -103,3 +103,26 @@ export function identiteDeLaFiche(texte: string): string | null {
     return null;
   }
 }
+
+/** Forme admise d'un nom de version lu dans le dépôt : étiquette bornée, sans tiret en tête (jamais une option de git). */
+const FORME_D_ETIQUETTE = /^[A-Za-z0-9][A-Za-z0-9._+/-]{0,63}$/;
+
+/**
+ * Le nom de version que porte le fichier `VERSION` (une ligne) ; `null` si le texte n'a pas la forme d'une
+ * étiquette. Le contenu du dépôt n'est pas maîtrisé : rien d'autre n'est jamais passé à git.
+ */
+export function lireLeNomDeVersion(texte: string): string | null {
+  const nom = texte.replace(/\r?\n$/, '');
+  return FORME_D_ETIQUETTE.test(nom) ? nom : null;
+}
+
+/** Rend un contenu non maîtrisé sans danger dans un message : caractères de contrôle remplacés, longueur bornée. */
+export function neutraliserPourUnMessage(texte: string): string {
+  let propre = '';
+  for (const caractere of texte) {
+    const code = caractere.codePointAt(0) ?? 0;
+    const controle = code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
+    propre += controle ? '?' : caractere;
+  }
+  return propre.length > 64 ? `${propre.slice(0, 64)}…` : propre;
+}
