@@ -21,7 +21,7 @@ Cette règle vaut pour les ADR promus du cycle 1.x : 0001–0008, 0019–0025, 0
 0019, chaque renvoi à l'ancien cycle porte en plus la mention « (1.x) » dans son libellé
 (`ADR-0015 (1.x)`) : il se lit sans la règle. Dans le texte qu'un amendement ou un complément de
 promotion ajoute — les points marqués *(amendé)* ou *(ajouté)* —, un numéro sans mention est un
-numéro 2.x. Les ADR nés en 2.x (0009–0018, 0026, 0027, 0030, 0033, 0034, 0036) citent des numéros 2.x.
+numéro 2.x. Les ADR nés en 2.x (0009–0018, 0026, 0027, 0030, 0033, 0034, 0036, 0037) citent des numéros 2.x.
 
 ## Correspondance
 
@@ -63,6 +63,7 @@ numéro 2.x. Les ADR nés en 2.x (0009–0018, 0026, 0027, 0030, 0033, 0034, 003
 | [0034](./0034-valeurs-d-instance-domaine-derive-base-rattachee-par-son-nom.md) | — | Valeurs d'instance — quatre champs dans `instance.json`, le domaine servi en est dérivé, la base se rattache par son nom ; reprend le candidat `valeurs-d-instance-dans-le-fichier-d-instance` (0028 (1.x)), remplace les candidats 0030 (1.x) et 0032 (1.x) ; promeut `I8`, retire `I10`, crée `I19` — **sa conséquence « l'outillage de recette pose ses valeurs par-dessus » est levée par [0036](./0036-la-recette-deploie-la-configuration-derivee-telle-quelle.md)** |
 | [0035](./0035-cible-de-deploiement-worker-unique-dans-le-compte-du-client.md) | 0001 (1.x) | Cible de déploiement et livraison — un Worker unique bâti par Workers Builds dans le compte du client — **amendé** : la construction met la base à niveau et n'emploie aucune clé du dépôt ; tout objet attaché à une identité naît dans une session du client |
 | [0036](./0036-la-recette-deploie-la-configuration-derivee-telle-quelle.md) | — | La recette déploie la configuration dérivée telle quelle — serveur principal aux noms du produit (`colibri-cms`, `colibri`), second Worker pour les aperçus ; complète 0034 ; aucun invariant (règle de configuration) |
+| [0037](./0037-les-mises-a-niveau-de-la-base-ne-font-qu-ajouter.md) | — | Les mises à niveau de la base ne font qu'ajouter — ni retrait, ni renommage, ni effacement après `0017` ; chaque version relit ce que la précédente a écrit ; complète 0035 ; crée `I20` |
 
 `ADR-0008` n'a pas d'antécédent 1.x : il a été déposé en candidat le 2026-08-19 par le plan de
 la feature `002-connexion-par-code`, et promu directement. `ADR-0009` non plus : décision neuve,
@@ -124,6 +125,9 @@ la base par la construction, l'absence de clé de lecture, et la règle des iden
 review du ticket 02 du change `020-deploiement-instance-client`. Il lève la conséquence de l'ADR-0034 qui
 faisait poser ses valeurs « par-dessus » par l'outillage de recette ; le fichier de l'ADR-0034 ne change
 pas, la ligne de la table ci-dessus y renvoie.
+`ADR-0037` n'a pas d'antécédent 1.x : décision neuve, née le 2026-12-14 pendant le change
+`023-nouvelle-version-sur-instance-existante`. Il écrit la règle que l'ADR-0035 renvoyait à la story
+« Déployer une nouvelle version » ; le fichier de l'ADR-0035 ne change pas.
 
 ## Comment se lit un remplacement
 
