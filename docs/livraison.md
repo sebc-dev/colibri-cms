@@ -182,6 +182,82 @@ La sortie doit lister les deux noms avec le type `secret_text`. Une liste vide v
 - Puis l'épreuve de révocation (cahier de recette, section « Livraison »), qui commence par le retrait de
   chaque accès marqué « à retirer », des adresses de destination de test, et par `wrangler logout`.
 
+## Passer à une nouvelle version
+
+Le site est livré, tous les accès de l'intégrateur sont retirés, et le produit a une nouvelle version
+étiquetée à poser sur l'instance du client. Il faut rouvrir un accès, le plus étroit possible, et le
+refermer (FR-105, SC-012). Décisions : ADR-0035 (la mise en ligne migre la base, puis déploie), ADR-0037
+(les mises à niveau ne font qu'ajouter), ADR-0021 (clé du dépôt).
+
+**La règle centrale ne bouge pas.** Le passage ne crée aucun objet attaché à une identité : aucune clé
+n'est créée, lue ni transmise, et l'intégrateur n'a **aucun accès au compte de la plateforme**. La base
+est mise à niveau par la mise en ligne, qui s'exécute dans le compte du client. Aucune version
+intermédiaire n'est à poser : on pose directement la version voulue, même si plusieurs ont été publiées
+depuis la dernière.
+
+**Ce qui ne change pas** : le fichier d'instance (`instance.json`, celui que le dépôt porte déjà), le
+contenu du site, la branche des images (`media`) et les clés posées sur le Worker.
+
+### P1. Session du client — l'accès
+
+Dans le compte GitHub du client, inviter l'intégrateur comme **collaborateur du dépôt**, et de rien
+d'autre : ni membre du compte Cloudflare, ni clé, ni accès à un autre dépôt.
+
+### P2. Intégrateur — la préparation et l'envoi
+
+Dans le clone du produit, `<dépôt>` étant un **clone neuf** du dépôt du client (pas un clone ancien) :
+
+```sh
+git checkout <étiquette>
+git clone <dépôt du client> <dépôt>
+node scripts/livraison.mjs depot <dépôt> --version <étiquette>
+node scripts/livraison.mjs controler <dépôt> --proscrire <identifiant1>,<identifiant2>,…
+git -C <dépôt> push -u origin HEAD:main
+```
+
+- `<étiquette>` est la version à poser. Le clone du produit est placé dessus avant `depot`.
+- `depot` est joué **sans `--instance`** : il garde le fichier d'instance que le dépôt porte déjà. Il
+  ne pousse rien.
+- `controler` est rejoué avec la liste des identifiants à proscrire (voir les prérequis) : la nouvelle
+  version ne doit introduire aucun identifiant de l'intégrateur.
+- L'envoi n'est fait qu'une fois `controler` passé sans refus, et il n'est **jamais imposé** : s'il est
+  refusé, on ne le contourne pas, on suit le point P3. La publication de l'éditrice n'est jamais
+  écrasée.
+
+### P3. Intégrateur — que faire d'un refus
+
+- **Clone en retard sur le dépôt du client**, ou **envoi refusé** parce que l'éditrice a publié entre
+  `depot` et l'envoi : reprendre le dépôt du client, puis rejouer la préparation.
+
+  ```sh
+  git -C <dépôt> fetch origin
+  git -C <dépôt> reset --hard origin/main
+  node scripts/livraison.mjs depot <dépôt> --version <étiquette>
+  ```
+
+  Le clone de travail ne porte rien d'autre que ce que `depot` y a posé : le reprendre ne perd rien.
+  Rejouer ensuite `controler`, puis l'envoi.
+- **Version antérieure à celle que le dépôt porte** : `depot` la refuse et le dépôt est intact. Rien à
+  faire : choisir une version qui suit celle du dépôt, ou ne pas passer, et aller directement à P5.
+- **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige
+  dans le produit, par une nouvelle version étiquetée ; `depot` est rejoué sur un clone neuf avec cette
+  version.
+
+### P4. Constat
+
+La mise en ligne s'exécute seule, dans le compte du client, comme pour une publication. L'intégrateur
+constate que la page publique du domaine du client répond, et que l'éditrice retrouve ses brouillons.
+Si la construction échoue, rien n'est déployé et l'ancienne version reste en ligne : le client lit le
+journal de construction dans **sa** session et le communique ; l'intégrateur n'ouvre aucun accès au
+compte de la plateforme pour le lire.
+
+### P5. Session du client — le retrait
+
+Retirer l'accès de l'intégrateur au dépôt du client. **C'est le dernier geste** du passage : tant qu'il
+n'est pas fait, l'intégrateur est encore collaborateur.
+Il se fait aussi quand le passage s'arrête avant l'envoi (version refusée, `controler` refusé, choix de ne
+pas passer) : l'accès se retire même sans envoi.
+
 ## À signaler
 
 - L'adresse autorisée entre dans l'historique de commandes du poste qui joue `semer` ; l'adresse du
