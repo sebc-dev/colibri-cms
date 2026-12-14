@@ -211,6 +211,10 @@ for (const cas of ['formulaire-inconnu', 'formulaire-sans-coordonnee']) {
 
 const DEPOT_DU_CLIENT = resolve(RACINE, '.wrangler/depot-du-client');
 const ETIQUETTE = 'v-jetable';
+const ETIQUETTE_SUIVANTE = 'v-jetable-2';
+// Fichier du produit que la version suivante n'a plus, et fichier qu'elle ajoute.
+const FICHIER_RETIRE = 'scripts/verif-connexion.sh';
+const FICHIER_AJOUTE = 'scripts/version-suivante.txt';
 
 function git(dossier, args, options = {}) {
   const r = spawnSync('git', ['-C', dossier, ...args], { encoding: 'utf8', stdio: 'pipe', ...options });
@@ -307,6 +311,17 @@ function composerLeProduitJetable(produit) {
   git(produit, ['worktree', 'remove', '--force', arbreMedia]);
 }
 
+/** La version suivante du produit jetable : un fichier retiré, un ajouté, le contenu de départ changé. */
+function composerLaVersionSuivante(produit) {
+  git(produit, ['rm', '--quiet', FICHIER_RETIRE]);
+  writeFileSync(resolve(produit, FICHIER_AJOUTE), 'Fichier ajouté par la version suivante.\n');
+  const page = resolve(produit, 'content/pages/accueil/page.json');
+  writeFileSync(page, readFileSync(page, 'utf8').replace('"Accueil"', '"Accueil de la version suivante"'));
+  git(produit, ['add', '--all']);
+  git(produit, [...IDENTITE, 'commit', '--quiet', '-m', 'produit jetable, version suivante']);
+  git(produit, ['tag', ETIQUETTE_SUIVANTE]);
+}
+
 function ecrireUneInstance(chemin, domaine, supplement = {}) {
   const base = JSON.parse(readFileSync(resolve(RACINE, 'instance.json'), 'utf8'));
   writeFileSync(
@@ -316,10 +331,10 @@ function ecrireUneInstance(chemin, domaine, supplement = {}) {
 }
 
 /** Joue `depot` depuis le produit jetable ; consigne code et sorties. */
-function jouerLeGeste(produit, cible, instance) {
+function jouerLeGeste(produit, cible, instance, version = ETIQUETTE) {
   const r = spawnSync(
     globalThis.process.execPath,
-    [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', cible, '--version', ETIQUETTE, '--instance', instance],
+    [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', cible, '--version', version, '--instance', instance],
     { cwd: produit, encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_AVEC_CLE },
   );
   return { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
@@ -385,6 +400,7 @@ mkdirSync(DEPOT_DU_CLIENT, { recursive: true });
 writeFileSync(REGLAGE_DU_POSTE, `[user]\n\tname = ${POSTE.nom}\n\temail = ${POSTE.adresse}\n\tsigningkey = ${resolve(DEPOT_DU_CLIENT, 'cle-inexistante')}\n[commit]\n\tgpgsign = true\n[gpg]\n\tformat = ssh\n`);
 const PRODUIT_JETABLE = resolve(DEPOT_DU_CLIENT, 'produit');
 composerLeProduitJetable(PRODUIT_JETABLE);
+composerLaVersionSuivante(PRODUIT_JETABLE);
 const INSTANCES = resolve(DEPOT_DU_CLIENT, 'instances');
 mkdirSync(INSTANCES, { recursive: true });
 ecrireUneInstance(resolve(INSTANCES, 'a.json'), 'client-a.colibri.test');
@@ -393,6 +409,10 @@ ecrireUneInstance(resolve(INSTANCES, 'a.json'), 'client-a.colibri.test');
 ecrireUneInstance(resolve(INSTANCES, 'b.json'), ['client-b', 'banc-colibri', 'org'].join('.'), {
   depotDePublication: 'client-b/site',
   compteCloudflare: 'fedcba9876543210'.repeat(2),
+});
+ecrireUneInstance(resolve(INSTANCES, 'b2.json'), ['client-d', 'banc-colibri', 'org'].join('.'), {
+  depotDePublication: 'client-d/site',
+  compteCloudflare: '89abcdef01234567'.repeat(2),
 });
 ecrireUneInstance(resolve(INSTANCES, 'refusee.json'), 'client-c.colibri.test', { champInconnu: 'x' });
 
@@ -435,6 +455,47 @@ for (const [nom, instance] of [['a', 'a.json'], ['b', 'b.json']]) {
   const aUnCommit = git(clone, ['rev-parse', '--verify', '--quiet', 'HEAD'], { tolerer: true }).status === 0;
   const aUneBrancheMedia = git(clone, ['rev-parse', '--verify', '--quiet', 'refs/heads/media'], { tolerer: true }).status === 0;
   consigne.refus = { geste, aUnCommit, aUneBrancheMedia, entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git') };
+}
+
+// Change 023, ticket 01 : une instance en service reçoit une version plus récente par la préparation rejouée.
+// Deux dépôts préparés avec la première étiquette ; le `a` reçoit une publication (contenu modifié, image sur la
+// branche des images) ; la seconde étiquette est rejouée sur les deux ; le contrôle d'instance est joué ensuite
+// en désignant des identifiants qui ne figurent pas dans le dépôt (valeurs composées ici).
+{
+  const proscritsAbsents = [['identifiant', 'montee', String(40 * 1000 + 23)].join('-'), ['absent', 'montee', 'colibri', 'test'].join('.')].join(',');
+  const montee = {};
+  for (const [nom, instance] of [['a', 'b.json'], ['b', 'b2.json']]) {
+    const clone = resolve(DEPOT_DU_CLIENT, `montee-${nom}/depot`);
+    cloneVide(clone);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, instance));
+    if (nom === 'a') {
+      const page = resolve(clone, 'content/pages/accueil/page.json');
+      writeFileSync(page, readFileSync(page, 'utf8').replace('"Accueil"', '"Accueil modifié par la publication"'));
+      writeFileSync(resolve(clone, 'content/publication.json'), '{"marque":"publie"}\n');
+      git(clone, ['add', '--all']);
+      git(clone, [...IDENTITE, 'commit', '--quiet', '-m', 'publication']);
+      const images = resolve(DEPOT_DU_CLIENT, 'montee-a/images');
+      git(clone, ['worktree', 'add', '--quiet', images, 'media']);
+      mkdirSync(resolve(images, 'medias'), { recursive: true });
+      writeFileSync(resolve(images, 'medias/publiee.png'), 'octets');
+      git(images, ['add', '--all']);
+      git(images, [...IDENTITE, 'commit', '--quiet', '-m', 'publication des images']);
+      git(clone, ['worktree', 'remove', '--force', images]);
+    }
+    const avant = { ...etatDuDepot(clone), contenuOctets: Object.fromEntries(Object.keys(empreintes(clone, 'HEAD') ?? {}).filter((c) => c.startsWith('content/')).map((c) => [c, git(clone, ['show', `HEAD:${c}`]).stdout])) };
+    const geste = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, instance), ETIQUETTE_SUIVANTE);
+    const apres = { ...etatDuDepot(clone), contenuOctets: Object.fromEntries(Object.keys(empreintes(clone, 'HEAD') ?? {}).filter((c) => c.startsWith('content/')).map((c) => [c, git(clone, ['show', `HEAD:${c}`]).stdout])) };
+    montee[nom] = {
+      avant,
+      geste,
+      apres,
+      personnes: personnesDe(clone, 'HEAD')?.[0] ?? null,
+      message: git(clone, ['log', '-1', '--format=%s', 'HEAD']).stdout.trim(),
+      propre: git(clone, ['status', '--porcelain']).stdout.trim() === '',
+      controle: jouerLeControle(clone, proscritsAbsents),
+    };
+  }
+  consigne.montee = { etiquetteSuivante: ETIQUETTE_SUIVANTE, fichierRetire: FICHIER_RETIRE, fichierAjoute: FICHIER_AJOUTE, depots: montee };
 }
 
 // Contrôle de l'historique (change 021, ticket 06) : le geste `controler --proscrire` est joué pour de vrai.

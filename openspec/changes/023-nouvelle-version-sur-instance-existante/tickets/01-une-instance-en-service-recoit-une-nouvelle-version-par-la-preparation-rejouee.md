@@ -51,9 +51,9 @@ d'instance dans ce ticket : le rendre facultatif est le ticket 02.
 
 ## Critères
 
-- [ ] Quand la préparation est rejouée sur un dépôt déjà préparé, en désignant une version plus récente, le dépôt porte les fichiers de cette version, et un fichier du produit que cette version n'a plus n'y figure plus   (SC-01a)
-- [ ] Quand la préparation est rejouée avec une version plus récente sur un dépôt dont l'éditrice a publié du contenu, chaque fichier du contenu du site est identique à ce qu'il était, octet pour octet, et le contenu de départ de la nouvelle version n'est pas posé   (SC-01b)
-- [ ] Quand la préparation est rejouée avec une version plus récente, la branche des images porte les mêmes enregistrements qu'avant   (SC-01c)
-- [ ] Quand les dépôts de deux clients sont portés à la même version, hors fichier d'instance et contenu du site, leurs fichiers sont identiques   (SC-01d)
-- [ ] Quand la préparation est rejouée avec une version plus récente, sur un poste où une identité est réglée, l'enregistrement posé porte l'identité neutre de la livraison, comme auteur et comme personne qui l'a posé, et son message nomme la version posée   (SC-01e)
-- [ ] Quand la préparation est rejouée avec une version plus récente, puis le contrôle d'instance lancé sur ce dépôt en désignant des identifiants qui n'y figurent pas, le contrôle rend « prêt »   (SC-01f)
+- [x] Quand la préparation est rejouée sur un dépôt déjà préparé, en désignant une version plus récente, le dépôt porte les fichiers de cette version, et un fichier du produit que cette version n'a plus n'y figure plus   (SC-01a)
+- [x] Quand la préparation est rejouée avec une version plus récente sur un dépôt dont l'éditrice a publié du contenu, chaque fichier du contenu du site est identique à ce qu'il était, octet pour octet, et le contenu de départ de la nouvelle version n'est pas posé   (SC-01b)
+- [x] Quand la préparation est rejouée avec une version plus récente, la branche des images porte les mêmes enregistrements qu'avant   (SC-01c)
+- [x] Quand les dépôts de deux clients sont portés à la même version, hors fichier d'instance et contenu du site, leurs fichiers sont identiques   (SC-01d)
+- [x] Quand la préparation est rejouée avec une version plus récente, sur un poste où une identité est réglée, l'enregistrement posé porte l'identité neutre de la livraison, comme auteur et comme personne qui l'a posé, et son message nomme la version posée   (SC-01e)
+- [x] Quand la préparation est rejouée avec une version plus récente, puis le contrôle d'instance lancé sur ce dépôt en désignant des identifiants qui n'y figurent pas, le contrôle rend « prêt »   (SC-01f)

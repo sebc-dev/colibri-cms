@@ -440,3 +440,100 @@ describe("un dépôt préparé par l'outil passe le contrôle d'instance (change
     expect(images.sortie).toContain('ancienne version');
   });
 });
+
+describe('une instance en service reçoit une version plus récente par la préparation rejouée (change 023, ticket 01)', () => {
+  interface EtatMontee extends Etat {
+    readonly contenuOctets: Record<string, string>;
+  }
+  interface DepotMonte {
+    readonly avant: EtatMontee;
+    readonly geste: Geste;
+    readonly apres: EtatMontee;
+    readonly personnes: Personnes | null;
+    readonly message: string;
+    readonly propre: boolean;
+    readonly controle: Geste;
+  }
+  interface Montee {
+    readonly etiquetteSuivante: string;
+    readonly fichierRetire: string;
+    readonly fichierAjoute: string;
+    readonly depots: Record<string, DepotMonte>;
+  }
+  const montee = (): Montee => {
+    const consigne = lire() as Resultat & { montee?: Montee };
+    if (consigne.montee === undefined) throw new Error('scénario de montée de version absent de resultat.json');
+    return consigne.montee;
+  };
+
+  it("SC-01a — le dépôt porte les fichiers de la version plus récente, et un fichier que cette version n'a plus n'y figure plus", () => {
+    const { depots, fichierRetire, fichierAjoute } = montee();
+    for (const [nom, depot] of Object.entries(depots)) {
+      expect(depot.geste.code, `dépôt ${nom} : le rejeu doit aboutir`).toBe(0);
+      // Témoins : le fichier retiré était bien là avant, le fichier ajouté ne l'était pas.
+      expect(Object.keys(depot.avant.fichiers ?? {}), `dépôt ${nom} : le fichier retiré doit être présent avant`).toContain(fichierRetire);
+      expect(Object.keys(depot.avant.fichiers ?? {})).not.toContain(fichierAjoute);
+      const apres = Object.keys(depot.apres.fichiers ?? {});
+      expect(apres, `dépôt ${nom} : fichier ajouté par la version`).toContain(fichierAjoute);
+      expect(apres, `dépôt ${nom} : fichier retiré par la version`).not.toContain(fichierRetire);
+      expect(depot.propre, `dépôt ${nom} : aucune modification en attente`).toBe(true);
+    }
+  });
+
+  it("SC-01b — sur un dépôt dont l'éditrice a publié, chaque fichier du contenu du site est identique octet pour octet et le contenu de départ de la version n'est pas posé", () => {
+    const { a } = montee().depots;
+    const avant = Object.entries(a.avant.contenuOctets);
+    expect(avant.length, 'le contenu doit porter des fichiers').toBeGreaterThan(0);
+    expect(a.avant.contenuOctets['content/publication.json'], 'la publication doit précéder le rejeu').toBe('{"marque":"publie"}\n');
+    expect(Object.keys(a.apres.contenuOctets).sort((x, y) => x.localeCompare(y))).toEqual(Object.keys(a.avant.contenuOctets).sort((x, y) => x.localeCompare(y)));
+    for (const [chemin, octets] of avant) expect(a.apres.contenuOctets[chemin], chemin).toBe(octets);
+    expect(a.apres.contenu).toBe(a.avant.contenu);
+    expect(JSON.stringify(a.apres.contenuOctets)).not.toContain('Accueil de la version suivante');
+  });
+
+  it('SC-01c — la branche des images porte les mêmes enregistrements qu\'avant', () => {
+    const { a } = montee().depots;
+    expect(a.avant.commitImages, 'la branche des images doit exister avant').not.toBeNull();
+    expect(Object.keys(a.avant.images ?? {})).toContain('medias/publiee.png');
+    expect(a.apres.commitImages).toBe(a.avant.commitImages);
+    expect(a.apres.images).toEqual(a.avant.images);
+  });
+
+  it("SC-01d — deux dépôts portés à la même version ne diffèrent, hors fichier d'instance et contenu du site, par aucun fichier", () => {
+    const { a, b } = montee().depots;
+    const fa = a.apres.fichiers ?? {};
+    const fb = b.apres.fichiers ?? {};
+    expect(Object.keys(fa).length).toBeGreaterThan(0);
+    // Témoin : les deux fichiers d'instance existent et diffèrent, l'exclusion ci-dessous est donc exercée.
+    expect(fa['instance.json']).toBeDefined();
+    expect(fb['instance.json']).toBeDefined();
+    expect(fa['instance.json']).not.toEqual(fb['instance.json']);
+    const chemins = new Set([...Object.keys(fa), ...Object.keys(fb)]);
+    const differents = [...chemins].filter((chemin) => fa[chemin] !== fb[chemin] && chemin !== 'instance.json' && !chemin.startsWith('content/'));
+    expect(differents).toEqual([]);
+    expect(a.apres.entreesALaRacine).toEqual(b.apres.entreesALaRacine);
+  });
+
+  it("SC-01e — l'enregistrement posé porte l'identité neutre malgré l'identité du poste, et son message nomme la version posée", () => {
+    const { depots, etiquetteSuivante } = montee();
+    const { poste } = lire();
+    for (const [nom, depot] of Object.entries(depots)) {
+      expect(depot.personnes, `dépôt ${nom}`).toEqual({
+        auteurNom: IDENTITE_DE_LIVRAISON.nom,
+        auteurAdresse: IDENTITE_DE_LIVRAISON.adresse,
+        poseurNom: IDENTITE_DE_LIVRAISON.nom,
+        poseurAdresse: IDENTITE_DE_LIVRAISON.adresse,
+      });
+      expect(JSON.stringify(depot.personnes)).not.toContain(poste.nom);
+      expect(JSON.stringify(depot.personnes)).not.toContain(poste.adresse);
+      expect(depot.message, `dépôt ${nom}`).toContain(etiquetteSuivante);
+    }
+  });
+
+  it("SC-01f — le contrôle d'instance, lancé en désignant des identifiants absents du dépôt, rend « prêt »", () => {
+    for (const [nom, depot] of Object.entries(montee().depots)) {
+      expect(depot.controle.code, `dépôt ${nom}`).toBe(0);
+      expect(depot.controle.sortie).toContain('prêt');
+    }
+  });
+});
