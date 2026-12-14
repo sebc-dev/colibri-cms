@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique, decouperLHistorique, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
-import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
+import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, lireLeNomDeVersion, neutraliserPourUnMessage, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
@@ -347,6 +347,31 @@ export async function preparerLeDepot(cible, options, acces, sortie) {
     if (refus) return refus;
   }
 
+  // 2ter. La version en place (HEAD:VERSION) doit être une ascendante de la version désignée ; avant toute écriture.
+  let avertissementDeVersion = null;
+  if (aDejaUnCommit) {
+    const enPlaceBrut = await git(cible, ['show', 'HEAD:VERSION']);
+    if (enPlaceBrut.code !== 0) {
+      avertissementDeVersion = "La version en place n'était pas connue : le dépôt ne portait aucun nom de version.";
+    } else {
+      const enPlace = lireLeNomDeVersion(enPlaceBrut.stdout);
+      if (enPlace === null) {
+        return refuser(`Le nom de version que le dépôt porte (« ${neutraliserPourUnMessage(enPlaceBrut.stdout.trim())} ») n'a pas la forme d'une étiquette ; le dépôt n'a pas été modifié.`);
+      }
+      if (enPlace !== options.version) {
+        const connue = await git(produit, ['rev-parse', '--verify', '--quiet', `${enPlace}^{commit}`]);
+        if (connue.code !== 0) {
+          return refuser(`La version « ${enPlace} » que le dépôt porte est inconnue du produit ; le dépôt n'a pas été modifié.`);
+        }
+        const designee = await git(produit, ['rev-parse', '--verify', '--quiet', `${options.version}^{commit}`]);
+        const suite = await git(produit, ['merge-base', '--is-ancestor', connue.stdout.trim(), designee.stdout.trim()]);
+        if (suite.code !== 0) {
+          return refuser(`La version « ${options.version} » n'est pas une suite de la version « ${enPlace} » que le dépôt porte ; le dépôt n'a pas été modifié.`);
+        }
+      }
+    }
+  }
+
   // « node:os » n'existe pas dans workerd, où les tests chargent ce module : il n'est chargé qu'ici.
   const { tmpdir } = await import('node:os');
   const temporaire = mkdtempSync(join(tmpdir(), 'depot-du-client-'));
@@ -375,6 +400,8 @@ export async function preparerLeDepot(cible, options, acces, sortie) {
       cpSync(options.pagesDeDepart, join(arbre, 'content/pages'), { recursive: true });
     }
     writeFileSync(join(arbre, 'instance.json'), texteInstance);
+    writeFileSync(join(arbre, 'VERSION'), `${options.version}\n`);
+    if (avertissementDeVersion !== null) sortie?.log(avertissementDeVersion);
 
     // 5. Les images que le contenu de départ désigne, vérifiées avant d'écrire.
     let images = null;

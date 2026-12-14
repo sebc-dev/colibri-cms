@@ -546,6 +546,74 @@ for (const [nom, instance] of [['a', 'a.json'], ['b', 'b.json']]) {
   consigne.garde = { etiquetteSuivante: ETIQUETTE_SUIVANTE, ...garde };
 }
 
+// Change 023, ticket 03 : le dépôt dit sa version (fichier VERSION) et la préparation refuse ce qui n'est pas une suite.
+{
+  const lireVersion = (clone) => git(clone, ['show', 'HEAD:VERSION'], { tolerer: true });
+  const etatComplet = (clone) => ({ ...etatDesReferences(clone), fichiers: empreintes(clone, 'HEAD'), entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort() });
+  const propre = (clone) => git(clone, ['status', '--porcelain']).stdout.trim() === '';
+  const enregistrer = (clone, message) => {
+    git(clone, ['add', '--all']);
+    git(clone, [...IDENTITE, 'commit', '--quiet', '-m', message]);
+  };
+  const version = {};
+  // vide puis rejeu : la première étiquette sur un dépôt vide, puis la suivante sur le dépôt préparé.
+  {
+    const clone = resolve(DEPOT_DU_CLIENT, 'version-a/depot');
+    cloneVide(clone);
+    const premier = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    const apresPremier = lireVersion(clone);
+    const memeVersion = jouerLeGeste(PRODUIT_JETABLE, clone, null);
+    const apresMeme = lireVersion(clone);
+    const suivant = jouerLeGeste(PRODUIT_JETABLE, clone, null, ETIQUETTE_SUIVANTE);
+    version.posee = {
+      premier,
+      apresPremier: apresPremier.status === 0 ? apresPremier.stdout : null,
+      memeVersion,
+      apresMeme: apresMeme.status === 0 ? apresMeme.stdout : null,
+      suivant,
+      apresSuivant: lireVersion(clone).stdout,
+      propre: propre(clone),
+    };
+  }
+  // antérieure : le dépôt porte la version suivante, la préparation est rejouée avec la première.
+  {
+    const clone = resolve(DEPOT_DU_CLIENT, 'version-b/depot');
+    cloneVide(clone);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'), ETIQUETTE_SUIVANTE);
+    const avant = etatComplet(clone);
+    const geste = jouerLeGeste(PRODUIT_JETABLE, clone, null, ETIQUETTE);
+    version.anterieure = { geste, avant, apres: etatComplet(clone), propre: propre(clone) };
+  }
+  // inconnue : le dépôt porte le nom d'une version que le clone du produit ne connaît pas.
+  {
+    const clone = resolve(DEPOT_DU_CLIENT, 'version-c/depot');
+    cloneVide(clone);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    writeFileSync(resolve(clone, 'VERSION'), 'v-jamais-vue\n');
+    enregistrer(clone, 'version inconnue du produit');
+    const avant = etatComplet(clone);
+    const geste = jouerLeGeste(PRODUIT_JETABLE, clone, null, ETIQUETTE_SUIVANTE);
+    version.inconnue = { geste, avant, apres: etatComplet(clone), propre: propre(clone) };
+  }
+  // sans nom : dépôt préparé dont le fichier VERSION a disparu.
+  {
+    const clone = resolve(DEPOT_DU_CLIENT, 'version-d/depot');
+    cloneVide(clone);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    // Tant que la préparation ne pose pas de nom de version, il n'y a rien à retirer : le scénario se joue quand même.
+    if (git(clone, ['rm', '--quiet', 'VERSION'], { tolerer: true }).status === 0) enregistrer(clone, 'dépôt sans nom de version');
+    const geste = jouerLeGeste(PRODUIT_JETABLE, clone, null, ETIQUETTE_SUIVANTE);
+    const apres = lireVersion(clone);
+    version.sansNom = {
+      geste,
+      apresVersion: apres.status === 0 ? apres.stdout : null,
+      message: git(clone, ['log', '-1', '--format=%s', 'HEAD']).stdout.trim(),
+      propre: propre(clone),
+    };
+  }
+  consigne.version = { etiquette: ETIQUETTE, etiquetteSuivante: ETIQUETTE_SUIVANTE, ...version };
+}
+
 // Contrôle de l'historique (change 021, ticket 06) : le geste `controler --proscrire` est joué pour de vrai.
 // Un enregistrement de la SEULE branche des images porte l'identité du poste ; un `.mailmap` (non suivi)
 // la renomme en identité neutre : le contrôle doit juger ce qui est enregistré, pas ce que git affiche.

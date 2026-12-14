@@ -587,3 +587,87 @@ describe("le fichier d'instance du dépôt est gardé quand aucun n'est désign�
     expect(vide.entreesALaRacine).toEqual([]);
   });
 });
+
+describe('la préparation refuse une version qui n\'est pas une suite de celle que le dépôt porte (change 023, ticket 03)', () => {
+  interface Fige {
+    readonly references: string;
+    readonly statut: string;
+    readonly nombre: string;
+    readonly fichiers: Record<string, string> | null;
+    readonly entreesALaRacine: string[];
+  }
+  interface Refus {
+    readonly geste: Geste;
+    readonly avant: Fige;
+    readonly apres: Fige;
+    readonly propre: boolean;
+  }
+  interface Versions {
+    readonly etiquette: string;
+    readonly etiquetteSuivante: string;
+    readonly posee: {
+      readonly premier: Geste;
+      readonly apresPremier: string | null;
+      readonly memeVersion: Geste;
+      readonly apresMeme: string | null;
+      readonly suivant: Geste;
+      readonly apresSuivant: string;
+      readonly propre: boolean;
+    };
+    readonly anterieure: Refus;
+    readonly inconnue: Refus;
+    readonly sansNom: { readonly geste: Geste; readonly apresVersion: string | null; readonly message: string; readonly propre: boolean };
+  }
+  const versions = (): Versions => {
+    const consigne = lire() as Resultat & { version?: Versions };
+    if (consigne.version === undefined) throw new Error('scénario du nom de version absent de resultat.json');
+    return consigne.version;
+  };
+
+  it('SC-03a — sur un dépôt vide, puis déjà préparé, le dépôt porte le nom de la version posée', () => {
+    const { posee, etiquette } = versions();
+    expect(posee.premier.code, posee.premier.sortie).toBe(0);
+    expect(posee.apresPremier?.trim()).toBe(etiquette);
+    // Dépôt déjà préparé, même version : le nom reste celui de la version posée.
+    expect(posee.memeVersion.code, posee.memeVersion.sortie).toBe(0);
+    expect(posee.apresMeme?.trim()).toBe(etiquette);
+  });
+
+  it("SC-03b — rejouée avec une version plus récente, le dépôt porte le nom de la nouvelle version, et plus celui de l'ancienne", () => {
+    const { posee, etiquette, etiquetteSuivante } = versions();
+    expect(posee.suivant.code, posee.suivant.sortie).toBe(0);
+    expect(posee.apresSuivant.trim()).toBe(etiquetteSuivante);
+    expect(posee.apresSuivant).not.toContain(etiquette + '\n');
+    expect(posee.propre).toBe(true);
+  });
+
+  it('SC-03c — rejouée avec une version antérieure, elle s\'arrête en nommant les deux versions, et le dépôt n\'est pas modifié', () => {
+    const { anterieure, etiquette, etiquetteSuivante } = versions();
+    expect(anterieure.geste.code).not.toBe(0);
+    expect(anterieure.geste.sortie).toContain(etiquette);
+    // L'ancienne étiquette est un préfixe de la suivante : on exige qu'elle figure seule au moins une fois.
+    expect(anterieure.geste.sortie).toMatch(new RegExp(`${etiquette}(?!-)`));
+    expect(anterieure.geste.sortie).toContain(etiquetteSuivante);
+    expect(anterieure.avant.nombre, 'témoin : le dépôt portait des enregistrements').not.toBe('0');
+    expect(anterieure.apres).toEqual(anterieure.avant);
+    expect(anterieure.propre).toBe(true);
+  });
+
+  it('SC-03d — le dépôt porte le nom d\'une version que le clone ne connaît pas : arrêt en nommant cette version, dépôt non modifié', () => {
+    const { inconnue } = versions();
+    expect(inconnue.geste.code).not.toBe(0);
+    expect(inconnue.geste.sortie).toContain('v-jamais-vue');
+    expect(inconnue.avant.nombre, 'témoin : le dépôt portait des enregistrements').not.toBe('0');
+    expect(inconnue.apres).toEqual(inconnue.avant);
+    expect(inconnue.propre).toBe(true);
+  });
+
+  it("SC-03e — sur un dépôt préparé sans nom de version, la préparation aboutit et dit que la version en place n'était pas connue", () => {
+    const { sansNom, etiquetteSuivante } = versions();
+    expect(sansNom.geste.code, sansNom.geste.sortie).toBe(0);
+    expect(sansNom.geste.sortie).toMatch(/version en place n['’]était pas connue/);
+    expect(sansNom.apresVersion?.trim()).toBe(etiquetteSuivante);
+    expect(sansNom.message).toContain(etiquetteSuivante);
+    expect(sansNom.propre).toBe(true);
+  });
+});
