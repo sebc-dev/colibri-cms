@@ -504,6 +504,10 @@ describe('une instance en service reçoit une version plus récente par la prép
     const fa = a.apres.fichiers ?? {};
     const fb = b.apres.fichiers ?? {};
     expect(Object.keys(fa).length).toBeGreaterThan(0);
+    // Témoin : les deux fichiers d'instance existent et diffèrent, l'exclusion ci-dessous est donc exercée.
+    expect(fa['instance.json']).toBeDefined();
+    expect(fb['instance.json']).toBeDefined();
+    expect(fa['instance.json']).not.toEqual(fb['instance.json']);
     const chemins = new Set([...Object.keys(fa), ...Object.keys(fb)]);
     const differents = [...chemins].filter((chemin) => fa[chemin] !== fb[chemin] && chemin !== 'instance.json' && !chemin.startsWith('content/'));
     expect(differents).toEqual([]);
