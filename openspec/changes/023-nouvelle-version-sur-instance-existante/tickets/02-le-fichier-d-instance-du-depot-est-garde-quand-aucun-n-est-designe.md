@@ -45,6 +45,6 @@ en retard (04). Un moyen de modifier une valeur d'instance sans fournir le fichi
 
 ## Critères
 
-- [ ] Quand la préparation est rejouée avec une version plus récente, sans désigner de fichier d'instance, le fichier d'instance du dépôt est identique à ce qu'il était   (SC-02a)
-- [ ] Quand la préparation est rejouée sans désigner de fichier d'instance, et que celui du dépôt serait refusé par la construction, la préparation s'arrête en nommant le champ en cause, et le dépôt n'est pas modifié   (SC-02b)
-- [ ] Quand la préparation est lancée sur un dépôt vide sans désigner de fichier d'instance, la préparation s'arrête en le disant, et le dépôt n'est pas modifié   (SC-02c)
+- [x] Quand la préparation est rejouée avec une version plus récente, sans désigner de fichier d'instance, le fichier d'instance du dépôt est identique à ce qu'il était   (SC-02a)
+- [x] Quand la préparation est rejouée sans désigner de fichier d'instance, et que celui du dépôt serait refusé par la construction, la préparation s'arrête en nommant le champ en cause, et le dépôt n'est pas modifié   (SC-02b)
+- [x] Quand la préparation est lancée sur un dépôt vide sans désigner de fichier d'instance, la préparation s'arrête en le disant, et le dépôt n'est pas modifié   (SC-02c)
