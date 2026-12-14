@@ -65,10 +65,10 @@ statique des mises à niveau (05). Un jeu figé pour `v0.1`, qui n'a été livr�
 
 ## Critères
 
-- [ ] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, chaque brouillon de page, de réglage et de formulaire est lu par la version en cours avec la valeur qu'il avait   (SC-06a)
-- [ ] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, l'état publié de chaque page, de chaque réglage et de chaque formulaire est lu avec la valeur qu'il avait   (SC-06b)
-- [ ] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, chaque image de la bibliothèque est retrouvée avec son nom d'origine, ses dimensions et sa description   (SC-06c)
-- [ ] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, chaque demande est retrouvée avec sa suite   (SC-06d)
-- [ ] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, l'adresse autorisée est la même, et le moyen de reprise est toujours accepté   (SC-06e)
-- [ ] Quand la version en cours lit le contenu de dépôt qu'une version livrée écrivait, chaque page, chaque réglage et chaque formulaire est lu sans refus, avec la valeur publiée   (SC-06f)
-- [ ] Quand les mises à niveau de la version en cours sont rejouées sur une base déjà à son niveau, le jeu est relu à l'identique   (SC-06g)
+- [x] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, chaque brouillon de page, de réglage et de formulaire est lu par la version en cours avec la valeur qu'il avait   (SC-06a)
+- [x] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, l'état publié de chaque page, de chaque réglage et de chaque formulaire est lu avec la valeur qu'il avait   (SC-06b)
+- [x] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, chaque image de la bibliothèque est retrouvée avec son nom d'origine, ses dimensions et sa description   (SC-06c)
+- [x] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, chaque demande est retrouvée avec sa suite   (SC-06d)
+- [x] Quand une base garnie au niveau d'une version livrée reçoit les mises à niveau de la version en cours, l'adresse autorisée est la même, et le moyen de reprise est toujours accepté   (SC-06e)
+- [x] Quand la version en cours lit le contenu de dépôt qu'une version livrée écrivait, chaque page, chaque réglage et chaque formulaire est lu sans refus, avec la valeur publiée   (SC-06f)
+- [x] Quand les mises à niveau de la version en cours sont rejouées sur une base déjà à son niveau, le jeu est relu à l'identique   (SC-06g)

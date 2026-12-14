@@ -1,0 +1,31 @@
+{
+  "nom": "Devis gâteau",
+  "champs": [
+    {
+      "id": "parfum",
+      "nature": "choix-unique",
+      "libelle": "Parfum",
+      "obligatoire": true,
+      "avecPrix": true,
+      "options": [
+        { "id": "o1", "libelle": "Vanille", "prix": 850 },
+        { "id": "o2", "libelle": "Chocolat", "prix": 950 },
+        { "id": "o3", "libelle": "Fraise", "prix": 1000 }
+      ]
+    },
+    {
+      "id": "occasion",
+      "nature": "choix-multiple",
+      "libelle": "Occasion",
+      "obligatoire": false,
+      "avecPrix": false,
+      "options": [
+        { "id": "anniversaire", "libelle": "Anniversaire" },
+        { "id": "mariage", "libelle": "Mariage" }
+      ]
+    },
+    { "id": "nom", "nature": "texte", "libelle": "Votre nom", "obligatoire": false },
+    { "id": "courriel", "nature": "email", "libelle": "Votre adresse e-mail", "obligatoire": true },
+    { "id": "message", "nature": "texte-long", "libelle": "Votre message", "obligatoire": false }
+  ]
+}

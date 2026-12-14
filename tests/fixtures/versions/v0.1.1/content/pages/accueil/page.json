@@ -1,0 +1,41 @@
+{
+  "titre": "Accueil",
+  "rang": 0,
+  "emplacements": [
+    {
+      "id": "presentation",
+      "nature": "texte-riche",
+      "rang": 0,
+      "nom": "Présentation"
+    },
+    {
+      "id": "video-presentation",
+      "nature": "lien-video",
+      "rang": 1,
+      "nom": "Vidéo d'accueil",
+      "lien": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    },
+    {
+      "id": "bouton-devis",
+      "nature": "bouton-action",
+      "rang": 2,
+      "libelle": "Demander un devis",
+      "destination": "/contact"
+    },
+    {
+      "id": "image-hero",
+      "nature": "image",
+      "rang": 3,
+      "mediaId": "86eba6d4-6333-42b2-bd32-cedb8144e34e"
+    },
+    {
+      "id": "galerie-realisations",
+      "nature": "galerie",
+      "rang": 4,
+      "mediaIds": [
+        "116e6cb4-e6c3-43fd-a70c-4dee6d4c3191",
+        "86eba6d4-6333-42b2-bd32-cedb8144e34e"
+      ]
+    }
+  ]
+}

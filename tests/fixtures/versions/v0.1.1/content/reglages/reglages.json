@@ -1,0 +1,27 @@
+{
+  "coordonnees": [
+    {
+      "id": "telephone",
+      "nature": "telephone",
+      "nom": "Téléphone de l'atelier",
+      "valeur": "01 98 76 54 32"
+    },
+    {
+      "id": "courriel",
+      "nature": "email",
+      "valeur": "atelier@exemple.invalid"
+    },
+    {
+      "id": "adresse",
+      "nature": "adresse",
+      "nom": "Adresse",
+      "valeur": "3 rue des Tilleuls, 75000 Paris"
+    }
+  ],
+  "reseaux": [
+    {
+      "nom": "Instagram",
+      "lien": "https://www.instagram.com/atelier-des-tilleuls"
+    }
+  ]
+}
