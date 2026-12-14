@@ -1,0 +1,22 @@
+{
+  "version": "v0.1.1",
+  "migrations": [
+    "0001_amorce.sql",
+    "0002_adresses_autorisees_et_codes_connexion.sql",
+    "0003_sessions.sql",
+    "0004_brouillons_emplacements.sql",
+    "0005_medias_brouillon.sql",
+    "0006_medias_brouillon_affichage.sql",
+    "0007_brouillons_reglages.sql",
+    "0008_brouillons_formulaires.sql",
+    "0009_medias.sql",
+    "0010_etat_publie.sql",
+    "0011_publication.sql",
+    "0012_seuil_par_origine.sql",
+    "0013_demandes.sql",
+    "0014_medias_effacees.sql",
+    "0015_numeros_options.sql",
+    "0016_code_de_secours.sql",
+    "0017_remplacement_adresse.sql"
+  ]
+}

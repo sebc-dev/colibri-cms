@@ -1,0 +1,12 @@
+{
+  "titre": "Tarifs",
+  "rang": 1,
+  "emplacements": [
+    {
+      "id": "presentation",
+      "nature": "texte-riche",
+      "rang": 0,
+      "nom": "Présentation"
+    }
+  ]
+}
