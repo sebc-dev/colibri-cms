@@ -60,6 +60,6 @@ ADR-0037, ADR-0021.
 
 ## Critères
 
-- [ ] Quand on lit le chapitre du passage à une nouvelle version, chaque geste y est attribué à la session du client ou à celle de l'intégrateur, et aucun geste ne demande à l'intégrateur un accès au compte de la plateforme   (SC-07a)
-- [ ] Quand on lit le chapitre du passage à une nouvelle version, il dit de reprendre le dépôt du client puis de rejouer la préparation quand l'envoi est refusé, et il n'indique nulle part d'imposer l'envoi   (SC-07b)
-- [ ] Quand on lit le chapitre du passage à une nouvelle version, son dernier geste est le retrait de l'accès de l'intégrateur au dépôt du client   (SC-07c)
+- [x] Quand on lit le chapitre du passage à une nouvelle version, chaque geste y est attribué à la session du client ou à celle de l'intégrateur, et aucun geste ne demande à l'intégrateur un accès au compte de la plateforme   (SC-07a)
+- [x] Quand on lit le chapitre du passage à une nouvelle version, il dit de reprendre le dépôt du client puis de rejouer la préparation quand l'envoi est refusé, et il n'indique nulle part d'imposer l'envoi   (SC-07b)
+- [x] Quand on lit le chapitre du passage à une nouvelle version, son dernier geste est le retrait de l'accès de l'intégrateur au dépôt du client   (SC-07c)
