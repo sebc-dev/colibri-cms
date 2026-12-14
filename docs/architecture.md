@@ -1,7 +1,7 @@
 # ColibriCMS — Architecture
 
 Le cap durable de la **structure** du code : les cinq zones, le sens des dépendances, et les
-invariants `I1`–`I19` que le code s'interdit de franchir. C'est une synthèse de ce qu'un contrôle
+invariants `I1`–`I20` que le code s'interdit de franchir. C'est une synthèse de ce qu'un contrôle
 pourrait prendre en défaut, pas un design — aucun schéma de table, aucune signature. La structure
 elle-même — conteneurs, composants, relations — est le modèle LikeC4 de
 [`architecture/`](./architecture/README.md).
@@ -87,6 +87,7 @@ src/core/     → aucune
 | I17 | Aucun fichier de `src/` ni de `migrations/` ne contient `ignore_check_constraints` : la base vérifie toujours ses contraintes, dont celle qui refuse qu'une demande retirée garde une donnée du visiteur | colibri-cms.worker, colibri-cms.d1 | 9 usages prohibés | 0030 |
 | I18 | L'adresse de l'API Cloudflare (`api.cloudflare.com`) n'apparaît dans aucun fichier de `src/` hors de `src/platform/adresses-cloudflare/` : la clé des adresses de destination et ses appels vivent en un seul lieu | colibri-cms.worker.platform | 5 placement | 0033 |
 | I19 | `instance.json` n'est lu que par le module de `src/platform/instance/` : la configuration Astro et le script qui dérive la configuration de déploiement passent par lui. Les fichiers de déploiement versionnés (`wrangler*.jsonc`) ne portent ni `routes`, ni `account_id`, ni `database_id` | colibri-cms, colibri-cms.worker.platform | 5 placement | 0034 |
+| I20 | Aucun fichier de `migrations/` numéroté après `0017` ne contient `drop table`, `drop column`, `rename` ni `delete from`, et aucun n'y ajoute par `add column` une colonne `not null` sans `default` : une mise à niveau de la base ne fait qu'ajouter | colibri-cms.d1 | 9 usages prohibés | 0037 |
 
 La colonne **ADR** suit la grille du plugin `scd-spec-dev` : un numéro rend l'invariant **opposable**
 (une violation dans un diff est bloquante en review, sauf dérogation déclarée au ticket) ; `—` en fait un
@@ -117,6 +118,7 @@ La colonne **ADR** suit la grille du plugin `scd-spec-dev` : un numéro rend l'i
 | I17 | l'occurrence de `ignore_check_constraints`, sous `src/` ou `migrations/` | ADR-0030 |
 | I18 | l'occurrence de `api.cloudflare.com`, sous `src/` hors de `src/platform/adresses-cloudflare/` — *(porteur non encore posé : à honorer dès que la zone existe)* | ADR-0033 |
 | I19 | la chaîne `instance.json` dans un appel de lecture hors de `src/platform/instance/` ; l'une des trois clés dans un fichier `wrangler*.jsonc` versionné — *(porteur non encore posé : `astro.config.ts` lit encore le fichier lui-même jusqu'au change 020)* | ADR-0034 |
+| I20 | l'occurrence de l'une de ces instructions, ou d'un `add column … not null` sans `default`, dans un fichier de `migrations/` au numéro supérieur à `0017` — *(porteur non encore posé : le contrôle arrive avec le change 023)* | ADR-0037 |
 
 Trois invariants (`I1`, `I2`, `I5`) reposent sur des décisions encore
 candidates (`docs/adr/_candidates/`) : ils restent tenus par la CI (`boundaries`, `analyse`), mais la
