@@ -63,11 +63,11 @@ FR-106), `design.md` (D8, D9) et `security-review.md` du change.
 
 ## Critères
 
-- [ ] Quand le dépôt du client reçoit l'enregistrement du passage, la commande de mise en ligne s'exécute dans le compte du client, sans geste de personne, et elle aboutit   (SC-08a)
-- [ ] Quand une page publique est demandée pendant la mise en ligne de la nouvelle version, elle est servie   (SC-08b)
-- [ ] Quand les pages publiques relevées avant le passage sont demandées après, chacune porte les mêmes textes et les mêmes images aux mêmes emplacements   (SC-08c)
-- [ ] Quand l'éditrice ouvre, après le passage, une page, un réglage et un formulaire qu'elle avait modifiés sans les publier, elle retrouve chaque brouillon tel qu'elle l'avait laissé   (SC-08d)
-- [ ] Quand l'éditrice ouvre la liste des demandes après le passage, chaque demande y figure avec la suite qu'elle portait   (SC-08e)
-- [ ] Quand l'éditrice publie une modification après le passage, la modification est en ligne   (SC-08f)
-- [ ] Quand le passage est terminé, hors contenu du site et fichier d'instance, le dépôt du client ne porte que les fichiers de la version étiquetée   (SC-08g)
-- [ ] Quand l'épreuve est terminée, sa sortie, datée, est conservée hors du dépôt du produit et du dépôt du client   (SC-08h)
+- [x] Quand le dépôt du client reçoit l'enregistrement du passage, la commande de mise en ligne s'exécute dans le compte du client, sans geste de personne, et elle aboutit   (SC-08a)
+- [x] Quand une page publique est demandée pendant la mise en ligne de la nouvelle version, elle est servie   (SC-08b)
+- [x] Quand les pages publiques relevées avant le passage sont demandées après, chacune porte les mêmes textes et les mêmes images aux mêmes emplacements   (SC-08c)
+- [x] Quand l'éditrice ouvre, après le passage, une page, un réglage et un formulaire qu'elle avait modifiés sans les publier, elle retrouve chaque brouillon tel qu'elle l'avait laissé   (SC-08d)
+- [x] Quand l'éditrice ouvre la liste des demandes après le passage, chaque demande y figure avec la suite qu'elle portait   (SC-08e)
+- [x] Quand l'éditrice publie une modification après le passage, la modification est en ligne   (SC-08f)
+- [x] Quand le passage est terminé, hors contenu du site et fichier d'instance, le dépôt du client ne porte que les fichiers de la version étiquetée   (SC-08g)
+- [x] Quand l'épreuve est terminée, sa sortie, datée, est conservée hors du dépôt du produit et du dépôt du client   (SC-08h)

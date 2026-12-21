@@ -220,6 +220,8 @@ git -C <dépôt> push -u origin HEAD:main
   ne pousse rien.
 - `controler` est rejoué avec la liste des identifiants à proscrire (voir les prérequis) : la nouvelle
   version ne doit introduire aucun identifiant de l'intégrateur.
+- Sur un dépôt préparé avant que la préparation n'inscrive la version, `depot` aboutit et dit que la
+  version en place n'était pas connue : c'est attendu, une seule fois.
 - L'envoi n'est fait qu'une fois `controler` passé sans refus, et il n'est **jamais imposé** : s'il est
   refusé, on ne le contourne pas, on suit le point P3. La publication de l'éditrice n'est jamais
   écrasée.
@@ -242,11 +244,28 @@ git -C <dépôt> push -u origin HEAD:main
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige
   dans le produit, par une nouvelle version étiquetée ; `depot` est rejoué sur un clone neuf avec cette
   version.
+- **`controler` refuse pour ce que le dépôt portait déjà** : un dépôt livré avant l'identité neutre
+  garde, dans son historique, un enregistrement au nom de l'intégrateur. Aucune version ne l'efface, et
+  l'historique du client ne se réécrit pas. On joue alors `controler`, avec la même liste, sur un second
+  clone neuf du dépôt du client, **avant** `depot`, et on compare ses refus à ceux du dépôt préparé :
+
+  ```sh
+  git clone <dépôt du client> <témoin>
+  node scripts/livraison.mjs controler <témoin> --proscrire <identifiant1>,<identifiant2>,…
+  ```
+
+  Si les deux listes de refus sont identiques, ligne pour ligne, la nouvelle version n'introduit rien :
+  on rejoue `controler` sur le dépôt préparé avec les seuls identifiants que l'historique ne portait
+  pas, et l'envoi part s'il ne refuse plus. Une seule ligne de plus dans le dépôt préparé interdit
+  l'envoi. Les deux sorties sont gardées avec celles de l'épreuve.
 
 ### P4. Constat
 
 La mise en ligne s'exécute seule, dans le compte du client, comme pour une publication. L'intégrateur
 constate que la page publique du domaine du client répond, et que l'éditrice retrouve ses brouillons.
+L'issue de la construction se lit depuis le dépôt, sans accès à la plateforme : l'application GitHub de
+Cloudflare inscrit sur l'enregistrement envoyé un contrôle « Workers Builds: colibri-cms », que tout
+collaborateur lit (page de l'enregistrement, ou `gh api repos/<propriétaire>/<dépôt>/commits/<enregistrement>/check-runs`).
 Si la construction échoue, rien n'est déployé et l'ancienne version reste en ligne : le client lit le
 journal de construction dans **sa** session et le communique ; l'intégrateur n'ouvre aucun accès au
 compte de la plateforme pour le lire.
