@@ -220,6 +220,9 @@ git -C <dépôt> push -u origin HEAD:main
   ne pousse rien.
 - `controler` est rejoué avec la liste des identifiants à proscrire (voir les prérequis) : la nouvelle
   version ne doit introduire aucun identifiant de l'intégrateur.
+- Sur un dépôt préparé avant que la préparation n'inscrive la version, `depot` aboutit et dit que la
+  version en place n'était pas connue : c'est attendu tant que le dépôt du client n'a pas reçu une
+  version qui inscrit son nom, y compris aux reprises du point P3.
 - L'envoi n'est fait qu'une fois `controler` passé sans refus, et il n'est **jamais imposé** : s'il est
   refusé, on ne le contourne pas, on suit le point P3. La publication de l'éditrice n'est jamais
   écrasée.
@@ -242,11 +245,39 @@ git -C <dépôt> push -u origin HEAD:main
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige
   dans le produit, par une nouvelle version étiquetée ; `depot` est rejoué sur un clone neuf avec cette
   version.
+- **`controler` refuse pour ce que le dépôt portait déjà** : un dépôt livré avant l'identité neutre
+  garde, dans son historique, un enregistrement au nom de l'intégrateur. Aucune version ne l'efface, et
+  l'historique du client ne se réécrit pas. On joue alors `controler`, avec la même liste, sur un second
+  clone neuf du dépôt du client où `depot` n'est pas joué (le témoin), et on compare ses refus à ceux
+  du dépôt préparé. Les refus sont écrits sur la sortie d'erreur : c'est elle qu'on capture.
+
+  ```sh
+  git clone <dépôt du client> <témoin>
+  node scripts/livraison.mjs controler <témoin> --proscrire <identifiant1>,<identifiant2>,… 2> <refus du témoin>
+  node scripts/livraison.mjs controler <dépôt> --proscrire <identifiant1>,<identifiant2>,… 2> <refus du dépôt préparé>
+  sort <refus du témoin> > <témoin trié> ; sort <refus du dépôt préparé> > <dépôt préparé trié>
+  diff <témoin trié> <dépôt préparé trié>
+  ```
+
+  La comparaison ne vaut que si les deux fichiers de refus ne sont pas vides. Une ligne du dépôt préparé
+  est admise dans deux cas seulement : elle figure telle quelle dans les refus du témoin ; ou elle est la
+  forme « `<fichier>` : ancienne version — … » d'une ligne « `<fichier>` : … » du témoin, ce qui arrive
+  quand la nouvelle version a corrigé ou retiré ce fichier, dont l'ancien contenu reste dans l'historique.
+  Toute autre ligne du dépôt préparé interdit l'envoi et se traite par le point précédent.
+
+  Si toutes les lignes sont admises, la nouvelle version n'introduit ni fichier ni enregistrement qui
+  porte un identifiant : on rejoue `controler` sur le dépôt préparé avec les seuls identifiants qu'aucune
+  ligne du témoin ne signale, et l'envoi part s'il ne refuse plus. S'il n'en reste aucun, `controler` se
+  rejoue sans `--proscrire` : `--proscrire` sans valeur est une erreur d'usage. Les deux fichiers de
+  refus sont gardés avec les sorties du passage.
 
 ### P4. Constat
 
 La mise en ligne s'exécute seule, dans le compte du client, comme pour une publication. L'intégrateur
 constate que la page publique du domaine du client répond, et que l'éditrice retrouve ses brouillons.
+L'issue de la construction se lit depuis le dépôt, sans accès à la plateforme : l'application GitHub de
+Cloudflare inscrit sur l'enregistrement envoyé un contrôle « Workers Builds: colibri-cms », que tout
+collaborateur lit (page de l'enregistrement, ou `gh api repos/<propriétaire>/<dépôt>/commits/<enregistrement>/check-runs`).
 Si la construction échoue, rien n'est déployé et l'ancienne version reste en ligne : le client lit le
 journal de construction dans **sa** session et le communique ; l'intégrateur n'ouvre aucun accès au
 compte de la plateforme pour le lire.

@@ -18,8 +18,9 @@ Ce cahier complète les tests automatiques (`docs/test.md`), il ne les remplace 
 qu'un test dans `workerd` ne voit pas — le rendu au navigateur, la CSP réellement appliquée (voir
 `docs/test.md`, la CSP est invisible aux tests), les textes lus par l'éditrice, les gestes.
 
-**Hors périmètre** (pas encore livré, ne pas tester) : les nouvelles versions d'une instance, la
-reconstruction du site sans le CMS et le dossier d'instance. La rapidité du site public (SC-005) se
+**Hors périmètre** (pas encore livré, ne pas tester) : la reconstruction du site sans le CMS et le
+dossier d'instance. Le passage d'une instance à une nouvelle version ne se joue pas sur
+`colibri.sebc.dev` : l'épreuve du § 53 se joue sur l'instance témoin. La rapidité du site public (SC-005) se
 recette au § 42. La révocation des accès d'Isometria (SC-012, SC-013) ne se joue pas sur
 `colibri.sebc.dev` : l'épreuve du § 51 exige des comptes qui ne sont pas ceux de l'opérateur.
 
@@ -1073,6 +1074,49 @@ avec la clé ; `gh api repos/<dépôt>/collaborators`, sans la clé.
 Non éprouvé ici : le rôle de membre de la procédure (« D1 Admin » et « Administrator Read Only »).
 L'humain est propriétaire du compte de recette, sa connexion ouvre donc tout. Ce point reste à constater
 à la prochaine livraison, sur le compte d'un client où l'intégrateur n'est que membre.
+
+## 53. Livraison — une instance réelle passe à une nouvelle version — change 023 · ticket 08
+
+Prouve SC-008 sur une instance réelle : une nouvelle version se pose sur une instance en service, sans
+code propre au client et sans perte de contenu. Se joue sur l'instance témoin (comptes qui ne sont pas
+ceux de l'intégrateur, tous ses accès retirés depuis l'épreuve du § 51), jamais sur `colibri.sebc.dev`.
+Procédure : `docs/livraison.md`, chapitre « Passer à une nouvelle version ». Préalables : une étiquette
+nouvelle sur la branche principale du produit ; la présence de l'humain, qui joue les gestes des sessions
+du client et de l'éditrice ; avant le passage, l'éditrice laisse un brouillon non publié sur une page, un
+réglage et un formulaire, et donne une suite à une demande. L'opérateur relève alors les pages publiques
+(texte visible, et pour chaque image son texte de remplacement, sa taille et l'empreinte de ses octets)
+et les écrans de l'administration (valeur de chaque champ et texte de l'écran). Les captures ne montrent
+jamais un écran de clé. La sortie de l'épreuve est gardée hors du dépôt du produit et du dépôt du client.
+
+Joué du 2026-12-14 au 2026-12-21 : instance témoin livrée depuis `v0.1.1`, passée à `v0.2.0` (`f4e853c`).
+Préparation, premier contrôle et relevé d'avant de l'administration du 2026-12-19 (07:54 UTC) ; contrôles
+comparés, envoi, constructions et relevés d'après du 2026-12-21. Heures UTC.
+
+| ID | Étapes | Attendu | Résultat |
+|---|---|---|---|
+| CT-53.1 | *Session du client* : inviter l'intégrateur comme collaborateur du dépôt, et de rien d'autre (P1) | L'intégrateur lit et écrit le dépôt ; il n'a aucun accès au compte de la plateforme | **OK** — invitation en écriture reçue le 2026-12-14 et acceptée ; `gh api repos/<dépôt>` rend `push: true`, `admin: false` (constaté en séance, sortie non gardée) ; le poste n'est pas connecté à la plateforme |
+| CT-53.2 | Produit placé sur l'étiquette, clone neuf du dépôt du client, `depot <dépôt> --version v0.2.0` sans `--instance` (P2) | Code 0 ; sur ce dépôt sans nom de version, « La version en place n'était pas connue » ; l'enregistrement posé porte l'identité neutre ; `instance.json` et le contenu du site inchangés | **OK** — le 2026-12-19 : code 0, le message attendu, puis « ColibriCMS v0.2.0, fichier d'instance posé » ; enregistrement `f4ac913` au nom de « Livraison ColibriCMS » ; `VERSION` vaut `v0.2.0` ; aucune différence sur `content/` ni `instance.json` |
+| CT-53.3 | `controler <dépôt> --proscrire <identifiants de l'intégrateur>` (P2) | « Le fichier d'instance est prêt », code 0 | **KO, puis OK par le point P3 ajouté** — le 2026-12-19 : code 1, 15 refus : le nom du titulaire dans `LICENSE`, l'enregistrement de la livraison `v0.1.1` posé au nom de l'intégrateur, et deux enregistrements du client témoin, dont l'adresse est dans un domaine de l'intégrateur. Le 2026-12-21, le même contrôle, sur un clone d'avant le passage, rend les mêmes 15 refus, ligne pour ligne : la version n'introduit rien. Rejoué avec le seul identifiant absent de l'historique : « Le fichier d'instance est prêt », code 0. Sans identifiant désigné : code 0 (constaté en séance, sortie non gardée) |
+| CT-53.4 | `git -C <dépôt> push -u origin HEAD:main`, puis lire l'état de la construction sur l'enregistrement envoyé (SC-08a) | L'envoi est accepté sans être imposé ; la mise en ligne s'exécute dans le compte du client, sans geste de personne, et aboutit | **OK** — envoi à 20:11, `ce149f1..f4ac913` ; contrôle « Workers Builds: colibri-cms » inscrit sur l'enregistrement par l'application de la plateforme, lu par le collaborateur : démarré à 20:11:58, terminé à 20:13:27, `success` |
+| CT-53.5 | Demander la page d'accueil toutes les 5 secondes, de l'envoi à la fin de la mise en ligne (SC-08b) | Chaque demande est servie | **OK** — 29 demandes de 20:11:30 à 20:13:53, 29 réponses 200, la plus lente en 0,10 s |
+| CT-53.6 | Relever `/`, `/tarifs` et `/contact` après le passage et comparer au relevé d'avant (SC-08c) | Mêmes textes, mêmes images aux mêmes emplacements | **OK** — relevés de 20:11:11 et 20:13:52 : textes identiques sur les trois pages ; 6 images, 9 fichiers d'image distincts (18 adresses relevées), mêmes adresses, mêmes tailles, mêmes octets ; les trois pages HTML enregistrées sont identiques à l'octet avant et après le passage, ce qui établit les mêmes emplacements |
+| CT-53.7 | *Éditrice* (navigateur de l'opérateur, code transmis par l'humain) : rouvrir la page, le réglage et le formulaire laissés en brouillon (SC-08d) | Chaque brouillon est tel qu'il avait été laissé | **OK** — relevé de 20:20 identique à celui du 2026-12-19 sur les dix écrans, champ pour champ : accueil en « Brouillon » avec son ajout au texte de présentation, téléphone modifié dans les réglages, premier choix du parfum modifié dans « Devis gâteau » ; aucun des trois n'est en ligne |
+| CT-53.8 | *Éditrice* : ouvrir la liste des demandes et le détail d'une demande (SC-08e) | Chaque demande y figure avec sa suite | **OK** — la demande du 8 décembre à 18:44 y figure, suite « Devis envoyé », « 1 demande · 0 commande », détail identique |
+| CT-53.9 | *Éditrice* : publier, puis relever les pages publiques (SC-08f) | La modification est en ligne | **OK** — publication à 20:22 (`c74ee9f`, « Mise en ligne », au nom du client) ; construction de 20:23:05 à 20:23:50, `success` ; les trois modifications sont en ligne, la page d'accueil, `/tarifs` et `/contact` ne diffèrent du relevé précédent que par elles ; `VERSION` vaut toujours `v0.2.0` |
+| CT-53.10 | Comparer, hors `content/` et `instance.json`, les fichiers du dépôt du client à ceux de l'étiquette, exclusions de la préparation retirées (SC-08g) | Le dépôt ne porte que les fichiers de la version étiquetée | **OK** — 660 fichiers dans le dépôt du client, 659 dans l'étiquette, les 659 communs sans contenu différent ; seul écart, attendu : `VERSION`, que la préparation pose et que le produit ne porte pas ; branche des images inchangée par le passage |
+| CT-53.11 | *Session du client* : retirer l'accès de l'intégrateur au dépôt (P5), le constater | L'intégrateur ne lit plus le dépôt | **OK** — retrait fait par l'humain dans la session du client ; à 20:45, depuis le poste de l'intégrateur, `gh api repos/<dépôt>` répond 404 et `git ls-remote` « Repository not found » ; le site public répond 200 (constaté en séance, sortie non gardée) ; le geste dans la session du client est attesté par l'humain |
+| CT-53.12 | Ranger la sortie datée de l'épreuve hors du dépôt du produit et du dépôt du client (SC-08h) | Les relevés, les sorties des commandes et l'état des constructions sont gardés, datés | **OK** — dossier `passage-v0.2.0/` des preuves de l'instance témoin, hors de tout dépôt versionné |
+
+Ce que l'épreuve ne prouve pas : `v0.2.0` n'apporte aucune mise à niveau de la base, aucune n'ayant été
+écrite depuis `v0.1.1`. Le chemin « mise à niveau, puis déploiement » a été constaté sur la recette le
+2026-11-18 (ADR-0035) ; l'absence de perte sous mise à niveau est prouvée par le jeu figé de `v0.1.1` et
+par le contrôle des mises à niveau (change 023, tickets 06 et 05).
+
+Corrections de la procédure nées de l'épreuve : le traitement d'un refus de `controler` dû à ce que le
+dépôt portait déjà (CT-53.3), le message de la version en place non connue (CT-53.2), et la lecture de
+l'état de la construction depuis le dépôt (CT-53.4). À signaler, sans correction ici : le fichier
+`LICENSE` du produit porte le nom de son titulaire, qu'un intégrateur désignerait parmi ses identifiants ;
+le bandeau de l'administration dit « Site à jour » alors que des brouillons attendent d'être publiés.
 
 ## Bilan
 
