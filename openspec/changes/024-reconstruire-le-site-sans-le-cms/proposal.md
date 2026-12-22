@@ -24,7 +24,9 @@ d'instance, aura à décrire cette reconstruction.
   ordinaire, formulaires de devis compris. L'envoi d'une demande est le seul geste d'un visiteur
   qui exige un serveur (FR-097) : servi sans lui, un formulaire s'affiche mais n'envoie rien, et le
   visiteur lit que sa demande n'a pas pu être envoyée. La procédure le dit, et dit que les
-  coordonnées du site restent affichées sur chaque page.
+  coordonnées du site restent affichées sur chaque page. Elle décrit aussi ce que le formulaire
+  envoie et la réponse qu'il attend : le tiers qui veut recevoir les demandes sait quoi écrire,
+  et ce travail reste le sien.
 - **La description de chaque image est garantie dans les fichiers déposés.** Chaque image publiée a
   déjà sa fiche (identité, nom d'origine, dimensions, description) ; un contrôle du produit le
   garde désormais.
@@ -54,8 +56,8 @@ demande (`demande-de-devis`) ne changent pas.
   comme sur un dépôt déjà préparé.
 - **Construction du site** : une commande de plus, qui joue la construction ordinaire et n'en garde
   que les pages publiques. Aucun mode de construction nouveau, aucun changement du rendu.
-- **Produit** : le texte de la procédure, un contrôle sur les fiches des images, le banc des vrais
-  dépôts étendu.
+- **Produit** : le texte de la procédure, un contrôle qui garde sa description de l'envoi d'accord
+  avec le code, un contrôle sur les fiches des images, le banc des vrais dépôts étendu.
 - **Documents** : le cahier de recette (épreuve de réversibilité), la procédure de livraison (le
   fichier posé), la feuille de route.
 - **Instance témoin** : un accès en lecture à son dépôt, rouvert puis retiré par l'humain, ou une

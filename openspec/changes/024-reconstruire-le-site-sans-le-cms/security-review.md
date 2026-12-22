@@ -19,6 +19,8 @@ Aucune route serveur nouvelle, aucune entrée de visiteur nouvelle : le site rec
 5. **L'accès rouvert pour l'épreuve reste ouvert**, ou l'archive du dépôt témoin est laissée dans un
    dépôt versionné.
 6. **La procédure fait installer ou lancer autre chose que ce que le dépôt fixe.**
+7. **Le tiers écrit, d'après la description de l'envoi, une réception qui accepte tout** : envois
+   en masse, valeurs hors de la déclaration, prix annoncé faux.
 
 ## Mitigations
 
@@ -38,6 +40,9 @@ Aucune route serveur nouvelle, aucune entrée de visiteur nouvelle : le site rec
    sortie et toute archive sont gardées hors de tout dépôt versionné.
 6. La procédure ne cite que `git`, Node à la version que le dépôt déclare, et `npm ci`, qui
    installe les versions du fichier de verrou.
+7. La description ne révèle rien que le dépôt du client ne porte déjà : le script d'envoi y est
+   lisible. La procédure dit que ce qui reçoit une demande doit vérifier ce qu'il reçoit et limiter
+   les envois répétés ; le produit ne fournit pas cette réception et n'en répond pas (design D8).
 
 ## Données
 

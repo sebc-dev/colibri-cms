@@ -17,8 +17,8 @@ Motivation : voir `proposal.md` - Why. État du code, constaté :
   exclusions (`docs/` en fait partie), garde `content/` et pose `instance.json` et `VERSION`.
 - Le dépôt du client ne porte aucun fichier d'accueil : rien n'y dit comment le rebâtir.
 
-Trois points ont été arbitrés par l'humain ; ils sont consignés en D1, D2 et D6, et ne sont pas
-rouverts ici. D1 a été arbitré une seconde fois, après une première rédaction : le formulaire reste
+Quatre points ont été arbitrés par l'humain ; ils sont consignés en D1, D2, D6 et D8, et ne sont
+pas rouverts ici. D1 a été arbitré une seconde fois, après une première rédaction : le formulaire reste
 tel qu'il est.
 
 ## Goals / Non-Goals
@@ -48,7 +48,8 @@ Votre saisie est conservée… »). La procédure le dit au tiers, et lui dit qu
 site figurent sur chaque page. Écarté par l'humain : remplacer le formulaire par les coordonnées,
 qui demandait un mode de construction de plus et faisait diverger le site reconstruit du site en
 ligne. Conséquence : aucun rendu nouveau, aucun réglage de construction, et aucun ADR à écrire pour
-ce change.
+ce change. Rendre le formulaire à nouveau utile demande du travail au tiers ; ce travail n'est pas
+fourni (voir D8).
 
 **D2 — La procédure est un fichier posé à la racine du dépôt par la préparation (arbitré).**
 Nom retenu : `RECONSTRUIRE.md`. Sa source vit dans le produit sous `docs/`, que la préparation
@@ -91,6 +92,18 @@ un formulaire du site reconstruit.
 Un test juge les fiches du contenu de départ, et le banc des vrais dépôts juge qu'une image
 publiée a sa fiche complète et ses octets sous la même identité sur la branche des images.
 
+**D8 — La procédure décrit l'envoi d'une demande, sans fournir de quoi le recevoir (arbitré).**
+Le formulaire envoie, vers `/api/public/demandes` du site qui le sert, un JSON de quatre
+renseignements (`formulaire`, `page`, `valeurs`, `totalAffiche`), et lit la réponse : un succès
+confirme l'envoi ; 400 avec la liste des champs les désigne ; 409 dit que le formulaire a changé ;
+429 dit que la limite est atteinte ; toute autre réponse montre l'échec. La procédure le décrit dans
+un paragraphe, et dit que ce qui recevra les demandes doit vérifier ce qu'il reçoit et limiter les
+envois répétés. Un test lit la source de la procédure et le script d'envoi
+(`src/render/formulaire/module.ts`) : l'adresse, les quatre noms et les réponses reconnues doivent
+s'accorder. Écarté : fournir un serveur de réception, qui se réécrit hors de la plateforme, exige un
+compte chez un fournisseur d'e-mail et ajoute un programme à maintenir ; faire écrire l'e-mail par le
+visiteur ou afficher les coordonnées à la place, qui demandent un mode de construction de plus (D1).
+
 ## Architecture
 
 Éléments du modèle LikeC4 touchés :
@@ -109,7 +122,10 @@ nouvelle. Le script de livraison et la commande de reconstruction sont hors mod�
   client » s'entend hors outils et bibliothèques publics. L'épreuve note la date et les versions.
 - [Un visiteur du site reconstruit remplit un formulaire qui n'envoie rien] → Choix assumé (D1) : le
   message d'échec du produit le lui dit, sa saisie est conservée, et les coordonnées du site sont
-  sur la page. La procédure prévient le tiers, qui peut retirer la page ou brancher un serveur.
+  sur la page. La procédure prévient le tiers, qui peut retirer la page ou brancher un serveur, et
+  lui décrit ce que ce serveur recevra (D8).
+- [La description de l'envoi vieillit quand le formulaire change] → Un test la compare au script
+  d'envoi (D8) ; elle est remplacée chez le client à chaque passage de version.
 - [L'envoi tenté part vers l'hébergeur du site reconstruit] → C'est une requête vers le même site,
   que cet hébergeur peut journaliser ; la procédure le dit. Aucun tiers ne la reçoit.
 - [La procédure déposée vieillit moins vite que le code] → Elle est lue dans l'étiquette posée, et

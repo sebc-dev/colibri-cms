@@ -1,7 +1,8 @@
 ## Niveaux
 
 - **Unité** : la logique décidable de la préparation (le fichier de procédure fait partie de
-  l'arbre composé).
+  l'arbre composé) ; l'accord entre la description de l'envoi que porte la procédure et le script
+  d'envoi du formulaire.
 - **Statique, sur site bâti** : le banc joue la commande de reconstruction sur le site jetable ;
   les tests lisent le dossier produit et le comparent aux pages de la construction ordinaire. C'est le niveau qui porte
   l'essentiel : il juge de vrais fichiers, comme les tests existants du site public.
@@ -14,6 +15,8 @@
 
 - Procédure déposée : présence du fichier à la racine, égalité d'empreinte entre deux dépôts,
   contrôle d'instance « prêt ». Vérifiable avant le code.
+- Description de l'envoi : l'adresse visée, les quatre noms envoyés et les réponses reconnues, lus
+  dans le script d'envoi, figurent tous dans la source de la procédure. Vérifiable avant le texte.
 - Site reconstruit identique : chaque page du dossier produit a le même contenu que la page de la
   construction ordinaire, formulaires compris ; le dossier ne porte ni page de l'administration ni
   programme du Worker. Vérifiable avant le code, sur les fichiers.
@@ -40,7 +43,8 @@ aucune, et c'est ce que le test doit montrer.
 ## Zones sans test automatisé
 
 - Le texte de la procédure (elle se suit sans compte, elle dit ce que le site reconstruit ne fait
-  pas) : mode `observé`, par citation et par rejeu de ses commandes.
+  pas, elle dit ce que recevoir une demande engage) : mode `observé`, par citation et par rejeu de
+  ses commandes. Seule sa description de l'envoi est gardée par un test.
 - Ce que lit un visiteur qui envoie un formulaire du site reconstruit, servi sans serveur : constaté
   au navigateur pendant l'épreuve.
 - L'épreuve SC-011 : mode `observé` avec constat humain. L'environnement neuf, l'accès au dépôt

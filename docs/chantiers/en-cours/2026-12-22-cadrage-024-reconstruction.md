@@ -21,6 +21,8 @@ puis le découper.
   arbitrage, et je n'ai pas eu son retour de relecture sur cette seconde version.
 - J'avais choisi seul le nom `RECONSTRUIRE.md` et la commande `npm run reconstruire` : ils restaient
   à valider par l'humain.
+- L'humain a arbitré un quatrième point (design D8) : la procédure décrit ce que le formulaire
+  envoie et la réponse qu'il attend, sans fournir de quoi recevoir une demande.
 
 ## Prochaine étape
 Demander à l'humain son retour de relecture ; s'il valide, pousser la branche, ouvrir la PR vers

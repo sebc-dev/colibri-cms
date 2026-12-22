@@ -34,7 +34,9 @@ l'intégrateur ni aucun de ses comptes.
 La procédure de reconstruction SHALL donner, dans l'ordre, chaque geste qui mène des fichiers
 déposés au site rebâti, avec les outils à installer et leur version. Aucun geste MUST NOT exiger un
 compte de plateforme, une clé, une session de l'administration ni l'intervention de l'intégrateur.
-Elle MUST dire ce que le site reconstruit ne fait pas.
+Elle MUST dire ce que le site reconstruit ne fait pas. Elle MUST décrire l'envoi d'une demande tel
+que la page le fait : l'adresse visée, ce qui est envoyé, et la réponse attendue pour chaque issue
+que la page sait montrer au visiteur. Elle MUST NOT fournir de quoi recevoir une demande.
 
 #### Scenario: Chaque geste se joue avec le dépôt et des outils nommés
 - **WHEN** on lit la procédure de reconstruction
@@ -43,6 +45,18 @@ Elle MUST dire ce que le site reconstruit ne fait pas.
 #### Scenario: La procédure dit ce que le site reconstruit ne fait pas
 - **WHEN** on lit la procédure de reconstruction
 - **THEN** elle dit que le site reconstruit n'offre aucune administration, qu'un formulaire de devis s'y affiche mais n'envoie aucune demande tant qu'aucun serveur ne le reçoit, et que les coordonnées du site restent affichées sur chaque page
+
+#### Scenario: La procédure décrit l'envoi d'une demande
+- **WHEN** on lit la procédure de reconstruction
+- **THEN** elle donne l'adresse que le formulaire vise, les renseignements qu'il envoie, et la réponse qui fait lire au visiteur que sa demande est envoyée, qu'un champ est refusé, que le formulaire a changé, que la limite d'envois est atteinte ou que l'envoi a échoué
+
+#### Scenario: La description de l'envoi est celle du code
+- **WHEN** l'adresse visée, le nom d'un renseignement envoyé ou une réponse reconnue change dans le formulaire du site
+- **THEN** un contrôle du produit échoue tant que la procédure ne dit pas la même chose
+
+#### Scenario: La procédure dit ce que recevoir une demande engage
+- **WHEN** on lit la procédure de reconstruction
+- **THEN** elle dit que recevoir les demandes reste à écrire par le tiers, et que ce qu'il écrit doit vérifier ce qu'il reçoit et limiter les envois répétés
 
 ### Requirement: La reconstruction produit le site complet depuis les seuls fichiers déposés
 
