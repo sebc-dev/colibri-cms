@@ -35,6 +35,13 @@ l'éditrice.
 2. `controler --proscrire …` est rejoué avant l'envoi, sur les fichiers, l'historique et les
    anciennes versions (changes 021 et 022) ; l'enregistrement porte l'identité neutre, sans
    signature ; un scénario exige que le dépôt porté à une nouvelle version passe le contrôle.
+   **Voie ajoutée par l'épreuve du ticket 08** : un dépôt livré avant l'identité neutre porte déjà, dans
+   son historique, un identifiant de l'intégrateur, et le contrôle complet le refusera toujours. La
+   procédure (`docs/livraison.md`, point P3) admet alors l'envoi si chaque refus du dépôt préparé figure
+   déjà dans les refus d'un clone du dépôt d'avant le passage, ou en est la forme « ancienne version »,
+   puis si `controler` passe avec les seuls identifiants qu'aucun refus de ce clone ne signale. Ce que
+   cette voie prouve : aucun fichier ni enregistrement nouveau ne porte un identifiant. Ce qu'elle ne
+   voit pas : une occurrence de plus d'un identifiant dans un fichier qui le portait déjà.
 3. Clone à jour exigé avant d'écrire ; l'outil ne pousse pas ; la procédure n'indique jamais
    d'imposer un envoi (design D5). Un scénario l'éprouve sur de vrais dépôts.
 4. Le nom lu dans `VERSION` est validé avant tout emploi (forme d'un nom d'étiquette, longueur
