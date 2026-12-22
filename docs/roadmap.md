@@ -80,6 +80,10 @@ perdre. *Later* dans l'ordre de construction, pas dans l'échéance — rien n'e
       SC-013) — un fichier d'instance, un outil de livraison en cinq gestes et une procédure qui
       place chaque geste dans sa session ; l'instance sert, ouvre l'administration et publie après
       le retrait de tous les accès de l'intégrateur
-- [ ] Déployer une nouvelle version sur une instance existante (FR-105, FR-106 · SC-008)
+- [x] **023 — Déployer une nouvelle version sur une instance existante** · *livrée* (FR-105, FR-106 ·
+      SC-008) — la préparation rejouée pose la version sans fichier propre au client, refuse un retour
+      en arrière et un clone en retard ; les mises à niveau de la base ne font qu'ajouter (ADR-0037) ;
+      l'instance témoin est passée de `v0.1.1` à `v0.2.0` sans perte, accès de l'intégrateur rouvert
+      sur le seul dépôt puis retiré
 - [ ] Reconstruire le site sans le CMS (FR-107→109 · SC-011)
 - [ ] Dossier d'instance (FR-110→116, FR-119 · SC-014)
