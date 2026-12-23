@@ -64,10 +64,10 @@ du change, ADR-0014, ADR-0019, ADR-0020, invariant I19.
 
 ## Critères
 
-- [ ] Quand la commande de reconstruction est lancée dans un clone du dépôt du client, sur un poste qui n'est connecté à aucun compte et ne porte aucune clé, elle aboutit et produit un dossier qui porte une page pour chaque page déclarée   (SC-01a)
-- [ ] Quand le site est reconstruit depuis un dépôt dont l'éditrice a publié, chaque page reconstruite porte les textes publiés de cette page   (SC-01b)
-- [ ] Quand le site est reconstruit depuis un dépôt dont une page publiée pose des images, chaque page reconstruite porte ces images aux mêmes emplacements, avec leur description   (SC-01c)
-- [ ] Quand une page publiée pose une image dont la branche des images ne porte pas les octets, la reconstruction s'arrête en nommant cette image, et ne produit aucun site   (SC-01d)
-- [ ] Quand le site est reconstruit puis bâti par la construction ordinaire depuis le même dépôt, chaque page publique a le même contenu dans les deux   (SC-01e)
-- [ ] Quand le site est reconstruit depuis un dépôt dont une page publiée pose un formulaire de devis, cette page reconstruite porte ce formulaire, avec ses choix et ses prix   (SC-01f)
-- [ ] Quand on examine le dossier que la reconstruction produit, il ne porte aucune page de l'administration ni aucun programme qui reçoit une demande   (SC-01g)
+- [x] Quand la commande de reconstruction est lancée dans un clone du dépôt du client, sur un poste qui n'est connecté à aucun compte et ne porte aucune clé, elle aboutit et produit un dossier qui porte une page pour chaque page déclarée   (SC-01a)
+- [x] Quand le site est reconstruit depuis un dépôt dont l'éditrice a publié, chaque page reconstruite porte les textes publiés de cette page   (SC-01b)
+- [x] Quand le site est reconstruit depuis un dépôt dont une page publiée pose des images, chaque page reconstruite porte ces images aux mêmes emplacements, avec leur description   (SC-01c)
+- [x] Quand une page publiée pose une image dont la branche des images ne porte pas les octets, la reconstruction s'arrête en nommant cette image, et ne produit aucun site   (SC-01d)
+- [x] Quand le site est reconstruit puis bâti par la construction ordinaire depuis le même dépôt, chaque page publique a le même contenu dans les deux   (SC-01e)
+- [x] Quand le site est reconstruit depuis un dépôt dont une page publiée pose un formulaire de devis, cette page reconstruite porte ce formulaire, avec ses choix et ses prix   (SC-01f)
+- [x] Quand on examine le dossier que la reconstruction produit, il ne porte aucune page de l'administration ni aucun programme qui reçoit une demande   (SC-01g)

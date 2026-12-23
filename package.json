@@ -27,6 +27,7 @@
     "dev": "astro dev",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "mise-en-ligne": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "reconstruire": "node scripts/reconstruire.mjs",
     "parcours": "playwright test"
   },
   "dependencies": {

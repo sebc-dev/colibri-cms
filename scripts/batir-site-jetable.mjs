@@ -207,6 +207,94 @@ for (const cas of ['formulaire-inconnu', 'formulaire-sans-coordonnee']) {
   globalThis.console.log(`✔ construction « ${cas} » consignée dans ${resolve(dossier, 'resultat.json')}`);
 }
 
+// --- Change 024, ticket 01 : la commande de reconstruction, jouée pour de vrai depuis un clone. ---
+
+/** Dossier des reconstructions du banc : un sous-dossier par fixture, `depot/` (le dépôt du client), `clone/` (où la commande se joue). */
+const RECONSTRUCTION = resolve(RACINE, '.wrangler/reconstruction');
+
+/** Ce qui désigne un compte ou une clé de la plateforme ou du dépôt : retiré de l'environnement de la commande. */
+const VARIABLES_DE_COMPTE = /^(CLOUDFLARE_|CF_|WRANGLER_|COLIBRI_|GITHUB_|GH_)/;
+
+function gitReconstruction(dossier, args) {
+  const r = spawnSync('git', ['-C', dossier, '-c', 'user.name=Banc', '-c', 'user.email=banc@colibri.invalid', ...args], {
+    encoding: 'utf8',
+    stdio: 'pipe',
+  });
+  if (r.status !== 0) echouer(`git ${args.join(' ')} a échoué dans ${dossier} : ${r.stderr}`);
+}
+
+/**
+ * Compose le dépôt d'un client depuis une fixture : le code de l'arbre courant, le contenu de la fixture,
+ * et une branche `media` qui porte ses octets (ou aucun, si la fixture n'en a pas).
+ */
+function composerLeDepotDuClient(fixture, depot) {
+  mkdirSync(depot, { recursive: true });
+  gitReconstruction(depot, ['init', '--quiet', '--initial-branch=main']);
+  for (const chemin of [...A_COPIER, 'scripts', '.gitignore']) {
+    if (existsSync(resolve(RACINE, chemin))) cpSync(resolve(RACINE, chemin), resolve(depot, chemin), { recursive: true });
+  }
+  cpSync(resolve(fixture, 'content'), resolve(depot, 'content'), { recursive: true });
+  gitReconstruction(depot, ['add', '--all']);
+  gitReconstruction(depot, ['commit', '--quiet', '-m', 'dépôt du client']);
+  const arbreMedia = resolve(depot, '..', 'depot-media');
+  gitReconstruction(depot, ['worktree', 'add', '--quiet', '--orphan', '-b', 'media', arbreMedia]);
+  if (existsSync(resolve(fixture, 'medias'))) cpSync(resolve(fixture, 'medias'), resolve(arbreMedia, 'medias'), { recursive: true });
+  gitReconstruction(arbreMedia, ['add', '--all']);
+  gitReconstruction(arbreMedia, ['commit', '--quiet', '--allow-empty', '-m', 'images du client']);
+  gitReconstruction(depot, ['worktree', 'remove', '--force', arbreMedia]);
+}
+
+/** Les fichiers d'un dossier, chemins relatifs avec `/`, ou `null` si le dossier n'existe pas. */
+function fichiersDe(dossier) {
+  if (!existsSync(dossier)) return null;
+  return readdirSync(dossier, { recursive: true })
+    .map(String)
+    .filter((chemin) => statSync(resolve(dossier, chemin)).isFile())
+    .map((chemin) => chemin.split('\\').join('/'))
+    .sort();
+}
+
+/**
+ * Joue `npm run reconstruire` dans un clone du dépôt du client, sans compte ni clé dans l'environnement,
+ * et consigne le code, la sortie et les fichiers du dossier produit dans `resultat.json`. Ne fait jamais
+ * échouer le script : c'est le test qui juge. `avecAncienSite` pose d'abord le dossier d'une passe précédente.
+ */
+function reconstruireDepuis(nomFixture, avecAncienSite = false) {
+  const dossier = resolve(RECONSTRUCTION, nomFixture);
+  const depot = resolve(dossier, 'depot');
+  const clone = resolve(dossier, 'clone');
+  rmSync(dossier, { recursive: true, force: true });
+  composerLeDepotDuClient(resolve(RACINE, 'tests/static/fixtures', nomFixture), depot);
+  const clonage = spawnSync('git', ['clone', '--quiet', depot, clone], { encoding: 'utf8', stdio: 'pipe' });
+  if (clonage.status !== 0) echouer(`git clone a échoué : ${clonage.stderr}`);
+  if (avecAncienSite) {
+    mkdirSync(resolve(clone, 'site-reconstruit'), { recursive: true });
+    writeFileSync(resolve(clone, 'site-reconstruit/ancien.html'), '<p>passe précédente</p>');
+  }
+  const profilVide = resolve(dossier, 'profil-vide');
+  mkdirSync(resolve(profilVide, 'cache-npm'), { recursive: true });
+  const environnement = {
+    ...Object.fromEntries(Object.entries(globalThis.process.env).filter(([nom]) => !VARIABLES_DE_COMPTE.test(nom))),
+    HOME: profilVide,
+    XDG_CONFIG_HOME: profilVide,
+    XDG_DATA_HOME: profilVide,
+    XDG_CACHE_HOME: profilVide,
+    USERPROFILE: profilVide,
+    npm_config_cache: resolve(profilVide, 'cache-npm'),
+  };
+  const resultat = spawnSync('npm', ['run', 'reconstruire'], { cwd: clone, encoding: 'utf8', stdio: 'pipe', env: environnement });
+  const sortie = `${resultat.stdout ?? ''}${resultat.stderr ?? ''}${resultat.error ? String(resultat.error.message) : ''}`;
+  writeFileSync(
+    resolve(dossier, 'resultat.json'),
+    JSON.stringify({ code: resultat.status, sortie, fichiers: fichiersDe(resolve(clone, 'site-reconstruit')) }),
+  );
+  globalThis.console.log(`✔ reconstruction « ${nomFixture} » consignée dans ${resolve(dossier, 'resultat.json')}`);
+}
+
+reconstruireDepuis('site-jetable');
+reconstruireDepuis('site-jetable-images');
+reconstruireDepuis('site-jetable-image-manquante', true);
+
 // --- Change 020, ticket 06 : le geste `depot` de l'outil de livraison, joué pour de vrai. ---
 
 const DEPOT_DU_CLIENT = resolve(RACINE, '.wrangler/depot-du-client');

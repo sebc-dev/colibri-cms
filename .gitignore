@@ -68,3 +68,6 @@ playwright-report/
 
 # Octets des images publiées, extraits de la branche `media` à la construction (scripts/recuperer-images-publiees.mjs)
 /medias/
+
+# Site public reconstruit depuis le seul dépôt (scripts/reconstruire.mjs)
+/site-reconstruit/
