@@ -30,3 +30,9 @@ que l'épreuve sur l'instance témoin soit un ticket joué en session, pas par l
 - Poser la procédure comme un fichier ordinaire du produit — elle aurait figuré à la racine du produit.
 - Lancer le workflow du ticket pour une épreuve sur instance réelle — il ne sait pas attendre les
   gestes de l'humain ; l'épreuve du 023 s'était jouée en session, puis review à part.
+
+## Issue
+Fermé le 2026-12-23 : l'objectif est atteint. Le cadrage est fusionné dans `main` (PR #425) et
+découpé en cinq tickets, après arbitrage de la granularité (PR #427). Le ticket 02 se vérifie en
+test d'abord, et l'épreuve sur l'instance témoin est le ticket 05, joué en session. La dernière
+actualisation de cette fiche a rejoint `main` par la PR #426.
