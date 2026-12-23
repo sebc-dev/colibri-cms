@@ -40,3 +40,8 @@ Seules la description et la PR tournent. Après un `/clear`, finir à la main : 
 - Reprise nue ou avec `rerun` — le cache ressert le même arrêt, ou rejoue la ceinture sur un banc
   déjà retouché sans rien prouver de plus.
 - Annuler la retouche du correcteur — elle renforce la preuve de SC-01a, le triage l'a vérifiée.
+
+## Issue
+Fermé le 2026-12-23. L'humain a accepté la retouche du banc. J'ai repris le run avec les empreintes
+vérifiées : seules la description et la PR ont tourné, et la PR #429 a été ouverte. Le point à
+constater sur SC-01g (`_astro/`) restait à trancher en relecture de cette PR.
