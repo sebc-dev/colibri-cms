@@ -782,6 +782,7 @@ describe('la préparation dépose la procédure de reconstruction à la racine d
     readonly a: Depose;
     readonly b: Depose;
     readonly rejeu: { readonly geste: Geste; readonly depot: DansLeDepot };
+    readonly reconstruire?: { readonly code: number | null; readonly sortie: string; readonly fichiers: readonly string[] | null };
   }
   const procedure = (): Procedure => {
     const consigne = lire() as Resultat & { procedure?: Procedure };
@@ -825,5 +826,13 @@ describe('la préparation dépose la procédure de reconstruction à la racine d
       expect(depose.controle.code, `dépôt ${nom} : ${depose.controle.sortie}`).toBe(0);
       expect(depose.controle.sortie).toContain('prêt');
     }
+  });
+
+  it('depuis un dépôt préparé, npm run reconstruire aboutit', () => {
+    const { a, reconstruire } = procedure();
+    expect(a.depot.entreesALaRacine, 'témoin : le dépôt préparé porte la procédure').toContain('RECONSTRUIRE.md');
+    expect(reconstruire, 'reconstruction depuis le dépôt préparé absente de resultat.json').toBeDefined();
+    expect(reconstruire?.code, reconstruire?.sortie).toBe(0);
+    expect(reconstruire?.fichiers, 'aucun dossier `site-reconstruit/` produit').toContain('index.html');
   });
 });
