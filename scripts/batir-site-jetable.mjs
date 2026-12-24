@@ -254,6 +254,24 @@ function fichiersDe(dossier) {
     .sort();
 }
 
+/** Joue `npm run reconstruire` dans `clone`, sans compte ni clé, avec un profil vide posé dans `dossier`. */
+function jouerLaReconstruction(clone, dossier) {
+  const profilVide = resolve(dossier, 'profil-vide');
+  mkdirSync(resolve(profilVide, 'cache-npm'), { recursive: true });
+  const environnement = {
+    ...Object.fromEntries(Object.entries(globalThis.process.env).filter(([nom]) => !VARIABLES_DE_COMPTE.test(nom))),
+    HOME: profilVide,
+    XDG_CONFIG_HOME: profilVide,
+    XDG_DATA_HOME: profilVide,
+    XDG_CACHE_HOME: profilVide,
+    USERPROFILE: profilVide,
+    npm_config_cache: resolve(profilVide, 'cache-npm'),
+  };
+  const resultat = spawnSync('npm', ['run', 'reconstruire'], { cwd: clone, encoding: 'utf8', stdio: 'pipe', env: environnement });
+  const sortie = `${resultat.stdout ?? ''}${resultat.stderr ?? ''}${resultat.error ? String(resultat.error.message) : ''}`;
+  return { code: resultat.status, sortie, fichiers: fichiersDe(resolve(clone, 'site-reconstruit')) };
+}
+
 /**
  * Joue `npm run reconstruire` dans un clone du dépôt du client, sans compte ni clé dans l'environnement,
  * et consigne le code, la sortie et les fichiers du dossier produit dans `resultat.json`. Ne fait jamais
@@ -271,23 +289,7 @@ function reconstruireDepuis(nomFixture, avecAncienSite = false) {
     mkdirSync(resolve(clone, 'site-reconstruit'), { recursive: true });
     writeFileSync(resolve(clone, 'site-reconstruit/ancien.html'), '<p>passe précédente</p>');
   }
-  const profilVide = resolve(dossier, 'profil-vide');
-  mkdirSync(resolve(profilVide, 'cache-npm'), { recursive: true });
-  const environnement = {
-    ...Object.fromEntries(Object.entries(globalThis.process.env).filter(([nom]) => !VARIABLES_DE_COMPTE.test(nom))),
-    HOME: profilVide,
-    XDG_CONFIG_HOME: profilVide,
-    XDG_DATA_HOME: profilVide,
-    XDG_CACHE_HOME: profilVide,
-    USERPROFILE: profilVide,
-    npm_config_cache: resolve(profilVide, 'cache-npm'),
-  };
-  const resultat = spawnSync('npm', ['run', 'reconstruire'], { cwd: clone, encoding: 'utf8', stdio: 'pipe', env: environnement });
-  const sortie = `${resultat.stdout ?? ''}${resultat.stderr ?? ''}${resultat.error ? String(resultat.error.message) : ''}`;
-  writeFileSync(
-    resolve(dossier, 'resultat.json'),
-    JSON.stringify({ code: resultat.status, sortie, fichiers: fichiersDe(resolve(clone, 'site-reconstruit')) }),
-  );
+  writeFileSync(resolve(dossier, 'resultat.json'), JSON.stringify(jouerLaReconstruction(clone, dossier)));
   globalThis.console.log(`✔ reconstruction « ${nomFixture} » consignée dans ${resolve(dossier, 'resultat.json')}`);
 }
 
@@ -403,6 +405,9 @@ function composerLeProduitJetable(produit) {
 function composerLaVersionSuivante(produit) {
   git(produit, ['rm', '--quiet', FICHIER_RETIRE]);
   writeFileSync(resolve(produit, FICHIER_AJOUTE), 'Fichier ajouté par la version suivante.\n');
+  // La procédure de reconstruction change aussi d'une version à l'autre (change 024, ticket 03).
+  const procedure = resolve(produit, 'docs/RECONSTRUIRE.md');
+  writeFileSync(procedure, `${readFileSync(procedure, 'utf8')}\nLigne ajoutée par la version suivante.\n`);
   const page = resolve(produit, 'content/pages/accueil/page.json');
   writeFileSync(page, readFileSync(page, 'utf8').replace('"Accueil"', '"Accueil de la version suivante"'));
   git(produit, ['add', '--all']);
@@ -934,6 +939,53 @@ function etatDesReferences(depot) {
     sansCle,
     filet: { preparation, publication, envoi: { code: envoi.status, sortie: `${envoi.stdout ?? ''}${envoi.stderr ?? ''}` }, teteDuDepotDuClient, publicationPresente },
   };
+}
+
+// Change 024, ticket 03 : la préparation dépose la procédure de reconstruction (RECONSTRUIRE.md) à la racine du dépôt.
+// Le texte est lu dans la version désignée du produit (docs/RECONSTRUIRE.md) ; le contrôle d'instance est joué ensuite
+// en désignant des identifiants qui ne figurent pas dans le dépôt (valeurs composées ici).
+{
+  const proscritsAbsents = [['identifiant', 'procedure', String(40 * 1000 + 24)].join('-'), ['absent', 'procedure', 'colibri', 'test'].join('.')].join(',');
+  const dansLeProduit = (etiquette) => {
+    const texte = git(PRODUIT_JETABLE, ['show', `${etiquette}:docs/RECONSTRUIRE.md`], { tolerer: true });
+    const blob = git(PRODUIT_JETABLE, ['rev-parse', '--verify', '--quiet', `${etiquette}:docs/RECONSTRUIRE.md`], { tolerer: true });
+    return { texte: texte.status === 0 ? texte.stdout : null, blob: blob.status === 0 ? blob.stdout.trim() : null };
+  };
+  const dansLeDepot = (clone) => {
+    const texte = git(clone, ['show', 'HEAD:RECONSTRUIRE.md'], { tolerer: true });
+    return {
+      texte: texte.status === 0 ? texte.stdout : null,
+      blob: empreintes(clone, 'HEAD')?.['RECONSTRUIRE.md'] ?? null,
+      entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(),
+      propre: git(clone, ['status', '--porcelain']).stdout.trim() === '',
+    };
+  };
+  const procedure = { etiquette: ETIQUETTE, etiquetteSuivante: ETIQUETTE_SUIVANTE, produit: { v1: dansLeProduit(ETIQUETTE), v2: dansLeProduit(ETIQUETTE_SUIVANTE) } };
+  // Deux dépôts de clients, même version, deux fichiers d'instance.
+  for (const [nom, instance] of [['a', 'b.json'], ['b', 'b2.json']]) {
+    const clone = resolve(DEPOT_DU_CLIENT, `procedure-${nom}/depot`);
+    cloneVide(clone);
+    const geste = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, instance));
+    const depot = dansLeDepot(clone);
+    const controle = jouerLeControle(clone, proscritsAbsents);
+    procedure[nom] = { geste, depot, controle };
+    if (nom === 'a') {
+      // La commande que cite RECONSTRUIRE.md, jouée depuis un clone du dépôt préparé (jamais bloquante).
+      const dossierReconstruction = resolve(DEPOT_DU_CLIENT, 'procedure-a/reconstruction');
+      rmSync(dossierReconstruction, { recursive: true, force: true });
+      mkdirSync(dossierReconstruction, { recursive: true });
+      const cloneReconstruction = resolve(dossierReconstruction, 'clone');
+      const clonage = spawnSync('git', ['clone', '--quiet', clone, cloneReconstruction], { encoding: 'utf8', stdio: 'pipe' });
+      procedure.reconstruire =
+        clonage.status === 0
+          ? jouerLaReconstruction(cloneReconstruction, dossierReconstruction)
+          : { code: clonage.status, sortie: `git clone a échoué : ${clonage.stderr}`, fichiers: [] };
+      // Rejeu avec la version plus récente sur le dépôt déjà préparé.
+      const rejeu = jouerLeGeste(PRODUIT_JETABLE, clone, null, ETIQUETTE_SUIVANTE);
+      procedure.rejeu = { geste: rejeu, depot: dansLeDepot(clone) };
+    }
+  }
+  consigne.procedure = procedure;
 }
 
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
