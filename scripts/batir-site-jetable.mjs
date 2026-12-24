@@ -988,5 +988,36 @@ function etatDesReferences(depot) {
   consigne.procedure = procedure;
 }
 
+// Change 024, ticket 04 : les fiches d'images du dépôt et les octets de la branche des images, sous la même identité.
+// Relevé du dépôt préparé (contenu de départ) puis d'un dépôt où une publication a posé une image ajoutée.
+{
+  const lireLesFiches = (depot) => {
+    const noms = git(depot, ['ls-tree', '--name-only', 'HEAD', 'content/medias/'], { tolerer: true });
+    if (noms.status !== 0) return [];
+    return noms.stdout
+      .split('\n')
+      .filter((n) => n.endsWith('.json'))
+      .map((chemin) => ({ chemin, fiche: JSON.parse(git(depot, ['show', `HEAD:${chemin}`]).stdout) }));
+  };
+  const octetsDeLaBranche = (depot) => Object.keys(empreintes(depot, 'media') ?? {});
+  const clone = resolve(DEPOT_DU_CLIENT, 'procedure-a/depot');
+  const depart = { fiches: lireLesFiches(clone), octets: octetsDeLaBranche(clone) };
+  // Publication d'une image ajoutée : fiche dans le dépôt, octets sous la même identité sur la branche des images.
+  const identite = 'media-ajoutee-par-l-editrice';
+  const fiche = { id: identite, nomOrigine: 'photo-atelier.png', format: 'png', largeur: 800, hauteur: 600, description: 'Photo de l\'atelier' };
+  mkdirSync(resolve(clone, 'content/medias'), { recursive: true });
+  writeFileSync(resolve(clone, `content/medias/${identite}.json`), `${JSON.stringify(fiche, null, 2)}\n`);
+  git(clone, ['add', '--all']);
+  git(clone, [...IDENTITE, 'commit', '--quiet', '-m', 'publication avec image ajoutée']);
+  const arbreImages = resolve(DEPOT_DU_CLIENT, 'procedure-a/images-ajoutee');
+  git(clone, ['worktree', 'add', '--quiet', arbreImages, 'media']);
+  mkdirSync(resolve(arbreImages, 'medias'), { recursive: true });
+  writeFileSync(resolve(arbreImages, `medias/${identite}.png`), 'octets de l\'image ajoutée');
+  git(arbreImages, ['add', '--all']);
+  git(arbreImages, [...IDENTITE, 'commit', '--quiet', '-m', 'publication des images']);
+  git(clone, ['worktree', 'remove', '--force', arbreImages]);
+  consigne.images = { depart, ajoutee: { identite, fiches: lireLesFiches(clone), octets: octetsDeLaBranche(clone) } };
+}
+
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
 globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${resolve(DEPOT_DU_CLIENT, 'resultat.json')}`);
