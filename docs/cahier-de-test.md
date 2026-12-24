@@ -1118,6 +1118,34 @@ l'état de la construction depuis le dépôt (CT-53.4). À signaler, sans correc
 `LICENSE` du produit porte le nom de son titulaire, qu'un intégrateur désignerait parmi ses identifiants ;
 le bandeau de l'administration dit « Site à jour » alors que des brouillons attendent d'être publiés.
 
+## 54. Livraison — l'épreuve de réversibilité sur l'instance témoin — change 024 · ticket 05
+
+Prouve SC-011 sur une instance réelle : un tiers, sans compte, sans clé et sans le dépôt du produit, rebâtit le
+site d'un client depuis ce qui est déposé chez lui. Se joue sur l'instance témoin (comptes qui ne sont pas ceux
+de l'intégrateur), jamais sur `colibri.sebc.dev`. Procédure : `RECONSTRUIRE.md`, à la racine du dépôt du client
+(`docs/livraison.md`, « La procédure de reconstruction »).
+
+Préalables, gestes humains non devinables ni substituables : poser l'étiquette portant les tickets 01 à 03 ;
+faire passer l'instance témoin à cette version (§ 53) ; ouvrir, puis retirer, l'accès en lecture seule au dépôt
+témoin (ou transmettre une archive). Environnement neuf : conteneur ou compte vierge, git et la version de Node
+nommée par la procédure, sans dépôt du produit, sans outil de plateforme connecté, sans variable de compte.
+Jouée en session avec l'humain ; l'écart est consigné tel quel, sans retouche du produit pendant l'épreuve. La
+sortie, datée, est gardée hors du dépôt du produit et du dépôt du client, sans clé ni adresse privée ; elle
+mentionne le petit contenu de l'instance. Recette navigateur jouée par l'agent ; ce qu'il ne peut constater est
+remis à l'humain, jamais attesté.
+
+Statut : **à jouer** — aucun verdict n'est posé ici avant l'épreuve.
+
+| ID | Étapes | Attendu | Résultat |
+|---|---|---|---|
+| CT-54.1 | Dans l'environnement neuf, d'abord relever l'environnement et le verser à la sortie : l'image ou le compte vierge utilisé, `node --version`, `git --version`, l'absence de wrangler (`command -v wrangler` ne renvoie rien), l'absence de toute variable `CLOUDFLARE_*` ou de compte (`env`), l'absence de clé dans `~/.ssh` et d'identifiants git, enfin `git remote -v`, qui ne doit montrer que le dépôt témoin ; puis cloner (ou dézipper) le dépôt témoin, suivre `RECONSTRUIRE.md` à la lettre, puis servir le site reconstruit (SC-05a) | La reconstruction aboutit sans compte, sans clé, sans dépôt du produit ; le site se sert depuis ses seuls fichiers | À jouer |
+| CT-54.2 | Comparer les pages du site reconstruit à celles du site en ligne : pages, textes visibles, formulaires (SC-05b) | Chaque page en ligne a sa page reconstruite, mêmes textes, mêmes formulaires | À jouer |
+| CT-54.3 | Comparer les images : emplacement, description, dimensions (SC-05c) | Chaque image en ligne figure dans la page reconstruite, au même emplacement, même description, mêmes dimensions | À jouer |
+| CT-54.4 | Ouvrir une même page en ligne et reconstruite à la même largeur (360 px et bureau) (SC-05d) | Même mise en page | À jouer |
+| CT-54.5 | Sur le site reconstruit servi sans rien qui reçoive la demande, envoyer le formulaire d'une page (SC-05e) | La page dit que la demande n'a pas pu être envoyée ; la saisie est conservée | À jouer |
+| CT-54.6 | Ranger la sortie datée (versions d'outils, relevés, comparaison, captures) hors des deux dépôts (SC-05f) | Sortie conservée, datée, sans clé ni adresse privée | À jouer |
+| CT-54.7 | *Session du client* : retirer l'accès en lecture seule au dépôt témoin, le constater | Le tiers ne lit plus le dépôt | À jouer |
+
 ## Bilan
 
 | Section | Cas | OK | KO | NA | À jouer par l'opérateur |
