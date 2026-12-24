@@ -108,6 +108,13 @@ describe('la procédure de reconstruction', () => {
     for (const code of reponsesReconnues()) {
       expect(texte, `réponse ${code} du script absente de la procédure`).toContain(code);
     }
+    // Le corps de la réponse 400 que le script reconnaît pour désigner les champs refusés.
+    const statutAttendu = /corps\.statut === '([^']+)'/.exec(script)?.[1] ?? '';
+    expect(statutAttendu, 'valeur de `corps.statut` introuvable dans le script du formulaire').not.toBe('');
+    expect(texte, 'renseignement `statut` de la réponse 400 absent de la procédure').toContain('`statut`');
+    expect(texte, `valeur « ${statutAttendu} » de \`statut\` absente de la procédure`).toContain(`\`${statutAttendu}\``);
+    expect(script, 'liste `corps.champs` introuvable dans le script du formulaire').toContain('corps.champs');
+    expect(texte, 'liste `champs` de la réponse 400 absente de la procédure').toContain('`champs`');
   });
 
   it("SC-02e — dit que recevoir les demandes reste à écrire par le tiers, qui doit vérifier et limiter les envois répétés", () => {
