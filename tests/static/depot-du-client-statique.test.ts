@@ -854,7 +854,7 @@ describe('chaque image publiée garde sa fiche complète et ses octets (change 0
     return releve;
   }
 
-  it("SC-04b — une image ajoutée et publiée a sa fiche aux quatre renseignements dans le dépôt, et ses octets sur la branche des images sous la même identité", () => {
+  it("le banc range sur un vrai dépôt git la fiche et les octets d'une image ajoutée sous la même identité", () => {
     const { ajoutee } = images();
     const fiche = ajoutee.fiches.find((f) => f.fiche.id === ajoutee.identite)?.fiche;
 
@@ -873,6 +873,8 @@ describe('chaque image publiée garde sa fiche complète et ses octets (change 0
 
   it("SC-04b — toute fiche du dépôt a ses octets sur la branche des images sous la même identité", () => {
     const { ajoutee, depart } = images();
+    expect(depart.fiches.length, 'aucune fiche relevée dans le dépôt de départ').toBeGreaterThan(0);
+    expect(depart.octets.length, 'aucun octet relevé sur la branche des images du dépôt de départ').toBeGreaterThan(0);
     for (const { fiches, octets } of [depart, ajoutee]) {
       for (const { fiche } of fiches) {
         expect(
