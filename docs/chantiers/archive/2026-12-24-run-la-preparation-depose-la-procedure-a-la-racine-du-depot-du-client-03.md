@@ -42,3 +42,8 @@ Après un `/clear`, finir à la main : push, PR rédigée depuis `journal.jsonl`
 ## Écarté
 - Reprise nue ou avec `rerun` — le cache ressert le même arrêt.
 - Accepter la retouche sans rejouer le banc — elle ajoutait un geste que personne n'avait vu aboutir.
+
+## Issue
+Fermé le 2026-12-24. L'humain a accepté la retouche du banc et demandé le test manquant. J'ai écrit
+ce test, commité seul, puis repris le run avec les empreintes vérifiées : seules la description et la
+PR ont tourné, et la PR #431 a été ouverte en brouillon, empilée sur le ticket 02.
