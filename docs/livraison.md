@@ -195,6 +195,11 @@ est mise à niveau par la mise en ligne, qui s'exécute dans le compte du client
 intermédiaire n'est à poser : on pose directement la version voulue, même si plusieurs ont été publiées
 depuis la dernière.
 
+**La procédure de reconstruction.** La préparation dépose `RECONSTRUIRE.md` à la racine du dépôt, lu dans
+la version désignée et posé au même moment que `VERSION` : un client déjà livré le reçoit, ou le voit
+remplacé, au prochain passage de version. Le fichier est le même octet pour octet chez tous les clients ;
+si la version désignée ne le porte pas, aucun fichier n'est posé et celui que le dépôt portait est retiré.
+
 **Ce qui ne change pas** : le fichier d'instance (`instance.json`, celui que le dépôt porte déjà), le
 contenu du site, la branche des images (`media`) et les clés posées sur le Worker.
 

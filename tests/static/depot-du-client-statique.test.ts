@@ -758,3 +758,81 @@ describe("l'interrogation du dépôt du client ne reçoit pas la clé d'accès (
     expect(geste.sortie).not.toContain(cle);
   });
 });
+
+describe('la préparation dépose la procédure de reconstruction à la racine du dépôt (change 024, ticket 03)', () => {
+  interface DansLeProduit {
+    readonly texte: string | null;
+    readonly blob: string | null;
+  }
+  interface DansLeDepot {
+    readonly texte: string | null;
+    readonly blob: string | null;
+    readonly entreesALaRacine: string[];
+    readonly propre: boolean;
+  }
+  interface Depose {
+    readonly geste: Geste;
+    readonly depot: DansLeDepot;
+    readonly controle: Geste;
+  }
+  interface Procedure {
+    readonly etiquette: string;
+    readonly etiquetteSuivante: string;
+    readonly produit: { readonly v1: DansLeProduit; readonly v2: DansLeProduit };
+    readonly a: Depose;
+    readonly b: Depose;
+    readonly rejeu: { readonly geste: Geste; readonly depot: DansLeDepot };
+    readonly reconstruire?: { readonly code: number | null; readonly sortie: string; readonly fichiers: readonly string[] | null };
+  }
+  const procedure = (): Procedure => {
+    const consigne = lire() as Resultat & { procedure?: Procedure };
+    if (consigne.procedure === undefined) throw new Error('scénario de la procédure de reconstruction absent de resultat.json');
+    return consigne.procedure;
+  };
+
+  it('SC-03a — sur un dépôt vide, la racine du dépôt porte le fichier de procédure, tel que la version désignée le porte', () => {
+    const { a, produit } = procedure();
+    expect(a.geste.code, a.geste.sortie).toBe(0);
+    expect(produit.v1.texte, 'témoin : la version désignée porte la procédure').not.toBeNull();
+    expect(a.depot.entreesALaRacine).toContain('RECONSTRUIRE.md');
+    expect(a.depot.texte).toBe(produit.v1.texte);
+    expect(a.depot.propre).toBe(true);
+  });
+
+  it('SC-03b — rejouée avec une version plus récente sur un dépôt déjà préparé, le fichier de procédure est celui de la nouvelle version', () => {
+    const { a, rejeu, produit } = procedure();
+    expect(produit.v2.texte, 'témoin : la version plus récente porte la procédure').not.toBeNull();
+    expect(produit.v2.texte, 'témoin : les deux versions ne portent pas le même texte').not.toBe(produit.v1.texte);
+    expect(a.depot.texte, 'témoin : le dépôt portait la procédure de la première version').toBe(produit.v1.texte);
+    expect(rejeu.geste.code, rejeu.geste.sortie).toBe(0);
+    expect(rejeu.depot.texte).toBe(produit.v2.texte);
+    expect(rejeu.depot.blob).toBe(produit.v2.blob);
+    expect(rejeu.depot.propre).toBe(true);
+  });
+
+  it('SC-03c — deux dépôts préparés de la même version avec deux fichiers d\'instance portent des fichiers de procédure identiques', () => {
+    const { a, b, produit } = procedure();
+    expect(a.geste.code, a.geste.sortie).toBe(0);
+    expect(b.geste.code, b.geste.sortie).toBe(0);
+    expect(a.depot.blob, 'témoin : le dépôt a porte la procédure').not.toBeNull();
+    expect(b.depot.blob).toBe(a.depot.blob);
+    expect(b.depot.texte).toBe(a.depot.texte);
+    expect(b.depot.blob).toBe(produit.v1.blob);
+  });
+
+  it('SC-03d — le contrôle d\'instance, lancé en désignant des identifiants absents du dépôt préparé, rend « prêt »', () => {
+    for (const [nom, depose] of Object.entries({ a: procedure().a, b: procedure().b })) {
+      expect(depose.depot.entreesALaRacine, `témoin : le dépôt ${nom} porte la procédure`).toContain('RECONSTRUIRE.md');
+      expect(depose.controle.code, `dépôt ${nom} : ${depose.controle.sortie}`).toBe(0);
+      expect(depose.controle.sortie).toContain('prêt');
+    }
+  });
+
+  it('depuis un dépôt préparé, npm run reconstruire aboutit', () => {
+    const { a, reconstruire } = procedure();
+    expect(a.depot.entreesALaRacine, 'témoin : le dépôt préparé porte la procédure').toContain('RECONSTRUIRE.md');
+    expect(reconstruire, 'reconstruction depuis le dépôt préparé absente de resultat.json').toBeDefined();
+    expect(reconstruire?.code, reconstruire?.sortie).toBe(0);
+    expect(reconstruire?.fichiers, 'aucun dossier `site-reconstruit/` produit').toContain('index.html');
+  });
+});

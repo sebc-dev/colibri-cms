@@ -415,6 +415,10 @@ export async function preparerLeDepot(cible, options, acces, sortie) {
     }
     writeFileSync(join(arbre, 'instance.json'), texteInstance);
     writeFileSync(join(arbre, 'VERSION'), `${options.version}\n`);
+    // La procédure de reconstruction, lue dans la version désignée, posée à la racine comme VERSION ; absente de la
+    // version, rien n'est posé (l'arbre étant recomposé, un fichier déjà porté par le dépôt est retiré).
+    const procedure = await git(produit, ['show', `${options.version}:docs/RECONSTRUIRE.md`]);
+    if (procedure.code === 0) writeFileSync(join(arbre, 'RECONSTRUIRE.md'), procedure.stdout);
     if (avertissementDeVersion !== null) sortie?.log(avertissementDeVersion);
 
     // 5. Les images que le contenu de départ désigne, vérifiées avant d'écrire.

@@ -58,7 +58,7 @@ invariants I8 et I19, `docs/livraison.md` › « Passer à une nouvelle version 
 
 ## Critères
 
-- [ ] Quand la préparation aboutit sur un dépôt vide, la racine du dépôt porte le fichier de procédure de reconstruction   (SC-03a)
-- [ ] Quand la préparation est rejouée avec une version plus récente sur un dépôt déjà préparé, le fichier de procédure du dépôt est celui de la nouvelle version   (SC-03b)
-- [ ] Quand deux dépôts de clients sont préparés depuis la même version avec deux fichiers d'instance, leurs fichiers de procédure sont identiques   (SC-03c)
-- [ ] Quand le contrôle d'instance est lancé sur un dépôt préparé, en désignant des identifiants qui n'y figurent pas, le contrôle rend « prêt »   (SC-03d)
+- [x] Quand la préparation aboutit sur un dépôt vide, la racine du dépôt porte le fichier de procédure de reconstruction   (SC-03a)
+- [x] Quand la préparation est rejouée avec une version plus récente sur un dépôt déjà préparé, le fichier de procédure du dépôt est celui de la nouvelle version   (SC-03b)
+- [x] Quand deux dépôts de clients sont préparés depuis la même version avec deux fichiers d'instance, leurs fichiers de procédure sont identiques   (SC-03c)
+- [x] Quand le contrôle d'instance est lancé sur un dépôt préparé, en désignant des identifiants qui n'y figurent pas, le contrôle rend « prêt »   (SC-03d)
