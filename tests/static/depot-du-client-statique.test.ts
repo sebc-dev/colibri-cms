@@ -836,3 +836,52 @@ describe('la préparation dépose la procédure de reconstruction à la racine d
     expect(reconstruire?.fichiers, 'aucun dossier `site-reconstruit/` produit').toContain('index.html');
   });
 });
+
+describe('chaque image publiée garde sa fiche complète et ses octets (change 024, ticket 04)', () => {
+  interface FicheReleve {
+    readonly chemin: string;
+    readonly fiche: Record<string, unknown>;
+  }
+  interface ReleveImages {
+    readonly depart: { fiches: FicheReleve[]; octets: string[] };
+    readonly ajoutee: { identite: string; fiches: FicheReleve[]; octets: string[] };
+  }
+  function images(): ReleveImages {
+    const valeurs = Object.values(RESULTAT);
+    expect(valeurs.length, 'dépôts absents : lancer `node scripts/batir-site-jetable.mjs`').toBe(1);
+    const { images: releve } = JSON.parse(valeurs[0]) as { images?: ReleveImages };
+    if (releve === undefined) throw new Error('relevé des images absent de resultat.json');
+    return releve;
+  }
+
+  it("le banc range sur un vrai dépôt git la fiche et les octets d'une image ajoutée sous la même identité", () => {
+    const { ajoutee } = images();
+    const fiche = ajoutee.fiches.find((f) => f.fiche.id === ajoutee.identite)?.fiche;
+
+    expect(fiche, 'fiche de l\'image ajoutée absente du dépôt').toBeDefined();
+    expect(typeof fiche?.nomOrigine).toBe('string');
+    expect(fiche?.nomOrigine).not.toBe('');
+    expect(Number(fiche?.largeur)).toBeGreaterThan(0);
+    expect(Number(fiche?.hauteur)).toBeGreaterThan(0);
+    expect(typeof fiche?.description).toBe('string');
+    expect(fiche?.description).not.toBe('');
+    expect(
+      ajoutee.octets.some((chemin) => chemin.startsWith(`medias/${ajoutee.identite}.`)),
+      `octets de ${ajoutee.identite} absents de la branche des images`,
+    ).toBe(true);
+  });
+
+  it("SC-04b — toute fiche du dépôt a ses octets sur la branche des images sous la même identité", () => {
+    const { ajoutee, depart } = images();
+    expect(depart.fiches.length, 'aucune fiche relevée dans le dépôt de départ').toBeGreaterThan(0);
+    expect(depart.octets.length, 'aucun octet relevé sur la branche des images du dépôt de départ').toBeGreaterThan(0);
+    for (const { fiches, octets } of [depart, ajoutee]) {
+      for (const { fiche } of fiches) {
+        expect(
+          octets.some((chemin) => chemin.startsWith(`medias/${String(fiche.id)}.`)),
+          `octets de ${String(fiche.id)} absents`,
+        ).toBe(true);
+      }
+    }
+  });
+});
