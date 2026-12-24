@@ -71,8 +71,8 @@ et 7) du change.
 
 ## Critères
 
-- [ ] Quand on lit la procédure de reconstruction, chaque geste ne demande que le dépôt du client et des outils que la procédure nomme, sans compte, sans clé et sans passage par l'administration   (SC-02a)
-- [ ] Quand on lit la procédure de reconstruction, elle dit que le site reconstruit n'offre aucune administration, qu'un formulaire de devis s'y affiche mais n'envoie aucune demande tant qu'aucun serveur ne le reçoit, et que les coordonnées du site restent affichées sur chaque page   (SC-02b)
-- [ ] Quand on lit la procédure de reconstruction, elle donne l'adresse que le formulaire vise, les renseignements qu'il envoie, et la réponse qui fait lire au visiteur que sa demande est envoyée, qu'un champ est refusé, que le formulaire a changé, que la limite d'envois est atteinte ou que l'envoi a échoué   (SC-02c)
-- [ ] Quand l'adresse visée, le nom d'un renseignement envoyé ou une réponse reconnue change dans le formulaire du site, un contrôle du produit échoue tant que la procédure ne dit pas la même chose   (SC-02d)
-- [ ] Quand on lit la procédure de reconstruction, elle dit que recevoir les demandes reste à écrire par le tiers, et que ce qu'il écrit doit vérifier ce qu'il reçoit et limiter les envois répétés   (SC-02e)
+- [x] Quand on lit la procédure de reconstruction, chaque geste ne demande que le dépôt du client et des outils que la procédure nomme, sans compte, sans clé et sans passage par l'administration   (SC-02a)
+- [x] Quand on lit la procédure de reconstruction, elle dit que le site reconstruit n'offre aucune administration, qu'un formulaire de devis s'y affiche mais n'envoie aucune demande tant qu'aucun serveur ne le reçoit, et que les coordonnées du site restent affichées sur chaque page   (SC-02b)
+- [x] Quand on lit la procédure de reconstruction, elle donne l'adresse que le formulaire vise, les renseignements qu'il envoie, et la réponse qui fait lire au visiteur que sa demande est envoyée, qu'un champ est refusé, que le formulaire a changé, que la limite d'envois est atteinte ou que l'envoi a échoué   (SC-02c)
+- [x] Quand l'adresse visée, le nom d'un renseignement envoyé ou une réponse reconnue change dans le formulaire du site, un contrôle du produit échoue tant que la procédure ne dit pas la même chose   (SC-02d)
+- [x] Quand on lit la procédure de reconstruction, elle dit que recevoir les demandes reste à écrire par le tiers, et que ce qu'il écrit doit vérifier ce qu'il reçoit et limiter les envois répétés   (SC-02e)
