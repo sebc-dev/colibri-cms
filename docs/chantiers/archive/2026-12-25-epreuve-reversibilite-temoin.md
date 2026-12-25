@@ -29,3 +29,10 @@ un accès en lecture seule au dépôt témoin. Ensuite j'allais jouer CT-54.1 da
 - Étiqueter `main` sans monter le numéro — la version livrée aurait déclaré 0.2.0.
 - Rendre à l'image de la page Contact de la recette son identité `media-fixture-equipe` — il faudrait vider la base et reposer le site factice, ce qui demande `wrangler`.
 - `recette.mjs session` et `recette.mjs sql` — ils exigent la connexion `wrangler` que je n'avais plus.
+
+## Issue
+Épreuve jouée le 2026-12-25 : CT-54.1 à CT-54.7 OK, un écart consigné sur CT-54.1 (reconstruction
+refusée dans un conteneur Docker par défaut, où `localhost` désigne d'abord l'adresse IPv6).
+L'instance témoin est passée à `v0.3.2` et non `v0.3.0` : le contrôle de livraison refusait un test
+qui portait le nom de l'intégrateur (#437, #438, #439). Verdicts reportés au § 54 du cahier ; sortie
+datée dans `~/projets/colibri-temoin/epreuve-reversibilite-2026-12-25/`.
