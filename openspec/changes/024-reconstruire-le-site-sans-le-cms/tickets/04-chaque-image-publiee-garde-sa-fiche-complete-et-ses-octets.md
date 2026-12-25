@@ -47,4 +47,4 @@ Changer la forme d'une fiche ou le rangement des octets.
 ## Critères
 
 - [x] Quand on lit les fiches d'images du contenu de départ du produit, chacune porte une identité, un nom d'origine, une largeur, une hauteur et une description   (SC-04a)
-- [ ] Quand l'éditrice publie une page qui pose une image qu'elle a ajoutée, le dépôt porte la fiche de cette image avec ses quatre renseignements, et la branche des images porte ses octets sous la même identité   (SC-04b)
+- [x] Quand l'éditrice publie une page qui pose une image qu'elle a ajoutée, le dépôt porte la fiche de cette image avec ses quatre renseignements, et la branche des images porte ses octets sous la même identité   (SC-04b)
