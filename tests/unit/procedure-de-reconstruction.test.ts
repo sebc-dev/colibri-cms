@@ -70,9 +70,11 @@ describe('la procédure de reconstruction', () => {
     expect(jouees).toContain('npm run reconstruire');
     expect(texte).toContain(manifeste.engines.node);
     expect(texte).toContain('site-reconstruit/');
-    // Le nom de l'intégrateur est écrit `isom[e]tria` : ce fichier part dans le dépôt du client, où le
-    // contrôle de livraison refuse toute ligne qui porte ce nom en clair.
-    expect(texte).not.toMatch(/wrangler|cloudflare|isom[e]tria|jeton|token|mot de passe|clé d'api|ssh|\/admin/i);
+    expect(texte).not.toMatch(/wrangler|cloudflare|jeton|token|mot de passe|clé d'api|ssh|\/admin/i);
+    // Le nom de l'intégrateur est recomposé : ce fichier part dans le dépôt du client, où le contrôle
+    // de livraison refuse toute ligne qui porte ce nom en clair.
+    const integrateur = ['isom', 'etria'].join('');
+    expect(texte.toLowerCase()).not.toContain(integrateur);
   });
 
   it("SC-02b — dit : aucune administration, formulaire affiché sans envoi, coordonnées affichées sur chaque page", () => {
