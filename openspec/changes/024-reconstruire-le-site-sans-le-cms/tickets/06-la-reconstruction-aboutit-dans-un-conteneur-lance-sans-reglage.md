@@ -62,7 +62,7 @@ L'arrivée du dépôt par un accès en lecture seule (second écart du § 54). U
 réseau. Tout autre environnement que le conteneur Docker lancé sans réglage.
 
 **Références.** `docs/cahier-de-test.md` § 54 (CT-54.1), ticket 01 du change, `design.md` (D3, D4),
-fiche `docs/chantiers/en-attente/2026-12-26-suites-epreuve-de-reversibilite.md`.
+fiche `docs/chantiers/archive/2026-12-26-suites-epreuve-de-reversibilite.md`.
 
 ## Critères
 
