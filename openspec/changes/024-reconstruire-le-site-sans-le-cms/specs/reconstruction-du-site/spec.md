@@ -69,6 +69,14 @@ dépôt. Elle MUST s'arrêter, en nommant ce qui manque, plutôt que de produire
 - **WHEN** la commande de reconstruction est lancée dans un clone du dépôt du client, sur un poste qui n'est connecté à aucun compte et ne porte aucune clé
 - **THEN** elle aboutit et produit un dossier qui porte une page pour chaque page déclarée
 
+#### Scenario: La reconstruction aboutit dans un conteneur lancé sans réglage
+- **WHEN** la commande de reconstruction est lancée dans un environnement où `localhost` désigne d'abord l'adresse IPv6 de la machine, comme un conteneur Docker lancé sans réglage
+- **THEN** elle aboutit, sans réglage à faire par celui qui la lance
+
+#### Scenario: La construction reçoit la préférence pour l'adresse IPv4
+- **WHEN** la commande de reconstruction est lancée, que celui qui la lance ait déjà posé des réglages de Node ou non
+- **THEN** la construction qu'elle lance reçoit la préférence pour l'adresse IPv4 de `localhost`, et garde les réglages de Node déjà posés
+
 #### Scenario: Chaque page porte son contenu publié
 - **WHEN** le site est reconstruit depuis un dépôt dont l'éditrice a publié
 - **THEN** chaque page reconstruite porte les textes publiés de cette page
@@ -85,8 +93,9 @@ dépôt. Elle MUST s'arrêter, en nommant ce qui manque, plutôt que de produire
 
 Les pages du site reconstruit SHALL être celles que produit la construction ordinaire, celle de la
 mise en ligne : mêmes textes, mêmes images, mêmes formulaires de devis. La reconstruction MUST NOT
-retirer ni remplacer un formulaire. Le dossier produit MUST NOT porter l'administration ni rien de
-ce qui reçoit une demande.
+retirer ni remplacer un formulaire. Le dossier produit MUST NOT porter de page de l'administration
+ni rien de ce qui reçoit une demande. Il peut garder des fichiers de script que la construction
+ordinaire publie déjà avec le site en ligne et qu'aucune de ses pages n'appelle.
 
 #### Scenario: Les pages reconstruites sont celles de la construction ordinaire
 - **WHEN** le site est reconstruit puis bâti par la construction ordinaire depuis le même dépôt
