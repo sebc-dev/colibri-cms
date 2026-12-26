@@ -1,0 +1,189 @@
+## Context
+
+Motivation : voir `proposal.md` - Why. État du produit, lu dans le dépôt le 2026-12-26 :
+
+- **Ce qui existe pour l'intégrateur.** `docs/livraison.md` donne la mise en service et le passage
+  de version, session par session. L'outil `scripts/livraison.mjs` porte cinq gestes (`depot`,
+  `controler`, `base`, `semer`, `inventaire`) ; il est déposé dans le dépôt du client avec le reste
+  du code. L'inventaire de livraison liste déjà chaque clé, chaque liaison et chaque personne qui a
+  accès, sans valeur, avec deux colonnes laissées à la main : « au nom de » et « où la valeur est
+  rangée ».
+- **Ce que le dépôt du client porte déjà.** `RECONSTRUIRE.md` à sa racine (change 024), le code, le
+  contenu publié, la branche des images, `instance.json`. Il ne porte pas `docs/`.
+- **Ce qui manque.** Un texte pour un tiers qui n'a que les accès du client ; une procédure de
+  publication ; une procédure de réétablissement. Le geste `semer` refuse dès qu'une autre adresse
+  est autorisée (« Une autre adresse est déjà autorisée sur cette instance ») : rien n'outille le
+  cas où la boîte et le code de secours sont perdus tous les deux.
+- **La base.** `adresses_autorisees` (une ligne), `sessions`, `codes_connexion`, `code_de_secours`
+  (une ligne, une empreinte, jamais le code, ADR-0032), `remplacement_adresse` et
+  `codes_remplacement` (ADR-0033). Les codes ne partent que vers une adresse de destination
+  vérifiée du compte de la plateforme (ADR-0002, ADR-0033).
+- **L'administration.** « Code de secours » et « Adresse e-mail » s'atteignent par deux liens en bas
+  de l'écran Réglages (`src/pages/admin/reglages.astro`), pas par le menu des cinq rubriques.
+- **Arbitrages de l'humain du 2026-12-26.** Un modèle commun plus une fiche à remplir ; une
+  documentation commune, sans donnée sensible, dans l'administration ; l'épreuve de passation jouée
+  dans ce change, sur le texte brut ; le réétablissement par commandes écrites maintenant, par un
+  geste outillé plus tard ; la mise en forme du dossier hors de ce change.
+
+## Goals / Non-Goals
+
+**Goals :**
+- Un modèle de dossier en texte brut, versionné avec le produit, que l'humain met en forme ensuite
+  sans en changer un geste.
+- Une fiche d'instance qui prolonge l'inventaire de livraison au lieu de le refaire.
+- Des procédures que des contrôles du produit gardent d'accord avec le code : commandes du
+  réétablissement, mots de la publication, absence d'identifiant de l'intégrateur.
+- Un écran « Aide » statique, sans donnée d'instance, sans dépendance neuve.
+- Une épreuve de passation jouable sur l'instance témoin sans rien y détruire.
+
+**Non-Goals :**
+- La mise en forme du dossier (charte de l'intégrateur, PDF, impression).
+- Un geste outillé de réétablissement (prévu après les premiers clients).
+- Le dépôt automatique du dossier chez le client par l'outil de livraison.
+- Une aide contextuelle par écran, une recherche, ou une aide éditable par l'éditrice.
+- Toute donnée d'instance dans l'administration.
+
+## Decisions
+
+**D1 — Le modèle vit dans `docs/dossier-d-instance/`, un fichier Markdown par partie.**
+`README.md` (ce qu'est le dossier, à qui il s'adresse, l'ordre des parties), `fiche-d-instance.md`,
+`redeploiement.md`, `publication.md`, `reconstruction.md`, `reetablissement.md`. Markdown simple :
+titres, listes numérotées, tableaux, blocs de commandes ; aucune mise en page. Pourquoi : c'est la
+matière que l'humain habillera, et `docs/` est déjà le lieu des procédures (`livraison.md`,
+`RECONSTRUIRE.md`). Écarté : un seul fichier (les contrôles visent des parties distinctes) ; un
+gabarit HTML (ce serait déjà de la mise en forme).
+
+**D2 — Le dossier n'est pas déposé dans le dépôt du client.** Le dépôt du client ne reçoit pas
+`docs/`, et la fiche remplie porte des adresses et des lieux de rangement : elle ne va dans aucun
+dépôt (même règle que l'inventaire, `livraison-d-instance`). Le dossier est remis au client à la
+livraison, dans un espace à lui ; la fiche dit lequel, et l'écran « Aide » dit à l'éditrice qu'il
+existe. `docs/livraison.md` gagne ce geste, après l'inventaire. Écarté : le poser par `depot` comme
+`RECONSTRUIRE.md` — le dépôt est lisible de tout collaborateur, donc parfois plus ouvert que les
+rangements décrits (FR-110), et l'humain veut un document mis en forme.
+
+**D3 — La fiche part de l'inventaire.** Ses lignes « identifiants » reprennent les noms que
+l'inventaire liste (`JETON_DEPOT`, `JETON_ADRESSES_EMAIL`, la clé de construction, le raccordement),
+plus trois lignes que l'inventaire ne peut pas connaître : le code de secours, le mot de passe de
+chaque compte, le nom de domaine chez son registraire. Un contrôle lit la liste des clés que le
+produit sait lire, celle dont l'inventaire se sert, et refuse une fiche qui en oublie une. La fiche
+n'a pas de colonne « valeur ».
+
+**D4 — Le redéploiement se décrit en trois situations, et réemploie les gestes existants.**
+(1) Relancer la mise en ligne : dans le compte de la plateforme du client, relancer la dernière
+construction. (2) Remplacer une clé : les gestes 3 et 4 de `docs/livraison.md`, récrits pour une
+session du client seule ; c'est ici qu'entre la consigne de `docs/security.md` (clé du dépôt retirée
+après un an sans usage, message lu par l'éditrice, remède). (3) Refaire le raccordement et la base :
+gestes 3 à 5 de la livraison, avec `base` et `semer` joués depuis un clone du dépôt du client, où
+l'outil est déjà déposé. Aucun geste neuf dans l'outil. Écarté : renvoyer à `docs/livraison.md` — le
+tiers n'a pas le dépôt du produit, et ce texte suppose l'intégrateur.
+
+**D5 — La procédure de publication a un seul texte, tenu par un contrôle.** Le texte de référence
+est celui de l'écran « Aide » (D7). `docs/dossier-d-instance/publication.md` en est la copie en
+Markdown ; un test compare les deux, texte visible contre texte visible, et échoue s'ils divergent.
+Même patron que le change 024, qui garde `RECONSTRUIRE.md` d'accord avec le formulaire. Écarté :
+rendre le Markdown dans l'administration — le HTML brut est confiné au rendu des emplacements
+(invariant `I5`), et il faudrait une relation `admin → render` que la matrice de `I1` ne prévoit pas.
+
+**D6 — Le réétablissement est une suite de commandes sur la base, jouées dans la console du compte
+de la plateforme.** Ordre des gestes : ajouter la nouvelle adresse comme adresse de destination et
+la faire vérifier ; jouer le bloc de commandes ; l'éditrice se connecte par la nouvelle adresse et
+crée son code de secours sur l'écran « Code de secours ». Le bloc, tel qu'il sera écrit dans
+`reetablissement.md` :
+
+```sql
+delete from sessions;
+delete from codes_connexion;
+delete from code_de_secours;
+delete from remplacement_adresse;
+delete from codes_remplacement;
+delete from adresses_autorisees;
+insert into adresses_autorisees (adresse) values ('<nouvelle adresse>');
+```
+
+Aucun terminal, aucun outil à installer, aucune clé créée. Le code de secours n'est gardé qu'en
+empreinte : le bloc la retire, rien ne permet de retrouver le code (FR-119, ADR-0032). Un test
+extrait ce bloc du fichier, le joue sur la base de test, puis exerce les vraies routes : la demande
+de code aboutit pour la nouvelle adresse, pas pour l'ancienne ; une session ouverte avant est
+refusée ; l'ancien code de secours est refusé. Le test échoue aussi si une migration ajoute une
+table d'authentification que le bloc ignore (liste tenue dans le test, à compléter à la main).
+L'invariant `I20` ne s'applique pas : il vise les fichiers de `migrations/`, pas une procédure.
+Écarté pour ce change, retenu pour plus tard : un geste de l'outil. Le jour où il existe, le bloc
+est remplacé par une commande et le test suit.
+
+**D7 — L'écran « Aide » est une page statique de l'administration.** Route
+`src/pages/admin/aide.astro`, derrière le garde de session (`I6`), rendue par un gabarit sous
+`src/admin/` sans directive `client:*` (`I4`), sans lecture de la base ni d'`instance.json`
+(`I8`, `I19`). Son texte est écrit dans le gabarit, en HTML simple. Un lien « Aide » s'ajoute en
+bas de l'écran Réglages, à côté des deux liens existants : le menu des cinq rubriques ne change pas.
+L'écran ne porte que ce qui s'adresse à l'éditrice ; FR-117 exclut les trois procédures du tiers.
+Écarté : une sixième rubrique (elle modifierait `mise-en-page-administration` pour un écran lu
+rarement) ; une aide hors session (elle n'apporte rien à qui ne peut pas entrer : l'écran de
+connexion mène déjà au code de secours).
+
+**D8 — Le contrôle des mots.** Les tests d'intégration portent déjà des contrôles FR-117 par écran.
+L'écran « Aide » et `publication.md` reçoivent le leur, sur une liste de termes de développeur
+écrite dans le test. Le modèle entier reçoit un contrôle d'absence des identifiants de
+l'intégrateur, par le même jugement que `controler --proscrire`, et un contrôle d'absence de toute
+valeur de la forme d'une clé.
+
+**D9 — L'épreuve de passation réemploie le cadre de l'épreuve de réversibilité.** Instance témoin,
+session du client ouverte par l'humain, tiers joué par Claude dans un environnement neuf, écart
+consigné sans retouche, sortie datée hors des dépôts (§ 54 du cahier comme modèle). Elle joue : la
+lecture de la fiche remplie du témoin ; la situation 1 du redéploiement ; la situation 2 pour la clé
+du dépôt ; une publication ; le réétablissement vers une seconde adresse, puis le retour à l'adresse
+d'origine par la même procédure. Elle ne joue pas la situation 3 (voir Open Questions).
+
+**Conformité.** Aucun ADR accepté n'est contredit : ADR-0032 (le code n'est jamais lu ni transmis),
+ADR-0033 (adresse de destination vérifiée avant tout envoi), ADR-0034 et `I8` (aucune valeur
+d'instance hors d'`instance.json`), ADR-0035 (la mise en ligne s'exécute dans le compte du client),
+ADR-0021 (clé du dépôt), ADR-0006 et `I4` (administration rendue par le serveur). Aucune décision
+structurante nouvelle : pas d'ADR proposé. Le futur geste outillé de réétablissement en demandera
+peut-être un.
+
+## Architecture
+
+**Éléments touchés (FQN) :**
+- `colibri-cms.worker.routes` — la route de l'écran « Aide » (`src/pages/admin/aide.astro`) et le
+  lien ajouté à l'écran Réglages.
+- `colibri-cms.worker.admin` — le gabarit de l'écran « Aide ».
+- `colibri-cms.worker.platform` — le garde de session, importé par la route neuve, sans changement.
+
+Le modèle de dossier (`docs/dossier-d-instance/`) et ses contrôles (`tests/`) ne sont rattachés à
+aucun élément du modèle.
+
+**Relations ajoutées / retirées :** aucune. La route emploie `routes → admin` et
+`routes → platform`, qui existent déjà. Aucun fichier `.c4` n'est édité.
+
+## Risks / Trade-offs
+
+- [Des commandes tapées à la main sur la base en service] → le bloc est court, joué d'un seul
+  tenant, gardé par un test, et éprouvé sur l'instance témoin dans les deux sens. La procédure dit
+  de le copier tel quel et de ne changer que l'adresse. Le geste outillé le remplacera.
+- [Une adresse saisie avec une majuscule ou une espace ne correspond pas à ce que l'éditrice tape]
+  → la procédure demande l'adresse en minuscules, sans espace ; le ticket vérifie comment `semer`
+  et la connexion comparent les adresses, et aligne le texte.
+- [La situation 3 du redéploiement n'est pas éprouvée] → elle ne réemploie que des gestes déjà
+  éprouvés à la livraison (changes 020 à 022), et le dossier dit qu'elle n'a pas été rejouée par un
+  tiers. Voir Open Questions.
+- [La mise en forme retire ou réécrit un geste] → la règle est écrite dans `README.md` du modèle ;
+  le texte brut reste la référence versionnée, et c'est lui que l'épreuve a prouvé.
+- [L'écran « Aide » vieillit quand un écran change] → le contrôle D5 ne garde que la publication ;
+  les autres paragraphes renvoient aux écrans par leur nom, que les tests de ces écrans gardent déjà.
+- [La fiche remplie traîne sur le poste de l'intégrateur] → la livraison fait retirer le dossier
+  rempli après remise, comme elle fait purger les historiques.
+- [L'écran « Aide » n'a pas de FR dans la vision] → dit dans le proposal ; l'humain complète
+  `docs/vision.md` hors de ce change.
+
+## Migration Plan
+
+Aucune migration de base. Une instance déjà livrée reçoit l'écran « Aide » au prochain passage de
+version. Son dossier se remplit à la main, depuis son inventaire de livraison : pour l'instance
+témoin, c'est le premier geste de l'épreuve. Retour arrière : retirer la route et le lien ; le
+modèle de dossier n'a aucun effet sur une instance en service.
+
+## Open Questions
+
+- **Faut-il éprouver la situation 3 du redéploiement (raccordement et base refaits) ?** Elle
+  demande de détruire puis de refaire le Worker et la base de l'instance témoin. Le design ne la
+  joue pas. La décision se prend à la décomposition en tickets : elle n'ajoute qu'un cas à
+  l'épreuve et ne change ni les specs ni l'approche.
