@@ -41,3 +41,13 @@ reconstruction dans un conteneur lancé sans réglage, puis fermer cette fiche.
   à un message qui ne nomme ni Docker ni IPv6.
 - Élaguer `_astro/` pour le second — suivre les imports entre scripts risquait de casser le
   formulaire public, pour des fichiers déjà publics sur le site en ligne.
+
+## Issue
+Les deux défauts sont traités, le 2026-12-26.
+- Refus dans un conteneur Docker lancé sans réglage : corrigé par le ticket 06 du change 024
+  (PR #442). `scripts/reconstruire.mjs` fait préférer l'adresse IPv4 de `localhost` à la
+  construction ; deux tests gardent ce réglage. Le rejeu complet en conteneur est consigné au § 54
+  du cahier : refusé avec la commande d'avant, abouti avec la commande corrigée.
+- Fichiers de script de l'administration dans `site-reconstruit/_astro/` : l'exigence du change 024
+  est resserrée sur « aucune page de l'administration » (PR #441). Rien n'est élagué.
+Reste hors de cette fiche : l'archivage du change 024.
