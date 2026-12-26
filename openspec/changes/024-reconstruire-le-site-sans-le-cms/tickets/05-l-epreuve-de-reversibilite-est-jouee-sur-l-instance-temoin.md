@@ -65,6 +65,7 @@ change, `docs/cahier-de-test.md` § 53, `docs/livraison.md` › « Passer à une
 ## Critères
 
 - [x] Quand la procédure du dépôt de l'instance témoin est suivie à la lettre dans un environnement neuf, sans compte, sans clé et sans le dépôt du produit, la reconstruction aboutit et le site reconstruit se sert depuis ses seuls fichiers   (SC-05a)
+  Constaté au second environnement ; refusé dans un conteneur Docker aux réglages par défaut — voir les écarts consignés au § 54 du cahier (CT-54.1).
 - [x] Quand les pages du site reconstruit sont comparées à celles du site en ligne, chaque page en ligne a sa page reconstruite, avec les mêmes textes et les mêmes formulaires   (SC-05b)
 - [x] Quand les pages du site reconstruit sont comparées à celles du site en ligne, chaque image en ligne figure dans la page reconstruite, au même emplacement, avec la même description et les mêmes dimensions   (SC-05c)
 - [x] Quand une même page est ouverte en ligne et dans le site reconstruit, à la même largeur d'écran, les deux ont la même mise en page   (SC-05d)
