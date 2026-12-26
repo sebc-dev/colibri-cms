@@ -255,11 +255,19 @@ function fichiersDe(dossier) {
 }
 
 /** Joue `npm run reconstruire` dans `clone`, sans compte ni clé, avec un profil vide posé dans `dossier`. */
-function jouerLaReconstruction(clone, dossier) {
+function jouerLaReconstruction(clone, dossier, reglagesPoses = '') {
   const profilVide = resolve(dossier, 'profil-vide');
   mkdirSync(resolve(profilVide, 'cache-npm'), { recursive: true });
+  // Module préchargé : il relève, dans le processus de `astro build`, les réglages de Node reçus.
+  const releve = resolve(dossier, 'reglages-recus.txt');
+  const sonde = resolve(dossier, 'sonde-reglages.cjs');
+  writeFileSync(
+    sonde,
+    `if (process.argv.some((a) => /astro/.test(a))) require('node:fs').appendFileSync(${JSON.stringify(releve)}, (process.env.NODE_OPTIONS ?? '') + '\\n');\n`,
+  );
   const environnement = {
     ...Object.fromEntries(Object.entries(globalThis.process.env).filter(([nom]) => !VARIABLES_DE_COMPTE.test(nom))),
+    NODE_OPTIONS: `${reglagesPoses} --require=${sonde}`.trim(),
     HOME: profilVide,
     XDG_CONFIG_HOME: profilVide,
     XDG_DATA_HOME: profilVide,
@@ -269,7 +277,13 @@ function jouerLaReconstruction(clone, dossier) {
   };
   const resultat = spawnSync('npm', ['run', 'reconstruire'], { cwd: clone, encoding: 'utf8', stdio: 'pipe', env: environnement });
   const sortie = `${resultat.stdout ?? ''}${resultat.stderr ?? ''}${resultat.error ? String(resultat.error.message) : ''}`;
-  return { code: resultat.status, sortie, fichiers: fichiersDe(resolve(clone, 'site-reconstruit')) };
+  const lignes = existsSync(releve) ? readFileSync(releve, 'utf8').trim().split('\n') : [];
+  return {
+    code: resultat.status,
+    sortie,
+    fichiers: fichiersDe(resolve(clone, 'site-reconstruit')),
+    reglagesNode: { poses: reglagesPoses, recus: lignes.length > 0 ? lignes[lignes.length - 1] : null },
+  };
 }
 
 /**
@@ -277,7 +291,7 @@ function jouerLaReconstruction(clone, dossier) {
  * et consigne le code, la sortie et les fichiers du dossier produit dans `resultat.json`. Ne fait jamais
  * échouer le script : c'est le test qui juge. `avecAncienSite` pose d'abord le dossier d'une passe précédente.
  */
-function reconstruireDepuis(nomFixture, avecAncienSite = false) {
+function reconstruireDepuis(nomFixture, avecAncienSite = false, reglagesPoses = '') {
   const dossier = resolve(RECONSTRUCTION, nomFixture);
   const depot = resolve(dossier, 'depot');
   const clone = resolve(dossier, 'clone');
@@ -289,12 +303,12 @@ function reconstruireDepuis(nomFixture, avecAncienSite = false) {
     mkdirSync(resolve(clone, 'site-reconstruit'), { recursive: true });
     writeFileSync(resolve(clone, 'site-reconstruit/ancien.html'), '<p>passe précédente</p>');
   }
-  writeFileSync(resolve(dossier, 'resultat.json'), JSON.stringify(jouerLaReconstruction(clone, dossier)));
+  writeFileSync(resolve(dossier, 'resultat.json'), JSON.stringify(jouerLaReconstruction(clone, dossier, reglagesPoses)));
   globalThis.console.log(`✔ reconstruction « ${nomFixture} » consignée dans ${resolve(dossier, 'resultat.json')}`);
 }
 
 reconstruireDepuis('site-jetable');
-reconstruireDepuis('site-jetable-images');
+reconstruireDepuis('site-jetable-images', false, '--max-old-space-size=2048');
 reconstruireDepuis('site-jetable-image-manquante', true);
 
 // --- Change 020, ticket 06 : le geste `depot` de l'outil de livraison, joué pour de vrai. ---

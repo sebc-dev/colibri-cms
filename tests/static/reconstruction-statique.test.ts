@@ -15,6 +15,11 @@ interface Resultat {
   readonly code: number | null;
   readonly sortie: string;
   readonly fichiers: readonly string[] | null;
+  /**
+   * Ticket 06 : les réglages de Node que le banc a posés avant de jouer la commande (`poses`, vide si aucun)
+   * et ceux que le processus de la construction a reçus (`recus`, relevés par un module préchargé).
+   */
+  readonly reglagesNode?: { readonly poses: string; readonly recus: string | null };
 }
 
 const RESULTATS = import.meta.glob<string>('/.wrangler/reconstruction/*/resultat.json', {
@@ -149,5 +154,22 @@ describe('la commande de reconstruction, jouée dans un clone du dépôt du clie
       expect(chemin, 'page de l’administration').not.toMatch(/(^|\/)admin(\/|$)/);
       expect(chemin, 'programme du Worker').not.toMatch(/(^|\/)(_worker\.js|server|api)(\/|\.|$)|wrangler/);
     }
+  });
+
+  it('SC-06b — la construction reçoit la préférence IPv4 pour localhost, sans aucun réglage de Node posé avant', () => {
+    const reglages = resultat('site-jetable').reglagesNode;
+
+    expect(reglages, 'le banc ne consigne pas les réglages de Node reçus').toBeDefined();
+    expect(reglages?.poses).toBe('');
+    expect(reglages?.recus ?? '').toContain('--dns-result-order=ipv4first');
+  });
+
+  it('SC-06b — la construction garde les réglages de Node déjà posés par celui qui lance la commande', () => {
+    const reglages = resultat('site-jetable-images').reglagesNode;
+
+    expect(reglages, 'le banc ne consigne pas les réglages de Node reçus').toBeDefined();
+    expect(reglages?.poses, 'le banc doit poser un réglage avant de lancer la commande').not.toBe('');
+    expect(reglages?.recus ?? '').toContain(reglages?.poses ?? '\u0000');
+    expect(reglages?.recus ?? '').toContain('--dns-result-order=ipv4first');
   });
 });

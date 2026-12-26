@@ -27,7 +27,17 @@ function arreter(message) {
 rmSync(SORTIE, { recursive: true, force: true });
 rmSync('dist', { recursive: true, force: true });
 
-const construction = spawnSync('npm', ['run', 'build'], { stdio: 'inherit' });
+// Dans un conteneur sans réglage, `localhost` désigne d'abord l'adresse IPv6 : la construction écoute sur
+// `::1` mais s'appelle en `127.0.0.1`. La préférence IPv4 est posée ici, à la construction seule, en
+// gardant les réglages de Node déjà posés par celui qui lance la commande.
+const PREFERENCE_IPV4 = '--dns-result-order=ipv4first';
+const reglagesPoses = globalThis.process.env.NODE_OPTIONS ?? '';
+const environnement = {
+  ...globalThis.process.env,
+  NODE_OPTIONS: reglagesPoses.includes(PREFERENCE_IPV4) ? reglagesPoses : `${reglagesPoses} ${PREFERENCE_IPV4}`.trim(),
+};
+
+const construction = spawnSync('npm', ['run', 'build'], { stdio: 'inherit', env: environnement });
 if (construction.status !== 0) {
   arreter('la construction du site a été refusée ; voir la cause ci-dessus. Aucun site n’a été produit.');
 }
