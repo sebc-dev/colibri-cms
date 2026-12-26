@@ -1,0 +1,179 @@
+## Purpose
+
+Remettre à chaque client, avec son instance, un dossier qui permet à un tiers de la reprendre avec
+les seuls accès du client : ce qui existe, à quel nom, où chaque identifiant est rangé, et comment
+remettre en ligne, publier, rebâtir le site et rendre l'administration à l'éditrice, sans question à
+l'intégrateur (FR-110 à FR-116, FR-119, SC-014).
+
+## ADDED Requirements
+
+### Requirement: Le produit porte un modèle de dossier commun à toutes les instances
+
+Le produit SHALL porter le texte du dossier d'instance sous la forme d'un modèle : une présentation
+de ce qu'est le dossier, une fiche à remplir pour l'instance, et quatre procédures (redéploiement,
+publication, reconstruction, réétablissement). Le modèle MUST être le même pour tous les clients
+d'une même version. Il MUST NOT nommer l'intégrateur, ni aucun de ses comptes, de ses domaines ou
+de ses adresses, et aucun de ses gestes MUST NOT renvoyer vers lui. Il MUST NOT porter la valeur
+d'aucun identifiant.
+
+#### Scenario: Le modèle porte ses six parties
+- **WHEN** on lit le modèle de dossier du produit
+- **THEN** il porte la présentation, la fiche à remplir et les procédures de redéploiement, de publication, de reconstruction et de réétablissement
+
+#### Scenario: Le modèle ne nomme pas l'intégrateur
+- **WHEN** le contrôle du produit lit le modèle de dossier en désignant les identifiants de l'intégrateur
+- **THEN** il n'en trouve aucun
+
+#### Scenario: Le modèle ne porte aucune valeur d'identifiant
+- **WHEN** le contrôle du produit lit le modèle de dossier
+- **THEN** il n'y trouve aucune valeur de la forme d'une clé d'accès ni d'un code de secours
+
+### Requirement: La fiche de l'instance recense les comptes et le lieu de chaque identifiant
+
+La fiche à remplir SHALL recevoir, pour une instance : chaque compte ouvert pour elle et le nom au
+titre duquel il l'est ; chaque identifiant que l'instance emploie, le code de secours compris, avec
+le lieu où il est rangé ; les comptes dont la récupération dépend de la boîte e-mail de l'éditrice ;
+le lieu où le dossier lui-même est déposé. Elle MUST demander un lieu de rangement et MUST NOT
+offrir de place à une valeur. Elle MUST dire que le code de secours ne s'y écrit jamais et que rien
+de ce qu'elle porte ne permet de le retrouver. La fiche remplie MUST NOT être versée dans un dépôt.
+
+#### Scenario: La fiche demande chaque compte et son titulaire
+- **WHEN** on lit la fiche à remplir
+- **THEN** elle demande, pour le compte de la plateforme, le compte du dépôt, le nom de domaine et la boîte de l'adresse autorisée, le nom au titre duquel chacun est ouvert
+
+#### Scenario: La fiche demande le lieu de chaque identifiant que l'inventaire liste
+- **WHEN** l'inventaire de livraison d'une instance liste ses clés
+- **THEN** la fiche à remplir porte une ligne pour chacune, avec un lieu de rangement à renseigner et aucune place pour sa valeur
+
+#### Scenario: La fiche demande le lieu du code de secours, jamais le code
+- **WHEN** on lit la fiche à remplir
+- **THEN** elle demande où l'éditrice range son code de secours, et dit que le code ne s'écrit ni dans la fiche ni dans le dossier
+
+#### Scenario: La fiche demande les comptes qui dépendent de la boîte de l'éditrice
+- **WHEN** on lit la fiche à remplir
+- **THEN** elle demande, pour chaque compte, si sa récupération passe par la boîte e-mail de l'éditrice
+
+### Requirement: Le dossier est déposé dans un espace du client, pas plus ouvert que ce qu'il décrit
+
+La procédure de livraison SHALL faire remettre le dossier rempli au client, dans un espace qui lui
+appartient et qu'il connaît. L'accès à cet espace MUST NOT être plus ouvert que celui des comptes
+et des rangements que le dossier décrit. Le dossier MUST NOT être déposé dans un espace de
+l'intégrateur, ni y rester après la livraison. La fiche MUST dire où le dossier est déposé.
+
+#### Scenario: La livraison remet le dossier au client
+- **WHEN** on suit la procédure de livraison jusqu'à son dernier geste
+- **THEN** elle fait remplir la fiche, remettre le dossier au client dans un espace à lui, et inscrire ce lieu dans la fiche
+
+#### Scenario: L'intégrateur ne garde pas le dossier rempli
+- **WHEN** on suit la procédure de livraison jusqu'à son dernier geste
+- **THEN** elle fait retirer le dossier rempli de tout espace de l'intégrateur
+
+### Requirement: Le dossier porte la procédure de redéploiement
+
+Le dossier SHALL porter une procédure qui remet l'instance en ligne depuis les seuls comptes du
+client. Elle MUST couvrir trois situations, de la plus légère à la plus lourde : relancer la mise en
+ligne de la version que le dépôt porte ; remplacer une clé qui n'est plus acceptée ; refaire le
+raccordement du dépôt et la base quand ils n'existent plus. Aucun geste MUST NOT exiger un compte,
+une clé ou une intervention de l'intégrateur. Elle MUST dire ce que chaque situation fait perdre.
+
+#### Scenario: Chaque geste du redéploiement se joue avec les accès du client
+- **WHEN** on lit la procédure de redéploiement
+- **THEN** chaque geste ne demande que le compte de la plateforme du client, son dépôt et des outils que la procédure nomme
+
+#### Scenario: La procédure dit comment remplacer une clé qui n'est plus acceptée
+- **WHEN** on lit la procédure de redéploiement
+- **THEN** elle dit à quoi se reconnaît une clé du dépôt qui n'est plus acceptée, qu'elle se retire d'elle-même après un an sans usage, et comment en poser une neuve dans une session du client
+
+#### Scenario: La procédure dit ce qu'une base refaite fait perdre
+- **WHEN** on lit la procédure de redéploiement
+- **THEN** elle dit qu'une base refaite perd les brouillons, la liste des demandes et l'adresse autorisée, et que le contenu publié et les images sont gardés par le dépôt
+
+### Requirement: Le dossier porte la procédure de publication
+
+Le dossier SHALL porter une procédure qui mène de la correction d'une page à sa mise en ligne :
+corriger, voir l'aperçu, publier, constater la mise en ligne. Elle MUST être écrite avec les mots de
+l'éditrice et MUST NOT employer de terme de développeur. Elle MUST dire quoi faire quand la
+publication n'aboutit pas.
+
+#### Scenario: La procédure mène de la correction à la mise en ligne
+- **WHEN** on lit la procédure de publication
+- **THEN** elle donne, dans l'ordre, la correction d'une page, son aperçu, la publication et le constat que le site public est à jour
+
+#### Scenario: La procédure de publication n'emploie aucun terme de développeur
+- **WHEN** le contrôle du produit lit la procédure de publication
+- **THEN** il n'y trouve aucun terme de développeur
+
+#### Scenario: La procédure dit quoi faire quand la publication n'aboutit pas
+- **WHEN** on lit la procédure de publication
+- **THEN** elle dit que les corrections restent en place, et renvoie à la procédure de redéploiement
+
+### Requirement: Le dossier renvoie à la procédure de reconstruction déposée dans le dépôt
+
+Le dossier SHALL dire où se trouve la procédure de reconstruction du site : à la racine du dépôt du
+client. Il MUST NOT en recopier les gestes, pour qu'il n'en existe qu'un texte.
+
+#### Scenario: Le dossier désigne la procédure du dépôt
+- **WHEN** on lit la partie « reconstruction » du dossier
+- **THEN** elle nomme le fichier de procédure à la racine du dépôt du client et ne redonne aucun de ses gestes
+
+### Requirement: Le dossier porte la procédure de réétablissement
+
+Le dossier SHALL porter une procédure qui rend l'administration à l'éditrice quand elle a perdu sa
+boîte e-mail et son code de secours : inscrire une nouvelle adresse autorisée, fermer les sessions
+ouvertes, retirer l'ancien code de secours, puis faire créer un nouveau code par l'éditrice. Elle
+MUST se jouer depuis le seul compte de la plateforme du client. Elle MUST NOT permettre de retrouver
+l'ancien code de secours, ni en faire créer un par une autre personne que l'éditrice. Les commandes
+qu'elle donne MUST produire l'effet annoncé sur la base du produit.
+
+#### Scenario: Chaque geste du réétablissement se joue depuis le compte du client
+- **WHEN** on lit la procédure de réétablissement
+- **THEN** chaque geste ne demande que le compte de la plateforme du client et la nouvelle boîte de l'éditrice
+
+#### Scenario: Après le réétablissement, la nouvelle adresse ouvre l'administration
+- **WHEN** les commandes de la procédure sont jouées sur une base dont une autre adresse était autorisée
+- **THEN** la nouvelle adresse est la seule adresse autorisée, et une demande de code pour elle aboutit
+
+#### Scenario: Après le réétablissement, l'ancienne adresse n'ouvre plus rien
+- **WHEN** les commandes de la procédure sont jouées sur une base dont une autre adresse était autorisée
+- **THEN** l'ancienne adresse n'est plus autorisée et aucune session ouverte avant ne reste valable
+
+#### Scenario: Après le réétablissement, l'ancien code de secours est refusé
+- **WHEN** les commandes de la procédure sont jouées sur une base qui portait un code de secours
+- **THEN** l'ancien code de secours est refusé, et l'écran « Code de secours » propose d'en créer un
+
+#### Scenario: La procédure ne redonne jamais l'ancien code
+- **WHEN** on lit la procédure de réétablissement
+- **THEN** aucun de ses gestes ne lit, n'affiche ni ne transmet un code de secours
+
+#### Scenario: Un remplacement d'adresse resté en cours ne survit pas au réétablissement
+- **WHEN** les commandes de la procédure sont jouées sur une base où un remplacement d'adresse était en cours
+- **THEN** ce remplacement est abandonné et aucun de ses codes ne reste valable
+
+### Requirement: L'épreuve de passation est jouée sur une instance réelle
+
+Le dossier SHALL être éprouvé sur une instance réelle, livrée sur des comptes qui ne sont pas ceux
+de l'intégrateur : un tiers, avec les seuls accès du client et le dossier rempli de cette instance,
+redéploie l'instance puis publie une modification en ligne, sans poser de question à l'intégrateur.
+L'épreuve MUST aussi jouer le réétablissement, puis rendre à l'instance son adresse autorisée
+d'origine. La sortie de l'épreuve MUST être conservée, datée, hors du dépôt du produit et du dépôt
+du client, sans clé ni adresse privée.
+
+#### Scenario: Le dossier suffit pour redéployer
+- **WHEN** le tiers suit la procédure de redéploiement du dossier de l'instance témoin, avec les seuls accès du client
+- **THEN** la mise en ligne est relancée et aboutit, sans question à l'intégrateur
+
+#### Scenario: Le dossier suffit pour publier une modification
+- **WHEN** le tiers suit la procédure de publication du dossier sur l'instance témoin
+- **THEN** la modification est visible sur le site public
+
+#### Scenario: Le dossier suffit pour rétablir l'adresse et le code de secours
+- **WHEN** le tiers suit la procédure de réétablissement du dossier sur l'instance témoin
+- **THEN** la nouvelle adresse ouvre l'administration, l'ancien code de secours est refusé et un nouveau code est créé depuis l'écran « Code de secours »
+
+#### Scenario: Chaque lieu de la fiche mène à ce qu'il annonce
+- **WHEN** le tiers cherche chaque compte et chaque identifiant aux lieux que la fiche de l'instance témoin indique
+- **THEN** il trouve chacun, et la fiche ne porte aucune valeur
+
+#### Scenario: La sortie de l'épreuve est conservée
+- **WHEN** l'épreuve est terminée
+- **THEN** sa sortie, datée, est conservée hors du dépôt du produit et du dépôt du client, sans clé ni adresse privée
