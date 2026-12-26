@@ -23,12 +23,21 @@ l'archivage du change 024.
 - `site-reconstruit/_astro/` gardait des fichiers de script de l'administration (`MontageEcranPublier`,
   `MontageEcranDemande`, `MontageEcranFormulaire`, `NouveauCodeDeSecours`…) ; `/admin` et
   `/api/public/demandes` répondaient 404, aucune page d'administration n'était produite.
+- Rejoué le 2026-12-26 avec un programme Node de dix lignes dans la même image : refusé sans
+  réglage, abouti avec `NODE_OPTIONS=--dns-result-order=ipv4first`.
+- Le site en ligne sert déjà ces fichiers de script sans connexion (`/_astro/MontageEcranPublier…js`
+  répond 200 sur le serveur de recette).
+- Tranché par l'humain le 2026-12-26 : pour le premier défaut, un réglage dans la commande
+  (ticket 06 du change 024) ; pour le second, l'exigence resserrée sur « aucune page de
+  l'administration », sans élagage.
 
 ## Prochaine étape
-J'allais faire trancher par l'humain, pour chaque défaut, entre corriger le produit et ajuster le
-texte : pour le premier, une phrase dans `RECONSTRUIRE.md` ou un réglage de la construction ; pour le
-second, élaguer de `_astro/` ce qu'aucune page publique ne référence, ou resserrer l'exigence du
-change sur « aucune page de l'administration ».
+J'allais faire jouer le ticket 06 du change 024, dont la preuve est le rejeu complet de la
+reconstruction dans un conteneur lancé sans réglage, puis fermer cette fiche.
 
 ## Écarté
 - Corriger pendant l'épreuve — le ticket 05 demandait de consigner l'écart tel quel.
+- Une phrase dans `RECONSTRUIRE.md` pour le premier défaut — le tiers aurait dû reconnaître la panne
+  à un message qui ne nomme ni Docker ni IPv6.
+- Élaguer `_astro/` pour le second — suivre les imports entre scripts risquait de casser le
+  formulaire public, pour des fichiers déjà publics sur le site en ligne.
