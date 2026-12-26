@@ -1,8 +1,8 @@
 # 06 — La reconstruction aboutit dans un conteneur lancé sans réglage
 
 **Bloqué par :** —
-**Vérif :** observé
-**Fichiers :** `scripts/reconstruire.mjs`, `docs/cahier-de-test.md`
+**Vérif :** tdd
+**Fichiers :** `scripts/reconstruire.mjs`, `scripts/batir-site-jetable.mjs`, `tests/static/reconstruction-statique.test.ts`, `docs/cahier-de-test.md`
 
 ## Ce que ça livre
 
@@ -18,6 +18,8 @@ Après ce ticket, la commande aboutit dans ce conteneur, sans rien demander à c
 
 - `scripts/reconstruire.mjs` lance la construction avec le réglage de Node
   `--dns-result-order=ipv4first`, de sorte que `localhost` y désigne d'abord `127.0.0.1`.
+- Un test garde ce réglage : le banc joue la commande pour de vrai et consigne ce que la
+  construction a reçu, avec et sans réglage de Node déjà posé.
 - Le § 54 du cahier de test porte le rejeu de CT-54.1 dans un conteneur lancé sans réglage.
 
 **État du code.** Pendant `astro build`, `@astrojs/cloudflare` 14.3.0 ouvre un serveur local sur
@@ -38,7 +40,16 @@ sans réglage, abouti avec `NODE_OPTIONS=--dns-result-order=ipv4first`, abouti a
 - La reconstruction reste la construction ordinaire dont on ne garde que les pages publiques
   (ticket 01) : ni mode de construction propre, ni retouche de l'adaptateur de la plateforme.
 - `RECONSTRUIRE.md` ne change pas : le tiers n'a aucun geste de plus à faire.
-- La preuve est un rejeu complet, pas le programme de dix lignes : un site jetable du banc
+- Le test juge de vrais fichiers, comme ceux du ticket 01 : le banc
+  (`scripts/batir-site-jetable.mjs`) joue `npm run reconstruire` et consigne dans son
+  `resultat.json` les réglages de Node que la construction a reçus ; le test statique les lit. Une
+  piste : un module préchargé par `NODE_OPTIONS`, posé par le banc, qui écrit ce que le processus de
+  la construction voit. Aucun faux de la commande. Les tests statiques existants restent verts sans
+  retouche.
+- La suite de tests ne lance pas Docker : SC-06a ne se prouve pas par un test. Sa preuve est un
+  rejeu complet en conteneur, consigné au § 54 du cahier, et le critère reste non coché tant que ce
+  rejeu n'est pas joué.
+- Le rejeu est complet, pas le programme de dix lignes : un site jetable du banc
   (`scripts/batir-site-jetable.mjs`) ou un clone de dépôt de client, reconstruit par `npm ci` puis
   `npm run reconstruire` dans `node:22-bookworm` lancé sans réglage, sans compte ni clé. Le rejeu se
   joue une fois sans le correctif (refus attendu) et une fois avec (site produit).
@@ -56,3 +67,4 @@ fiche `docs/chantiers/en-attente/2026-12-26-suites-epreuve-de-reversibilite.md`.
 ## Critères
 
 - [ ] Quand la commande de reconstruction est lancée dans un environnement où `localhost` désigne d'abord l'adresse IPv6 de la machine, comme un conteneur Docker lancé sans réglage, elle aboutit, sans réglage à faire par celui qui la lance   (SC-06a)
+- [ ] Quand la commande de reconstruction est lancée, que celui qui la lance ait déjà posé des réglages de Node ou non, la construction qu'elle lance reçoit la préférence pour l'adresse IPv4 de `localhost`, et garde les réglages de Node déjà posés   (SC-06b)

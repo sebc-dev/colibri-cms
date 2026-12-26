@@ -73,6 +73,10 @@ dépôt. Elle MUST s'arrêter, en nommant ce qui manque, plutôt que de produire
 - **WHEN** la commande de reconstruction est lancée dans un environnement où `localhost` désigne d'abord l'adresse IPv6 de la machine, comme un conteneur Docker lancé sans réglage
 - **THEN** elle aboutit, sans réglage à faire par celui qui la lance
 
+#### Scenario: La construction reçoit la préférence pour l'adresse IPv4
+- **WHEN** la commande de reconstruction est lancée, que celui qui la lance ait déjà posé des réglages de Node ou non
+- **THEN** la construction qu'elle lance reçoit la préférence pour l'adresse IPv4 de `localhost`, et garde les réglages de Node déjà posés
+
 #### Scenario: Chaque page porte son contenu publié
 - **WHEN** le site est reconstruit depuis un dépôt dont l'éditrice a publié
 - **THEN** chaque page reconstruite porte les textes publiés de cette page
