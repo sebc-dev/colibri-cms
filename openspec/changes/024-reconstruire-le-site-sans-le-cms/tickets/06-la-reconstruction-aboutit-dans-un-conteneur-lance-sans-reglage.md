@@ -66,5 +66,6 @@ fiche `docs/chantiers/en-attente/2026-12-26-suites-epreuve-de-reversibilite.md`.
 
 ## Critères
 
-- [ ] Quand la commande de reconstruction est lancée dans un environnement où `localhost` désigne d'abord l'adresse IPv6 de la machine, comme un conteneur Docker lancé sans réglage, elle aboutit, sans réglage à faire par celui qui la lance   (SC-06a)
+- [x] Quand la commande de reconstruction est lancée dans un environnement où `localhost` désigne d'abord l'adresse IPv6 de la machine, comme un conteneur Docker lancé sans réglage, elle aboutit, sans réglage à faire par celui qui la lance   (SC-06a)
+  Constaté par le rejeu en conteneur du 2026-12-26, consigné au § 54 du cahier.
 - [x] Quand la commande de reconstruction est lancée, que celui qui la lance ait déjà posé des réglages de Node ou non, la construction qu'elle lance reçoit la préférence pour l'adresse IPv4 de `localhost`, et garde les réglages de Node déjà posés   (SC-06b)
