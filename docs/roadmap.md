@@ -85,5 +85,5 @@ perdre. *Later* dans l'ordre de construction, pas dans l'échéance — rien n'e
       en arrière et un clone en retard ; les mises à niveau de la base ne font qu'ajouter (ADR-0037) ;
       l'instance témoin est passée de `v0.1.1` à `v0.2.0` sans perte, accès de l'intégrateur rouvert
       sur le seul dépôt puis retiré
-- [ ] Reconstruire le site sans le CMS (FR-107→109 · SC-011)
+- [x] Reconstruire le site sans le CMS (FR-107→109 · SC-011)
 - [ ] Dossier d'instance (FR-110→116, FR-119 · SC-014)
