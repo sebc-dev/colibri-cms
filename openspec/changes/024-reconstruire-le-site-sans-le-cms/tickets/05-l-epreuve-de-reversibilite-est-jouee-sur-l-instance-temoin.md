@@ -64,9 +64,10 @@ change, `docs/cahier-de-test.md` § 53, `docs/livraison.md` › « Passer à une
 
 ## Critères
 
-- [ ] Quand la procédure du dépôt de l'instance témoin est suivie à la lettre dans un environnement neuf, sans compte, sans clé et sans le dépôt du produit, la reconstruction aboutit et le site reconstruit se sert depuis ses seuls fichiers   (SC-05a)
-- [ ] Quand les pages du site reconstruit sont comparées à celles du site en ligne, chaque page en ligne a sa page reconstruite, avec les mêmes textes et les mêmes formulaires   (SC-05b)
-- [ ] Quand les pages du site reconstruit sont comparées à celles du site en ligne, chaque image en ligne figure dans la page reconstruite, au même emplacement, avec la même description et les mêmes dimensions   (SC-05c)
-- [ ] Quand une même page est ouverte en ligne et dans le site reconstruit, à la même largeur d'écran, les deux ont la même mise en page   (SC-05d)
-- [ ] Quand un visiteur envoie le formulaire d'une page du site reconstruit, servi sans rien qui reçoive la demande, la page lui dit que sa demande n'a pas pu être envoyée, et sa saisie est conservée   (SC-05e)
-- [ ] Quand l'épreuve est terminée, sa sortie, datée, est conservée hors du dépôt du produit et du dépôt du client   (SC-05f)
+- [x] Quand la procédure du dépôt de l'instance témoin est suivie à la lettre dans un environnement neuf, sans compte, sans clé et sans le dépôt du produit, la reconstruction aboutit et le site reconstruit se sert depuis ses seuls fichiers   (SC-05a)
+  Constaté au second environnement ; refusé dans un conteneur Docker aux réglages par défaut — voir les écarts consignés au § 54 du cahier (CT-54.1).
+- [x] Quand les pages du site reconstruit sont comparées à celles du site en ligne, chaque page en ligne a sa page reconstruite, avec les mêmes textes et les mêmes formulaires   (SC-05b)
+- [x] Quand les pages du site reconstruit sont comparées à celles du site en ligne, chaque image en ligne figure dans la page reconstruite, au même emplacement, avec la même description et les mêmes dimensions   (SC-05c)
+- [x] Quand une même page est ouverte en ligne et dans le site reconstruit, à la même largeur d'écran, les deux ont la même mise en page   (SC-05d)
+- [x] Quand un visiteur envoie le formulaire d'une page du site reconstruit, servi sans rien qui reçoive la demande, la page lui dit que sa demande n'a pas pu être envoyée, et sa saisie est conservée   (SC-05e)
+- [x] Quand l'épreuve est terminée, sa sortie, datée, est conservée hors du dépôt du produit et du dépôt du client   (SC-05f)
