@@ -61,7 +61,7 @@ dépôt qui meurt après un an sans usage) : le dossier la reprend, `docs/securi
 
 ## Critères
 
-- [ ] Chaque geste de la procédure de redéploiement ne demande que le compte de la plateforme du client, son dépôt et des outils que la procédure nomme   (SC-02a)
-- [ ] La procédure de redéploiement dit à quoi se reconnaît une clé du dépôt qui n'est plus acceptée, qu'elle se retire d'elle-même après un an sans usage, et comment en poser une neuve dans une session du client   (SC-02b)
-- [ ] La procédure de redéploiement dit qu'une base refaite perd les brouillons, la liste des demandes et l'adresse autorisée, et que le contenu publié et les images sont gardés par le dépôt   (SC-02c)
-- [ ] La partie « reconstruction » du dossier nomme le fichier de procédure à la racine du dépôt du client et ne redonne aucun de ses gestes   (SC-02d)
+- [x] Chaque geste de la procédure de redéploiement ne demande que le compte de la plateforme du client, son dépôt et des outils que la procédure nomme   (SC-02a)
+- [x] La procédure de redéploiement dit à quoi se reconnaît une clé du dépôt qui n'est plus acceptée, qu'elle se retire d'elle-même après un an sans usage, et comment en poser une neuve dans une session du client   (SC-02b)
+- [x] La procédure de redéploiement dit qu'une base refaite perd les brouillons, la liste des demandes et l'adresse autorisée, et que le contenu publié et les images sont gardés par le dépôt   (SC-02c)
+- [x] La partie « reconstruction » du dossier nomme le fichier de procédure à la racine du dépôt du client et ne redonne aucun de ses gestes   (SC-02d)

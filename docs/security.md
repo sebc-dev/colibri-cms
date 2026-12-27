@@ -71,15 +71,12 @@ Deux préoccupations de `docs/vision.md` sont déclarées **ouvertes**, avant la
 - **DAT-2** — comment l'éditrice s'aperçoit, avec ses seuls moyens, que l'acheminement des demandes a
   cessé en silence.
 
-Une consigne d'exploitation attend le dossier d'instance (SC-014), qui n'existe pas encore :
+Une consigne d'exploitation relève de la procédure « Remettre le site en ligne » du dossier d'instance (SC-014) :
 
 - **La clé du dépôt de publication se crée sans expiration, mais meurt d'inactivité.** C'est une clé
   à portée fine du compte du client (`JETON_DEPOT`, `Contents: Read and write` sur le seul dépôt du
   site), créée **sans date d'expiration** (ADR-0021). GitHub la retire pourtant après un an sans
   usage. La parade décidée par l'ADR-0021 est un appel hebdomadaire au dépôt ; il n'est pas encore
-  livré (change 020). D'ici là, une instance où l'on ne publie pas pendant un an perd sa clé. Le
-  jour où la clé n'est plus acceptée, plus aucune publication ne passe : l'éditrice lit « Prévenez
-  la personne qui s'occupe de votre site », et le journal du serveur porte
-  `[publication] dépôt non abouti` avec `nature: 'acces-refuse'` (change 019, issue #355). Le remède
-  est de poser une clé neuve, créée dans une session du client ; rien n'est perdu, les brouillons
-  restent en place.
+  livré (change 020). D'ici là, une instance où l'on ne publie pas pendant un an perd sa clé.
+  Reconnaître une clé refusée et en poser une neuve relève de la procédure « Remettre le site en
+  ligne » (`docs/dossier-d-instance/redeploiement.md`, situation 2).
