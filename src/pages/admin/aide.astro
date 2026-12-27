@@ -1,0 +1,23 @@
+---
+/**
+ * L'écran « Aide » (change 025, ticket 03,
+ * openspec/changes/025-dossier-d-instance/tickets/03-*.md).
+ *
+ * Derrière la garde de session (ADR-0007, I6). Page statique : le texte est
+ * écrit dans `EcranAide.astro`, sans lecture de la base ni d'`instance.json`,
+ * ni directive `client:*` (I4, ADR-0006).
+ */
+import EcranAide from '../../admin/EcranAide.astro';
+import GabaritCadre from '../../admin/GabaritCadre.astro';
+import { verifierSession } from '../../platform/session/index.ts';
+import { env } from 'cloudflare:workers';
+
+const session = await verifierSession(env.DB, Astro.request);
+if (!session) {
+  return Astro.redirect('/admin/connexion');
+}
+---
+
+<GabaritCadre titre="Aide — Administration" rubrique="reglages">
+  <EcranAide />
+</GabaritCadre>
