@@ -57,6 +57,10 @@ sans épreuve par une personne qui découvrait le site. Lire chaque geste en ent
 Les gestes se jouent depuis un clone du dépôt du client, après `npm ci`, dans une session du client ouverte
 sur son compte de la plateforme (`npx wrangler login`).
 
+Si le Worker `colibri-cms` existe encore sur le compte de la plateforme et que ses constructions suivent
+toujours le dépôt, seule la base est à refaire : sauter les gestes 1 et 4. Le raccordement et les deux clés
+sont restés en place.
+
 1. Dans la session du client sur le compte de la plateforme, refaire le raccordement : créer le Worker en
    important le dépôt du client (Compute, Workers, importer un dépôt Git). Il s'appelle `colibri-cms`. Régler
    la commande de mise en ligne sur `npm run build`, puis `npm run mise-en-ligne` ; désactiver les aperçus de
@@ -73,8 +77,9 @@ sur son compte de la plateforme (`npx wrangler login`).
    Profile, API Tokens), créer une clé limitée à la seule permission « Email Routing Addresses : Edit » sur
    le compte du client, ni clé globale ni modèle plus large, et ne pas la copier dans un terminal ni dans un
    fichier. La poser sur le Worker (Settings, Variables and Secrets) en fenêtre privée, type « Secret ».
-   Contrôle sans valeur : `npx wrangler secret list --name colibri-cms --format json` doit lister les deux
-   noms avec le type `secret_text`. Une liste vide veut dire que les clés ont été posées en « Text » : les
+   Contrôle sans valeur : `CLOUDFLARE_ACCOUNT_ID=<compte> npx wrangler secret list --name colibri-cms --format json`
+   doit lister les deux noms avec le type `secret_text`. `<compte>` est la valeur `compteCloudflare` du
+   fichier `instance.json`, à la racine du dépôt du client. Une liste vide veut dire que les clés ont été posées en « Text » : les
    supprimer, les recréer chez leur émetteur et les poser en « Secret ».
 5. Réinscrire l'adresse autorisée : `node scripts/livraison.mjs semer <dépôt> <adresse autorisée>`. La première
    connexion se fait ensuite par cette adresse.
