@@ -42,13 +42,13 @@ describe('les contrôles du produit lisent le modèle de dossier', () => {
   it("SC-01g — avec les identifiants de l'intégrateur désignés, le contrôle n'en trouve aucun dans le dossier", () => {
     const refus = controlerLesFichiersVersionnes(dossier(), IDENTIFIANTS_INTEGRATEUR);
 
-    expect(refus.filter((r) => r.motif.includes('identifiant désigné'))).toEqual([]);
+    expect(refus).toEqual([]);
   });
 
   it("SC-01h — le contrôle n'y trouve aucune valeur de la forme d'une clé d'accès ni d'un code de secours", () => {
     const fichiers = dossier();
 
-    expect(controlerLesFichiersVersionnes(fichiers, []).filter((r) => r.motif.includes("clé d'accès"))).toEqual([]);
+    expect(controlerLesFichiersVersionnes(fichiers, [])).toEqual([]);
     for (const { chemin, texte } of fichiers) {
       for (const [i, ligne] of texte.split(/\r?\n/).entries()) {
         expect(ressembleAUnCodeDeSecours(ligne), `${chemin} (ligne ${String(i + 1)}) : valeur de la forme d'un code de secours`).toBe(false);

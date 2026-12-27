@@ -86,8 +86,10 @@ describe('la fiche d\'instance', () => {
 
     expect(texte).toMatch(/récupération/i);
     expect(texte).toMatch(/boîte e-mail de l'éditrice/i);
-    for (const compte of [/plateforme/i, /dépôt/i]) {
-      const ligne = lignesAvec(texte, /récupération/i).find((l) => compte.test(l));
+    for (const compte of [/plateforme/i, /dépôt/i, /nom de domaine/i, /adresse autorisée/i]) {
+      const ligne = lignesAvec(texte, /récupération/i).find(
+        (l) => compte.test(l) && /boîte e-mail de l'éditrice/i.test(l),
+      );
       expect(ligne, `aucune ligne de récupération pour ${String(compte)}`).toBeDefined();
     }
   });

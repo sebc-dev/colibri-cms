@@ -22,6 +22,7 @@ Pour chaque compte, la récupération passe-t-elle par la boîte e-mail de l'éd
 - Récupération du compte de la plateforme par la boîte e-mail de l'éditrice : ______
 - Récupération du compte du dépôt par la boîte e-mail de l'éditrice : ______
 - Récupération du nom de domaine, chez son registraire, par la boîte e-mail de l'éditrice : ______
+- Récupération de la boîte de l'adresse autorisée par la boîte e-mail de l'éditrice : ______
 
 ## Les identifiants et leur rangement
 
