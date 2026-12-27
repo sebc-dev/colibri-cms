@@ -61,11 +61,11 @@ clients, par ses deux premières parties, et fait entrer sa remise dans la proc�
 
 ## Critères
 
-- [ ] La fiche à remplir demande, pour le compte de la plateforme, le compte du dépôt, le nom de domaine et la boîte de l'adresse autorisée, le nom au titre duquel chacun est ouvert   (SC-01a)
-- [ ] Pour chaque clé que l'inventaire de livraison liste, la fiche porte une ligne avec un lieu de rangement à renseigner et aucune place pour sa valeur   (SC-01b)
-- [ ] La fiche demande où l'éditrice range son code de secours, et dit que le code ne s'écrit ni dans la fiche ni dans le dossier   (SC-01c)
-- [ ] La fiche demande, pour chaque compte, si sa récupération passe par la boîte e-mail de l'éditrice   (SC-01d)
-- [ ] La procédure de livraison, suivie jusqu'à son dernier geste, fait remplir la fiche, remettre le dossier au client dans un espace à lui, et inscrire ce lieu dans la fiche   (SC-01e)
-- [ ] La procédure de livraison, suivie jusqu'à son dernier geste, fait retirer le dossier rempli de tout espace de l'intégrateur   (SC-01f)
-- [ ] Le contrôle du produit, lisant le modèle de dossier avec les identifiants de l'intégrateur désignés, n'en trouve aucun   (SC-01g)
-- [ ] Le contrôle du produit, lisant le modèle de dossier, n'y trouve aucune valeur de la forme d'une clé d'accès ni d'un code de secours   (SC-01h)
+- [x] La fiche à remplir demande, pour le compte de la plateforme, le compte du dépôt, le nom de domaine et la boîte de l'adresse autorisée, le nom au titre duquel chacun est ouvert   (SC-01a)
+- [x] Pour chaque clé que l'inventaire de livraison liste, la fiche porte une ligne avec un lieu de rangement à renseigner et aucune place pour sa valeur   (SC-01b)
+- [x] La fiche demande où l'éditrice range son code de secours, et dit que le code ne s'écrit ni dans la fiche ni dans le dossier   (SC-01c)
+- [x] La fiche demande, pour chaque compte, si sa récupération passe par la boîte e-mail de l'éditrice   (SC-01d)
+- [x] La procédure de livraison, suivie jusqu'à son dernier geste, fait remplir la fiche, remettre le dossier au client dans un espace à lui, et inscrire ce lieu dans la fiche   (SC-01e)
+- [x] La procédure de livraison, suivie jusqu'à son dernier geste, fait retirer le dossier rempli de tout espace de l'intégrateur   (SC-01f)
+- [x] Le contrôle du produit, lisant le modèle de dossier avec les identifiants de l'intégrateur désignés, n'en trouve aucun   (SC-01g)
+- [x] Le contrôle du produit, lisant le modèle de dossier, n'y trouve aucune valeur de la forme d'une clé d'accès ni d'un code de secours   (SC-01h)

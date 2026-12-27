@@ -182,6 +182,14 @@ La sortie doit lister les deux noms avec le type `secret_text`. Une liste vide v
 - Puis l'épreuve de révocation (cahier de recette, section « Livraison »), qui commence par le retrait de
   chaque accès marqué « à retirer », des adresses de destination de test, et par `wrangler logout`.
 
+- *Intégrateur* : remplir avec le client la fiche d'instance du modèle `docs/dossier-d-instance/` : comptes,
+  noms au titre desquels ils sont ouverts, lieux de rangement des clés. Des lieux, jamais des valeurs.
+- *Intégrateur* : remettre le dossier au client, dans un espace à lui qu'il choisit lui-même ; cet espace n'est
+  pas plus ouvert que les comptes et les rangements que le dossier décrit, donc ni un dépôt (pas même celui du
+  client, lisible de tout collaborateur), ni un partage public ; puis inscrire ce lieu dans la fiche.
+- *Intégrateur* : retirer le dossier rempli de tout espace de l'intégrateur (poste, messagerie, stockage).
+  C'est le dernier geste de la livraison.
+
 ## Passer à une nouvelle version
 
 Le site est livré, tous les accès de l'intégrateur sont retirés, et le produit a une nouvelle version
