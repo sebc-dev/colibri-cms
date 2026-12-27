@@ -32,6 +32,17 @@ function reconstruction(): string {
   return texte;
 }
 
+/** Le texte d'une section : de son titre au titre suivant de même rang ou de rang supérieur. */
+function section(texte: string, debutDuTitre: string): string {
+  const lignes = texte.split('\n');
+  const debut = lignes.findIndex((ligne) => ligne.startsWith(debutDuTitre));
+  expect(debut, `titre « ${debutDuTitre} » introuvable dans la procédure`).toBeGreaterThanOrEqual(0);
+  const rang = debutDuTitre.indexOf(' ');
+  const suite = lignes.slice(debut + 1);
+  const fin = suite.findIndex((ligne) => /^#{1,6} /.test(ligne) && ligne.indexOf(' ') <= rang);
+  return (fin === -1 ? suite : suite.slice(0, fin)).join('\n');
+}
+
 describe('la procédure « Remettre le site en ligne »', () => {
   it("SC-02a — chaque geste ne demande que le compte de la plateforme du client, son dépôt et des outils nommés", () => {
     const texte = redeploiement();
@@ -43,6 +54,8 @@ describe('la procédure « Remettre le site en ligne »', () => {
     expect(texte).toMatch(/\bbase\b/);
     expect(texte).toMatch(/\bsemer\b/);
     expect(texte).toMatch(/\bnpm\b|\bgit\b/);
+    // La clé des adresses est nommée par sa seule permission, celle du compte du client.
+    expect(texte).toContain('Email Routing Addresses');
     // Aucun geste ne demande l'intégrateur, ses comptes, ni le texte de livraison que le tiers n'a pas.
     expect(texte).not.toMatch(/intégrateur/i);
     for (const identifiant of IDENTIFIANTS_INTEGRATEUR) {
@@ -64,6 +77,14 @@ describe('la procédure « Remettre le site en ligne »', () => {
     expect(texte).toMatch(/sans usage/i);
     expect(texte).toMatch(/neuve|nouvelle clé/i);
     expect(texte).toMatch(/session/i);
+
+    // « Comment en poser une neuve » se lit dans sa seule sous-section : un mot d'une autre situation ne suffit pas.
+    const poser = section(texte, '### Poser une clé neuve');
+    expect(poser).toContain('session du client');
+    expect(poser).toContain('JETON_DEPOT');
+    // Des gestes numérotés, du premier au dernier.
+    expect(poser).toMatch(/^1\. /m);
+    expect(poser).toMatch(/^4\. /m);
   });
 
   it("SC-02c — dit qu'une base refaite perd brouillons, demandes et adresse autorisée, et que le dépôt garde le publié et les images", () => {
@@ -76,6 +97,12 @@ describe('la procédure « Remettre le site en ligne »', () => {
     expect(texte).toMatch(/contenu publié/i);
     expect(texte).toMatch(/images/i);
     expect(texte).toMatch(/gardé|garde[nt]?\b|conserv/i);
+
+    // La perte se lit dans la seule situation 3, et chaque phrase lie le verbe à ses objets.
+    const situation3 = section(texte, '## Situation 3');
+    expect(situation3).toMatch(/base refaite perd[^.]*brouillons[^.]*demandes[^.]*adresse autorisée/);
+    expect(situation3).toMatch(/perd[^.]*code de secours/);
+    expect(situation3).toMatch(/contenu publié[^.]*images[^.]*gardés par le dépôt/);
   });
 });
 
