@@ -389,7 +389,15 @@ function personnesDe(depot, reference) {
 function composerLeProduitJetable(produit) {
   mkdirSync(produit, { recursive: true });
   git(produit, ['init', '--quiet', '--initial-branch=main']);
-  const listes = spawnSync('git', ['-C', RACINE, 'ls-files', '-co', '--exclude-standard', '-z'], { encoding: 'utf8' });
+  // L'arbre courant est listé à travers le dépôt encore vide du produit, pas à travers le
+  // dépôt englobant : depuis un sous-dossier que celui-ci ignore (le bac à sable de Stryker,
+  // `.stryker-tmp/sandbox-*`), `git -C RACINE ls-files` ne rend rien et le produit sortait
+  // vide. Les `.gitignore` de l'arbre s'appliquent de la même façon dans les deux cas.
+  const listes = spawnSync(
+    'git',
+    ['--git-dir', resolve(produit, '.git'), '--work-tree', RACINE, 'ls-files', '-o', '--exclude-standard', '-z'],
+    { encoding: 'utf8' },
+  );
   if (listes.status !== 0) echouer(`git ls-files a échoué : ${listes.stderr}`);
   for (const chemin of listes.stdout.split('\0').filter(Boolean)) {
     const source = resolve(RACINE, chemin);

@@ -65,7 +65,11 @@ function rafraichirDepuisLeDepot() {
 function extraire(reference) {
   rmSync(DOSSIER_SORTIE, { recursive: true, force: true });
   mkdirSync(DOSSIER_SORTIE, { recursive: true });
-  const chemins = git(['ls-tree', '-r', '--name-only', reference, '--', 'medias/'])
+  // `--full-tree` : sans lui, git lit `medias/` par rapport au dossier courant. Lancé
+  // depuis un sous-dossier du dépôt (le bac à sable de Stryker, `.stryker-tmp/sandbox-*`),
+  // le script ne trouvait alors aucune image et le build échouait sur la première page
+  // qui en pose une.
+  const chemins = git(['ls-tree', '--full-tree', '-r', '--name-only', reference, '--', 'medias/'])
     .split('\n')
     .filter(Boolean);
   for (const chemin of chemins) {
