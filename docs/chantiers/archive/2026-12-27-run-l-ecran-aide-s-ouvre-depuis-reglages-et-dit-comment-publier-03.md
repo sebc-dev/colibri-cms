@@ -47,3 +47,10 @@ relancer `/scd-spec-dev:run 03`, qui repartait de l'écriture des tests.
 - Sortir le lien « Aide » du `<main>` pour épargner `SC-04c` — le ticket le voulait « après » les
   deux liens existants et « de la même forme qu'eux », et le test neuf `SC-03a` le cherchait là.
 - Reprise sans jeton `rerun` — le cache aurait resservi le même échec.
+
+## Issue
+Blocage levé le 2026-12-27. L'humain a arbitré la retouche de `SC-04c` et me l'a confiée : le test
+attend trois liens, le dernier vers `/admin/aide` (commit `add60d3`, commité seul). Le run a été repris
+avec le jeton `rerun: "2"` et s'est terminé en `done` ; la PR #450 porte le ticket. La phrase du ticket
+« les tests existants de l'écran Réglages ne sont pas modifiés » n'a pas été corrigée : l'écart est
+signalé dans le corps de la PR.
