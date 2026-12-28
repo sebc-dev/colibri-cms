@@ -7,8 +7,8 @@
   la console du compte de la plateforme du client. Qui tient ce compte tient déjà la base.
 - **Une route de plus dans l'administration**, en lecture seule, derrière la session. Aucune entrée
   externe, aucune écriture, aucun script neuf.
-- **Une épreuve** qui rouvre une session du client sur l'instance témoin et y ajoute une adresse de
-  destination.
+- **Une épreuve** qui ouvre une session des comptes du serveur de recette, y ajoute une adresse de
+  destination, y remplace la clé du dépôt et y change l'adresse autorisée.
 
 Aucune permission neuve, aucun secret neuf, aucune route publique.
 
@@ -37,7 +37,8 @@ Aucune permission neuve, aucun secret neuf, aucune route publique.
    La fiche ne donne que des lieux, jamais un chemin d'accès complet ni un mot de passe.
 2. La fiche n'a aucune colonne de valeur et dit que le code de secours ne s'y écrit pas. Un
    contrôle refuse, dans le modèle, toute valeur de la forme d'une clé. La fiche remplie n'entre
-   dans aucun dépôt, donc aucun contrôle ne la lit : l'épreuve vérifie celle du témoin à la main.
+   dans aucun dépôt, donc aucun contrôle ne la lit : l'épreuve vérifie à la main celle remplie pour
+   le serveur de recette.
 3. Le réétablissement n'ouvre aucune porte neuve : il exige le compte de la plateforme du client,
    qui permet déjà de lire et d'écrire la base. La procédure le dit, et rappelle que retirer un
    prestataire de ce compte est le seul moyen de lui fermer ce geste. Le bloc ferme toutes les
@@ -53,7 +54,8 @@ Aucune permission neuve, aucun secret neuf, aucune route publique.
 6. La livraison fait retirer le dossier rempli de tout espace de l'intégrateur après remise.
 7. L'épreuve reprend les règles du § 54 du cahier : session ouverte et fermée par l'humain, adresse
    de destination de test retirée à la fin, adresse autorisée d'origine rétablie et vérifiée, sortie
-   relue pour toute clé ou adresse privée avant d'être rangée.
+   relue pour toute clé ou adresse privée avant d'être rangée. L'ancienne clé du dépôt de la
+   recette, encore valable après son remplacement, est supprimée par l'humain.
 8. Le modèle interdit tout renvoi vers l'intégrateur dans un geste, et un contrôle le garde sur le
    texte brut. La mise en forme est hors du produit : la règle est écrite en tête du modèle, à
    l'adresse de celui qui met en forme.

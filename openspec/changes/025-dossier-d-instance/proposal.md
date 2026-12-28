@@ -8,8 +8,7 @@ rendre l'administration à une éditrice qui a perdu sa boîte et son code de se
 
 Ce change sert l'Epic D, story « Dossier d'instance » (`docs/roadmap.md`), la dernière story ouverte
 de la feuille de route. Il couvre FR-110 à FR-116 et FR-119, et produit la preuve de SC-014. Il vient
-maintenant parce que les quatre procédures qu'il rassemble sont toutes livrées, qu'une instance témoin
-est en service sur des comptes qui ne sont pas ceux de l'intégrateur, et qu'une consigne
+maintenant parce que les quatre procédures qu'il rassemble sont toutes livrées, et qu'une consigne
 d'exploitation attend ce dossier (`docs/security.md` : la clé du dépôt meurt après un an sans usage).
 
 ## What Changes
@@ -37,9 +36,11 @@ d'exploitation attend ce dossier (`docs/security.md` : la clé du dépôt meurt 
   pour toutes les instances et ne porte aucune donnée de l'instance. Cet ajout a été demandé le
   2026-12-26 ; il ne correspond à aucun FR de `docs/vision.md`, que l'humain complétera s'il le
   retient. FR-117 le borne : aucun terme de développeur.
-- **L'épreuve de passation est jouée** (SC-014). Sur l'instance témoin, un tiers qui n'a que les
-  accès du client et le dossier, en texte brut, redéploie puis publie une modification, sans
-  question à l'intégrateur. Sa sortie est gardée, datée.
+- **L'épreuve de passation est jouée** (SC-014). Sur le serveur de recette, un tiers qui n'a que
+  les accès aux comptes de cette instance et le dossier, en texte brut, redéploie puis publie une
+  modification, sans question à l'intégrateur. Sa sortie est gardée, datée. L'instance témoin n'est
+  plus en service depuis le 2026-12-28 : l'épreuve ne se joue pas sur des comptes étrangers à
+  l'intégrateur, et le cahier le dit.
 
 La mise en forme du dossier avec la charte de l'intégrateur est **hors de ce change**. Elle habille
 le texte ; elle ne retire ni ne réécrit aucun geste.
@@ -71,8 +72,9 @@ Réglages, comme « Code de secours » et « Adresse e-mail », sans toucher au 
 - **Contrôles du produit** : un contrôle qui joue les commandes du réétablissement sur une base de
   test, un contrôle sur les mots de l'écran « Aide » et de la procédure de publication, un contrôle
   qui refuse tout identifiant de l'intégrateur dans le modèle.
-- **Instance témoin** : une session du client rouverte par l'humain pour l'épreuve ; une adresse de
-  destination de plus, le temps de l'épreuve.
+- **Serveur de recette** : une session de ses comptes ouverte par l'humain pour l'épreuve ; une
+  adresse de destination de plus, le temps de l'épreuve ; sa clé du dépôt remplacée ; son adresse
+  autorisée changée puis rétablie.
 - **Outil de livraison** : inchangé. Un geste outillé pour le réétablissement est prévu **plus
   tard**, après les premiers clients ; il remplacera alors les commandes écrites.
 - **Hors périmètre** : la mise en forme du dossier ; le geste outillé de réétablissement ; le dépôt
