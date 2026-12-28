@@ -2,7 +2,7 @@
 
 Remettre à chaque client, avec son instance, un dossier qui permet à un tiers de la reprendre avec
 les seuls accès du client : ce qui existe, à quel nom, quels comptes dépendent de la boîte de
-l'éditrice, et comment remettre en ligne, publier, rebâtir le site et rendre l'administration à
+l'adresse autorisée, et comment remettre en ligne, publier, rebâtir le site et rendre l'administration à
 l'éditrice, sans question à l'intégrateur (FR-110 à FR-116, FR-119, SC-014).
 
 ## ADDED Requirements
@@ -32,29 +32,34 @@ d'aucun identifiant, et aucune de ses parties MUST NOT demander où un identifia
 - **WHEN** on lit les procédures du modèle de dossier
 - **THEN** aucune ne demande de ranger une clé ou un code à un lieu que la fiche désignerait
 
-### Requirement: La fiche de l'instance recense les comptes et leur dépendance à la boîte de l'éditrice
+### Requirement: La fiche de l'instance recense les comptes et leur dépendance à la boîte de l'adresse autorisée
 
-La fiche à remplir SHALL recevoir, pour une instance : l'adresse du site ; chaque compte ouvert
-pour elle et le nom au titre duquel il l'est ; les comptes dont la récupération dépend de la boîte
-e-mail de l'éditrice. Elle MUST NOT demander la valeur ni le lieu de rangement d'aucun identifiant,
-code de secours compris. Elle MUST dire que le rangement des accès appartient au client. La fiche
-remplie MUST NOT être versée dans un dépôt.
+La fiche à remplir SHALL recevoir, pour une instance : l'adresse du site et celle de son
+administration, chacune en entier ; chaque compte ouvert pour elle et le nom au titre duquel il
+l'est ; les comptes dont la récupération dépend de la boîte de l'adresse autorisée. Elle MUST dire
+pourquoi elle demande cette dépendance. Elle s'adresse au client : elle MUST NOT porter de consigne
+destinée à la personne qui la remplit. Elle MUST NOT demander la valeur ni le lieu de rangement
+d'aucun identifiant, code de secours compris. La fiche remplie MUST NOT être versée dans un dépôt.
 
 #### Scenario: La fiche demande chaque compte et son titulaire
 - **WHEN** on lit la fiche à remplir
 - **THEN** elle demande, pour le compte de la plateforme, le compte du dépôt, le nom de domaine et la boîte de l'adresse autorisée, le nom au titre duquel chacun est ouvert
 
-#### Scenario: La fiche demande l'adresse du site
+#### Scenario: La fiche demande les deux adresses en entier
 - **WHEN** on lit la fiche à remplir
-- **THEN** elle demande l'adresse du site, et dit que l'administration s'ouvre à cette adresse suivie de `/admin`
+- **THEN** elle demande l'adresse du site et l'adresse de l'administration, chacune sur sa ligne à remplir, sans demander d'en composer une
 
 #### Scenario: La fiche ne demande aucun lieu de rangement
 - **WHEN** on lit la fiche à remplir
-- **THEN** elle ne demande ni la valeur ni le lieu de rangement d'aucune clé, d'aucun mot de passe ni du code de secours, et dit que ce rangement appartient au client
+- **THEN** elle ne demande ni la valeur ni le lieu de rangement d'aucune clé, d'aucun mot de passe ni du code de secours
 
-#### Scenario: La fiche demande les comptes qui dépendent de la boîte de l'éditrice
+#### Scenario: La fiche ne porte aucune consigne de remplissage
 - **WHEN** on lit la fiche à remplir
-- **THEN** elle demande, pour chaque compte, si sa récupération passe par la boîte e-mail de l'éditrice
+- **THEN** elle commence par ce qu'elle fait remplir, sans texte adressé à la personne qui la remplit
+
+#### Scenario: La fiche dit pourquoi elle demande ce qui dépend de la boîte de l'adresse autorisée
+- **WHEN** on lit la fiche à remplir
+- **THEN** elle explique qu'un compte récupéré par la boîte de l'adresse autorisée se perd avec elle, puis demande, pour le compte de la plateforme, le compte du dépôt et le nom de domaine, s'il se récupère par elle
 
 ### Requirement: Le dossier est remis au client, et l'intégrateur n'en garde rien
 
@@ -176,7 +181,7 @@ conservée, datée, hors du dépôt du produit et du dépôt du client, sans cl�
 
 #### Scenario: La fiche dit les comptes dont les procédures se servent
 - **WHEN** le tiers lit la fiche remplie pour l'instance éprouvée
-- **THEN** il y trouve l'adresse du site, chaque compte dont les procédures se servent et son titulaire, et la fiche ne porte ni valeur ni lieu de rangement
+- **THEN** il y trouve l'adresse du site et celle de l'administration, chaque compte dont les procédures se servent et son titulaire, et la fiche ne porte ni valeur ni lieu de rangement
 
 #### Scenario: La consignation dit la limite de l'épreuve
 - **WHEN** l'épreuve est consignée au cahier de recette

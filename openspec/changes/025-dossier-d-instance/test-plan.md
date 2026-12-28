@@ -20,9 +20,11 @@ Aucun test de bout en bout neuf dans la suite : l'épreuve en tient lieu, une fo
 | Le modèle porte ses six parties | les six fichiers existent, chacun avec son titre |
 | Le modèle ne nomme pas l'intégrateur | le jugement de `controler --proscrire`, appliqué aux fichiers du modèle avec une liste d'identifiants composée dans le test, ne signale rien |
 | Aucune valeur d'identifiant | le jugement « forme d'une clé d'accès » du contrôle d'instance ne signale rien |
-| La fiche ne demande aucun lieu de rangement | aucun nom de la liste des clés que le produit sait lire, ni « mot de passe », ni « rang », ne figure dans une ligne à remplir de la fiche ; la phrase qui laisse ce rangement au client y figure |
+| La fiche ne demande aucun lieu de rangement | aucun nom de la liste des clés que le produit sait lire, ni « mot de passe », ni « rang », ne figure dans une ligne à remplir de la fiche |
 | Aucune partie du modèle ne demande un lieu de rangement | aucune procédure ne renvoie à un lieu « que la fiche désigne » |
-| La fiche demande l'adresse du site | la ligne figure, avec la mention de `/admin` |
+| La fiche demande les deux adresses en entier | deux lignes à remplir, « Adresse du site » et « Adresse de l'administration » ; aucune phrase ne fait composer une adresse |
+| La fiche ne porte aucune consigne de remplissage | rien entre le titre de la fiche et sa première section |
+| La fiche dit pourquoi elle demande ce qui dépend de la boîte | la section explique la perte du compte avant ses trois lignes à remplir : plateforme, dépôt, nom de domaine |
 | Publication : aucun terme de développeur | aucun mot d'une liste écrite dans le test |
 | Aide et dossier : même procédure de publication | texte visible de l'écran, normalisé, égal au texte de `publication.md`, normalisé |
 | Réétablissement : la nouvelle adresse ouvre | après le bloc, la route de demande de code inscrit un code pour la nouvelle adresse |
@@ -46,8 +48,8 @@ mentions exigées, l'épreuve vérifie qu'elles suffisent.
   s'aligne.
 - Une table d'authentification ajoutée par une migration future et absente du bloc : le test
   échoue.
-- Fiche : le code de secours y reste nommé une fois, dans la phrase qui dit qu'on ne le demande
-  pas ; le contrôle ne la prend pas pour une demande.
+- Fiche : le code de secours n'y est plus nommé ; la règle « ni valeur ni lieu de rangement » se
+  lit dans la présentation du dossier.
 - Aide : session expirée ; écran étroit (360 px) ; lecture sans script.
 
 ## Doubles

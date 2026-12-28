@@ -34,6 +34,12 @@ Motivation : voir `proposal.md` - Why. État du produit, lu dans le dépôt le 2
   sait et que le client risque d'oublier : l'adresse du site, les comptes et leur titulaire, les
   comptes qui dépendent de la boîte de l'éditrice. FR-110 et FR-112 de `docs/vision.md` sont
   réécrites dans ce sens.
+- **Troisième arbitrage de l'humain du 2026-12-28**, à la lecture de la fiche révisée. La fiche
+  s'adresse au client : elle perd son introduction, qui parlait à la personne qui la remplit. Elle
+  demande l'adresse du site et celle de l'administration, chacune en entier, plutôt que « cette
+  adresse suivie de `/admin` ». Sa section sur la récupération dit pourquoi elle pose sa question,
+  la pose pour trois comptes et non quatre, et nomme « la boîte de l'adresse autorisée » plutôt que
+  « la boîte e-mail de l'éditrice ».
 
 ## Goals / Non-Goals
 
@@ -72,10 +78,12 @@ la livraison ; il le garde dans un espace à lui, et l'écran « Aide » dit à 
 `RECONSTRUIRE.md` — le dépôt est lisible de tout collaborateur, et l'humain veut un document mis en
 forme.
 
-**D3 — La fiche ne recense que les comptes.** Elle porte l'adresse du site, la table des comptes
-et de leurs titulaires, et la table des comptes dont la récupération passe par la boîte de
-l'éditrice. Elle ne demande aucun lieu de rangement : ni clé, ni mot de passe, ni code de secours
-(second arbitrage du 2026-12-28). Les procédures ne renvoient plus à un lieu que la fiche
+**D3 — La fiche ne recense que les comptes.** Elle porte l'adresse du site et celle de
+l'administration, écrites en entier, la table des comptes et de leurs titulaires, et la liste des
+comptes qui se récupèrent par la boîte de l'adresse autorisée, précédée de la raison de la
+question. Elle n'a pas d'introduction : rien n'y parle à la personne qui la remplit (troisième
+arbitrage du 2026-12-28). Elle ne demande aucun lieu de rangement : ni clé, ni mot de passe, ni
+code de secours (second arbitrage du 2026-12-28). Les procédures ne renvoient plus à un lieu que la fiche
 désignerait : une clé posée dans la plateforme n'est gardée nulle part ailleurs, et l'éditrice
 range son code de secours où elle l'entend. Le contrôle qui exigeait une ligne par clé de
 l'inventaire est retiré ; un contrôle refuse le retour d'une demande de lieu de rangement, dans la

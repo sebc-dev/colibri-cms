@@ -1,12 +1,12 @@
 # 06 — L'épreuve de passation est jouée sur le serveur de recette
 
-**Bloqué par :** 01, 02, 03, 04, 05, 07
+**Bloqué par :** 01, 02, 03, 04, 05, 07, 08
 **Vérif :** observé
 **Fichiers :** `docs/cahier-de-test.md`
 
 ## Ce que ça livre
 
-Les tickets 01 à 05 et 07 prouvent que le dossier d'instance dit ce qu'il doit dire, et que ses commandes
+Les tickets 01 à 05, 07 et 08 prouvent que le dossier d'instance dit ce qu'il doit dire, et que ses commandes
 font ce qu'elles annoncent sur une base de test. Cela ne prouve pas la promesse : qu'un tiers, avec
 les seuls accès aux comptes d'une instance en service et le dossier, la reprenne sans poser de
 question à l'intégrateur (SC-014).
@@ -20,8 +20,8 @@ suffisent, et le cahier le dit. Le tiers travaille sur le texte brut du dossier,
 forme. L'épreuve joue, dans l'ordre :
 
 1. Le remplissage de la fiche du serveur de recette, à la main, par l'humain, puis sa lecture par
-   le tiers : il y trouve l'adresse du site, chaque compte dont les procédures se servent et son
-   titulaire. La fiche ne demande aucun lieu de rangement.
+   le tiers : il y trouve l'adresse du site et celle de l'administration, chaque compte dont les
+   procédures se servent et son titulaire. La fiche ne demande aucun lieu de rangement.
 2. La situation 1 de la procédure « Remettre le site en ligne » : relancer la mise en ligne.
 3. La situation 2 : remplacer la clé du dépôt.
 4. La publication d'une modification, par la procédure de publication, jusqu'au site public.
@@ -71,6 +71,6 @@ forme. L'épreuve joue, dans l'ordre :
 - [ ] Le tiers, suivant la procédure de redéploiement du dossier rempli pour le serveur de recette, avec les seuls accès aux comptes de cette instance, relance la mise en ligne, et elle aboutit sans question à l'intégrateur   (SC-06a)
 - [ ] Le tiers, suivant la procédure de publication du dossier sur le serveur de recette, rend une modification visible sur le site public   (SC-06b)
 - [ ] Le tiers, suivant la procédure de réétablissement du dossier sur le serveur de recette, obtient que la nouvelle adresse ouvre l'administration, que l'ancien code de secours soit refusé, et qu'un nouveau code soit créé depuis l'écran « Code de secours »   (SC-06c)
-- [ ] Le tiers trouve dans la fiche remplie pour le serveur de recette l'adresse du site, chaque compte dont les procédures se servent et son titulaire, et la fiche ne porte ni valeur ni lieu de rangement   (SC-06d)
+- [ ] Le tiers trouve dans la fiche remplie pour le serveur de recette l'adresse du site et celle de l'administration, chaque compte dont les procédures se servent et son titulaire, et la fiche ne porte ni valeur ni lieu de rangement   (SC-06d)
 - [ ] La sortie de l'épreuve, datée, est conservée hors du dépôt du produit et du dépôt de la recette, sans clé ni adresse privée   (SC-06e)
 - [ ] La consignation de l'épreuve au cahier de recette dit que les comptes de l'instance éprouvée sont ceux de l'intégrateur, et que la reprise depuis des comptes qui lui sont étrangers n'est pas éprouvée   (SC-06f)
