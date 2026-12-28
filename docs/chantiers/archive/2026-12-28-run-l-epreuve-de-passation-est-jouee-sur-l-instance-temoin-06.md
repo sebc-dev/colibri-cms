@@ -67,3 +67,12 @@ branche, puis relancer `/scd-spec-dev:run 06`, ou ouvrir la PR à la main comme 
   et le ticket veut l'épreuve en session avec lui.
 - Chercher la cause du 522 depuis mon poste — les accès de l'intégrateur au compte du client ont été
   retirés à la livraison.
+
+## Issue
+Blocage levé autrement le 2026-12-28, sans reprise du run. L'humain a dit avoir repris le nom de
+domaine de l'instance témoin pour un usage personnel : le 522 venait de là, et l'épreuve n'y était
+plus jouable. Il a arbitré de la jouer sur le serveur de recette, une épreuve en local ayant été
+écartée. J'ai révisé le change (proposal, design, delta de spec, plan de test, revue de sécurité) et
+refait le ticket 06, renommé « L'épreuve de passation est jouée sur le serveur de recette », avec un
+sixième critère. La branche de l'ancien ticket garde, non fusionnés, la section 56 écrite pour le
+témoin et cette fiche dans son premier état ; la commande de reprise ci-dessus ne vaut plus.
