@@ -83,10 +83,10 @@ cours est abandonné.
 
 ## Critères
 
-- [ ] Le modèle de dossier porte la présentation, la fiche à remplir et les procédures de redéploiement, de publication, de reconstruction et de réétablissement   (SC-05a)
-- [ ] Chaque geste de la procédure de réétablissement ne demande que le compte de la plateforme du client et la nouvelle boîte de l'éditrice   (SC-05b)
-- [ ] Les commandes jouées sur une base dont une autre adresse était autorisée, la nouvelle adresse est la seule adresse autorisée, et une demande de code pour elle aboutit   (SC-05c)
-- [ ] Les commandes jouées sur une base dont une autre adresse était autorisée, l'ancienne adresse n'est plus autorisée et aucune session ouverte avant ne reste valable   (SC-05d)
-- [ ] Les commandes jouées sur une base qui portait un code de secours, l'ancien code est refusé, et l'écran « Code de secours » propose d'en créer un   (SC-05e)
-- [ ] Aucun geste de la procédure de réétablissement ne lit, n'affiche ni ne transmet un code de secours   (SC-05f)
-- [ ] Les commandes jouées sur une base où un remplacement d'adresse était en cours, ce remplacement est abandonné et aucun de ses codes ne reste valable   (SC-05g)
+- [x] Le modèle de dossier porte la présentation, la fiche à remplir et les procédures de redéploiement, de publication, de reconstruction et de réétablissement   (SC-05a)
+- [x] Chaque geste de la procédure de réétablissement ne demande que le compte de la plateforme du client et la nouvelle boîte de l'éditrice   (SC-05b)
+- [x] Les commandes jouées sur une base dont une autre adresse était autorisée, la nouvelle adresse est la seule adresse autorisée, et une demande de code pour elle aboutit   (SC-05c)
+- [x] Les commandes jouées sur une base dont une autre adresse était autorisée, l'ancienne adresse n'est plus autorisée et aucune session ouverte avant ne reste valable   (SC-05d)
+- [x] Les commandes jouées sur une base qui portait un code de secours, l'ancien code est refusé, et l'écran « Code de secours » propose d'en créer un   (SC-05e)
+- [x] Aucun geste de la procédure de réétablissement ne lit, n'affiche ni ne transmet un code de secours   (SC-05f)
+- [x] Les commandes jouées sur une base où un remplacement d'adresse était en cours, ce remplacement est abandonné et aucun de ses codes ne reste valable   (SC-05g)
