@@ -152,9 +152,9 @@ l'architecture restent valides.
 - **FR-109** — La procédure de reconstruction est documentée avec les fichiers déposés.
 
 ### Dossier d'instance
-- **FR-110** — Chaque instance est accompagnée d'un dossier déposé dans un espace du client et connu de lui, dont l'accès n'est pas plus ouvert que les comptes et les rangements qu'il décrit.
+- **FR-110** — Chaque instance est accompagnée d'un dossier remis au client à la livraison, qu'il garde dans un espace à lui ; l'intégrateur n'en garde aucune copie remplie.
 - **FR-111** — Le dossier recense les comptes ouverts pour l'instance et le nom au titre duquel chacun l'est.
-- **FR-112** — Le dossier indique, pour chaque identifiant — le moyen de reprise compris —, où il est rangé, sans sa valeur.
+- **FR-112** — Le dossier ne porte ni la valeur ni le lieu de rangement d'aucun identifiant, moyen de reprise compris : le client range ses accès comme il l'entend.
 - **FR-113** — Le dossier recense les comptes dont la récupération dépend de la boîte e-mail de l'éditrice.
 - **FR-114** — Le dossier porte la procédure de redéploiement de l'instance.
 - **FR-115** — Le dossier porte la procédure de publication.

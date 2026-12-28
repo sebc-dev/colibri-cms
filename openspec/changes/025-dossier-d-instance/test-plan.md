@@ -20,7 +20,9 @@ Aucun test de bout en bout neuf dans la suite : l'épreuve en tient lieu, une fo
 | Le modèle porte ses six parties | les six fichiers existent, chacun avec son titre |
 | Le modèle ne nomme pas l'intégrateur | le jugement de `controler --proscrire`, appliqué aux fichiers du modèle avec une liste d'identifiants composée dans le test, ne signale rien |
 | Aucune valeur d'identifiant | le jugement « forme d'une clé d'accès » du contrôle d'instance ne signale rien |
-| La fiche porte chaque identifiant de l'inventaire | chaque nom de la liste des clés que le produit sait lire figure dans la fiche |
+| La fiche ne demande aucun lieu de rangement | aucun nom de la liste des clés que le produit sait lire, ni « mot de passe », ni « rang », ne figure dans une ligne à remplir de la fiche ; la phrase qui laisse ce rangement au client y figure |
+| Aucune partie du modèle ne demande un lieu de rangement | aucune procédure ne renvoie à un lieu « que la fiche désigne » |
+| La fiche demande l'adresse du site | la ligne figure, avec la mention de `/admin` |
 | Publication : aucun terme de développeur | aucun mot d'une liste écrite dans le test |
 | Aide et dossier : même procédure de publication | texte visible de l'écran, normalisé, égal au texte de `publication.md`, normalisé |
 | Réétablissement : la nouvelle adresse ouvre | après le bloc, la route de demande de code inscrit un code pour la nouvelle adresse |
@@ -44,7 +46,8 @@ mentions exigées, l'épreuve vérifie qu'elles suffisent.
   s'aligne.
 - Une table d'authentification ajoutée par une migration future et absente du bloc : le test
   échoue.
-- Fiche : une clé que le produit sait lire mais que l'instance n'a pas posée garde sa ligne.
+- Fiche : le code de secours y reste nommé une fois, dans la phrase qui dit qu'on ne le demande
+  pas ; le contrôle ne la prend pas pour une demande.
 - Aide : session expirée ; écran étroit (360 px) ; lecture sans script.
 
 ## Doubles
@@ -61,6 +64,6 @@ comme le fait le banc.
   des comptes de la recette, l'ajout et la vérification d'une adresse de destination et la création
   du code de secours sont des gestes humains.
 - **La remise du dossier à la livraison** : un test lit que `docs/livraison.md` porte le geste ;
-  que le client range bien le dossier relève de l'épreuve.
+  où le client garde ensuite le dossier relève de lui seul, et ne se vérifie pas.
 - **L'écran « Aide » à 360 px** : recette au navigateur piloté, cas ajoutés au cahier.
 - **La suffisance des procédures** : seule l'épreuve dit si un tiers s'en sort sans question.

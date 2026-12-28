@@ -2,12 +2,13 @@
  * Ticket 01 du change 025 — La fiche d'instance recense les comptes et les rangements, et la livraison
  * remet le dossier au client (openspec/changes/025-dossier-d-instance/tickets/01-*.md).
  *
- * Le test lit les vrais textes (`docs/dossier-d-instance/fiche-d-instance.md`, `docs/livraison.md`) et la
- * liste des clés que l'inventaire de livraison déclare (`ENTREES_DECLAREES`) : aucune copie de cette liste
- * n'est tenue ici.
+ * Le test lit les vrais textes (`docs/dossier-d-instance/fiche-d-instance.md`, `docs/livraison.md`).
+ *
+ * Retouche du 2026-12-28, arbitrée par l'humain (ticket 07 du même change) : la fiche ne demande plus aucun
+ * lieu de rangement. `SC-01b` (une ligne par clé de l'inventaire) et `SC-01c` (le lieu du code de secours)
+ * sont retirés ; `SC-01e` ne demande plus que le lieu du dossier soit inscrit dans la fiche.
  */
 import { describe, it, expect } from 'vitest';
-import { ENTREES_DECLAREES } from '../../src/platform/instance/inventaire.ts';
 
 const TEXTES = import.meta.glob<string>('/docs/dossier-d-instance/fiche-d-instance.md', {
   query: '?raw',
@@ -54,33 +55,6 @@ describe('la fiche d\'instance', () => {
     expect(enTete, "aucune colonne « au nom de » dans la fiche").toBeDefined();
   });
 
-  it("SC-01b — porte, pour chaque clé de l'inventaire, une ligne avec un lieu de rangement et aucune place pour la valeur", () => {
-    const texte = fiche();
-
-    expect(ENTREES_DECLAREES.length).toBeGreaterThan(0);
-    for (const { nom } of ENTREES_DECLAREES) {
-      expect(lignesAvec(texte, new RegExp(`\\b${nom}\\b`)).length, `clé ${nom} sans ligne dans la fiche`).toBeGreaterThan(0);
-    }
-    for (const ligne of ['mot de passe', 'registraire']) {
-      expect(texte.toLowerCase(), `ligne « ${ligne} » absente`).toContain(ligne);
-    }
-    expect(texte).toMatch(/(où|lieu de) .*rang/i);
-    // Aucune colonne « valeur » : l'en-tête d'un tableau ne la nomme pas.
-    for (const entete of texte.split('\n').filter((l) => /^\|.*\|\s*$/.test(l) && /rang/i.test(l))) {
-      expect(entete, `colonne de valeur dans : ${entete}`).not.toMatch(/\|\s*valeur\s*\|/i);
-    }
-    expect(texte).toMatch(/jamais (de )?valeur|aucune valeur|pas de valeur/i);
-  });
-
-  it("SC-01c — demande où l'éditrice range son code de secours et dit que le code ne s'écrit ni dans la fiche ni dans le dossier", () => {
-    const texte = fiche();
-
-    const lignes = lignesAvec(texte, /code de secours/i);
-    expect(lignes.length).toBeGreaterThan(0);
-    expect(lignes.join('\n')).toMatch(/où .*(range|rangé)|lieu de rangement/i);
-    expect(texte).toMatch(/ne s'écrit (jamais )?ni dans la fiche ni dans le dossier/i);
-  });
-
   it("SC-01d — demande, pour chaque compte, si sa récupération passe par la boîte e-mail de l'éditrice", () => {
     const texte = fiche();
 
@@ -96,14 +70,13 @@ describe('la fiche d\'instance', () => {
 });
 
 describe('la procédure de livraison', () => {
-  it("SC-01e — jusqu'à son dernier geste, fait remplir la fiche, remettre le dossier au client dans un espace à lui et inscrire ce lieu dans la fiche", () => {
+  it("SC-01e — jusqu'à son dernier geste, fait remplir la fiche et remettre le dossier au client dans un espace à lui", () => {
     const geste = gesteFinal();
 
     expect(geste).toMatch(/fiche d'instance/i);
     expect(geste).toMatch(/remplir/i);
     expect(geste).toMatch(/remettre le dossier au client/i);
     expect(geste).toMatch(/espace (à lui|du client|qui lui appartient)/i);
-    expect(geste).toMatch(/inscri(re|s|t) (ce|le) lieu/i);
     expect(geste).toMatch(/docs\/dossier-d-instance/);
   });
 

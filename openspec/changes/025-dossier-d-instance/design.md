@@ -28,13 +28,20 @@ Motivation : voir `proposal.md` - Why. État du produit, lu dans le dépôt le 2
   domaine a été repris. L'épreuve de passation se joue sur le serveur de recette
   (`colibri.sebc.dev`). Une épreuve en local a été écartée : presque tous les gestes des procédures
   se font dans les consoles de la plateforme et du dépôt.
+- **Second arbitrage de l'humain du 2026-12-28.** Le dossier ne demande plus où un identifiant est
+  rangé. Où le client range ses mots de passe, ses clés et son code de secours relève de lui seul :
+  l'intégrateur n'a ni à le demander ni à l'inscrire. La fiche ne garde que ce que la livraison
+  sait et que le client risque d'oublier : l'adresse du site, les comptes et leur titulaire, les
+  comptes qui dépendent de la boîte de l'éditrice. FR-110 et FR-112 de `docs/vision.md` sont
+  réécrites dans ce sens.
 
 ## Goals / Non-Goals
 
 **Goals :**
 - Un modèle de dossier en texte brut, versionné avec le produit, que l'humain met en forme ensuite
   sans en changer un geste.
-- Une fiche d'instance qui prolonge l'inventaire de livraison au lieu de le refaire.
+- Une fiche d'instance réduite à ce que la livraison sait et que le client risque d'oublier : ses
+  comptes, leurs titulaires, et ce qui dépend de la boîte de l'éditrice.
 - Des procédures que des contrôles du produit gardent d'accord avec le code : commandes du
   réétablissement, mots de la publication, absence d'identifiant de l'intégrateur.
 - Un écran « Aide » statique, sans donnée d'instance, sans dépendance neuve.
@@ -58,19 +65,24 @@ matière que l'humain habillera, et `docs/` est déjà le lieu des procédures (
 gabarit HTML (ce serait déjà de la mise en forme).
 
 **D2 — Le dossier n'est pas déposé dans le dépôt du client.** Le dépôt du client ne reçoit pas
-`docs/`, et la fiche remplie porte des adresses et des lieux de rangement : elle ne va dans aucun
-dépôt (même règle que l'inventaire, `livraison-d-instance`). Le dossier est remis au client à la
-livraison, dans un espace à lui ; la fiche dit lequel, et l'écran « Aide » dit à l'éditrice qu'il
-existe. `docs/livraison.md` gagne ce geste, après l'inventaire. Écarté : le poser par `depot` comme
-`RECONSTRUIRE.md` — le dépôt est lisible de tout collaborateur, donc parfois plus ouvert que les
-rangements décrits (FR-110), et l'humain veut un document mis en forme.
+`docs/`, et la fiche remplie porte les comptes du client et leurs titulaires : elle ne va dans
+aucun dépôt (même règle que l'inventaire, `livraison-d-instance`). Le dossier est remis au client à
+la livraison ; il le garde dans un espace à lui, et l'écran « Aide » dit à l'éditrice qu'il existe.
+`docs/livraison.md` porte ce geste, après l'inventaire. Écarté : le poser par `depot` comme
+`RECONSTRUIRE.md` — le dépôt est lisible de tout collaborateur, et l'humain veut un document mis en
+forme.
 
-**D3 — La fiche part de l'inventaire.** Ses lignes « identifiants » reprennent les noms que
-l'inventaire liste (`JETON_DEPOT`, `JETON_ADRESSES_EMAIL`, la clé de construction, le raccordement),
-plus trois lignes que l'inventaire ne peut pas connaître : le code de secours, le mot de passe de
-chaque compte, le nom de domaine chez son registraire. Un contrôle lit la liste des clés que le
-produit sait lire, celle dont l'inventaire se sert, et refuse une fiche qui en oublie une. La fiche
-n'a pas de colonne « valeur ».
+**D3 — La fiche ne recense que les comptes.** Elle porte l'adresse du site, la table des comptes
+et de leurs titulaires, et la table des comptes dont la récupération passe par la boîte de
+l'éditrice. Elle ne demande aucun lieu de rangement : ni clé, ni mot de passe, ni code de secours
+(second arbitrage du 2026-12-28). Les procédures ne renvoient plus à un lieu que la fiche
+désignerait : une clé posée dans la plateforme n'est gardée nulle part ailleurs, et l'éditrice
+range son code de secours où elle l'entend. Le contrôle qui exigeait une ligne par clé de
+l'inventaire est retiré ; un contrôle refuse le retour d'une demande de lieu de rangement, dans la
+fiche comme dans les procédures. Écarté : sortir la fiche du dossier pour en faire une annexe à
+part — sans les rangements, elle ne porte plus que des noms de comptes, et la séparer demanderait
+de restructurer le modèle pour peu de gain. Écarté aussi : garder une ligne « mot de passe de
+chaque compte » — un repreneur n'entre pas par un mot de passe lu, le client l'invite.
 
 **D4 — Le redéploiement se décrit en trois situations, et réemploie les gestes existants.**
 (1) Relancer la mise en ligne : dans le compte de la plateforme du client, relancer la dernière
@@ -185,6 +197,10 @@ aucun élément du modèle.
   les autres paragraphes renvoient aux écrans par leur nom, que les tests de ces écrans gardent déjà.
 - [La fiche remplie traîne sur le poste de l'intégrateur] → la livraison fait retirer le dossier
   rempli après remise, comme elle fait purger les historiques.
+- [Le client ne sait plus où sont ses accès] → c'est sa responsabilité, et la fiche le dit. Rien
+  de ce qu'il peut perdre n'est irremplaçable : une clé se remplace (situation 2 du redéploiement),
+  le code de secours se réétablit, et un mot de passe se retrouve par la récupération du compte,
+  dont la fiche dit si elle dépend de la boîte de l'éditrice.
 - [L'écran « Aide » n'a pas de FR dans la vision] → dit dans le proposal ; l'humain complète
   `docs/vision.md` hors de ce change.
 
