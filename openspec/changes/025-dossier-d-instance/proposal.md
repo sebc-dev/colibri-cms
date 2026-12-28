@@ -3,8 +3,8 @@
 Le produit promet qu'un site livré survit à la disparition de l'intégrateur. Les gestes existent
 (changes 020 à 024), mais ils sont écrits pour l'intégrateur, avec son poste et son clone du produit.
 Le jour où un autre prestataire reprend l'instance, rien ne lui dit quels comptes existent, à quel
-nom, où chaque clé est rangée, ni comment remettre le site en ligne, publier, rebâtir le site ou
-rendre l'administration à une éditrice qui a perdu sa boîte et son code de secours.
+nom, ni comment remettre le site en ligne, publier, rebâtir le site ou rendre l'administration à
+une éditrice qui a perdu sa boîte et son code de secours.
 
 Ce change sert l'Epic D, story « Dossier d'instance » (`docs/roadmap.md`), la dernière story ouverte
 de la feuille de route. Il couvre FR-110 à FR-116 et FR-119, et produit la preuve de SC-014. Il vient
@@ -16,11 +16,11 @@ d'exploitation attend ce dossier (`docs/security.md` : la clé du dépôt meurt 
 - **Un modèle de dossier d'instance, commun à tous les clients.** Le produit porte le texte du
   dossier, sans mise en page : ce qu'est le dossier, puis quatre procédures écrites pour un tiers qui
   n'a que les accès du client. Le texte ne nomme ni l'intégrateur ni aucun de ses comptes.
-- **Une fiche à remplir pour chaque instance.** Elle recense les comptes ouverts pour l'instance et
-  le nom au titre duquel chacun l'est, les comptes dont la récupération dépend de la boîte de
-  l'éditrice, et, pour chaque identifiant, code de secours compris, le lieu où il est rangé, jamais
-  sa valeur. Elle dit aussi où le dossier lui-même est déposé. La fiche remplie ne va dans aucun
-  dépôt.
+- **Une fiche à remplir pour chaque instance.** Elle recense l'adresse du site, les comptes ouverts
+  pour l'instance et le nom au titre duquel chacun l'est, et les comptes dont la récupération
+  dépend de la boîte de l'éditrice. Elle ne demande ni la valeur ni le lieu de rangement d'aucun
+  identifiant : où le client range ses accès relève de lui seul (arbitrage du 2026-12-28). La
+  fiche remplie ne va dans aucun dépôt.
 - **La procédure de redéploiement** (FR-114) : relancer la mise en ligne, remplacer une clé qui
   n'est plus acceptée, refaire le raccordement et la base, depuis les seuls comptes du client.
 - **La procédure de publication** (FR-115) : écrite avec les mots de l'éditrice, sans terme de
@@ -50,8 +50,8 @@ Aucun changement cassant.
 ## Capabilities
 
 ### New Capabilities
-- `dossier-d-instance` : le modèle commun, la fiche de l'instance, les quatre procédures, le lieu
-  de dépôt du dossier et l'épreuve de passation.
+- `dossier-d-instance` : le modèle commun, la fiche de l'instance, les quatre procédures, la remise
+  du dossier au client et l'épreuve de passation.
 - `aide-de-l-administration` : l'écran « Aide » de l'administration, son contenu commun à toutes
   les instances et ses limites.
 

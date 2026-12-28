@@ -1,9 +1,9 @@
 ## Purpose
 
 Remettre à chaque client, avec son instance, un dossier qui permet à un tiers de la reprendre avec
-les seuls accès du client : ce qui existe, à quel nom, où chaque identifiant est rangé, et comment
-remettre en ligne, publier, rebâtir le site et rendre l'administration à l'éditrice, sans question à
-l'intégrateur (FR-110 à FR-116, FR-119, SC-014).
+les seuls accès du client : ce qui existe, à quel nom, quels comptes dépendent de la boîte de
+l'éditrice, et comment remettre en ligne, publier, rebâtir le site et rendre l'administration à
+l'éditrice, sans question à l'intégrateur (FR-110 à FR-116, FR-119, SC-014).
 
 ## ADDED Requirements
 
@@ -14,7 +14,7 @@ de ce qu'est le dossier, une fiche à remplir pour l'instance, et quatre procéd
 publication, reconstruction, réétablissement). Le modèle MUST être le même pour tous les clients
 d'une même version. Il MUST NOT nommer l'intégrateur, ni aucun de ses comptes, de ses domaines ou
 de ses adresses, et aucun de ses gestes MUST NOT renvoyer vers lui. Il MUST NOT porter la valeur
-d'aucun identifiant.
+d'aucun identifiant, et aucune de ses parties MUST NOT demander où un identifiant est rangé.
 
 #### Scenario: Le modèle porte ses six parties
 - **WHEN** on lit le modèle de dossier du produit
@@ -28,41 +28,44 @@ d'aucun identifiant.
 - **WHEN** le contrôle du produit lit le modèle de dossier
 - **THEN** il n'y trouve aucune valeur de la forme d'une clé d'accès ni d'un code de secours
 
-### Requirement: La fiche de l'instance recense les comptes et le lieu de chaque identifiant
+#### Scenario: Aucune partie du modèle ne demande un lieu de rangement
+- **WHEN** on lit les procédures du modèle de dossier
+- **THEN** aucune ne demande de ranger une clé ou un code à un lieu que la fiche désignerait
 
-La fiche à remplir SHALL recevoir, pour une instance : chaque compte ouvert pour elle et le nom au
-titre duquel il l'est ; chaque identifiant que l'instance emploie, le code de secours compris, avec
-le lieu où il est rangé ; les comptes dont la récupération dépend de la boîte e-mail de l'éditrice ;
-le lieu où le dossier lui-même est déposé. Elle MUST demander un lieu de rangement et MUST NOT
-offrir de place à une valeur. Elle MUST dire que le code de secours ne s'y écrit jamais et que rien
-de ce qu'elle porte ne permet de le retrouver. La fiche remplie MUST NOT être versée dans un dépôt.
+### Requirement: La fiche de l'instance recense les comptes et leur dépendance à la boîte de l'éditrice
+
+La fiche à remplir SHALL recevoir, pour une instance : l'adresse du site ; chaque compte ouvert
+pour elle et le nom au titre duquel il l'est ; les comptes dont la récupération dépend de la boîte
+e-mail de l'éditrice. Elle MUST NOT demander la valeur ni le lieu de rangement d'aucun identifiant,
+code de secours compris. Elle MUST dire que le rangement des accès appartient au client. La fiche
+remplie MUST NOT être versée dans un dépôt.
 
 #### Scenario: La fiche demande chaque compte et son titulaire
 - **WHEN** on lit la fiche à remplir
 - **THEN** elle demande, pour le compte de la plateforme, le compte du dépôt, le nom de domaine et la boîte de l'adresse autorisée, le nom au titre duquel chacun est ouvert
 
-#### Scenario: La fiche demande le lieu de chaque identifiant que l'inventaire liste
-- **WHEN** l'inventaire de livraison d'une instance liste ses clés
-- **THEN** la fiche à remplir porte une ligne pour chacune, avec un lieu de rangement à renseigner et aucune place pour sa valeur
-
-#### Scenario: La fiche demande le lieu du code de secours, jamais le code
+#### Scenario: La fiche demande l'adresse du site
 - **WHEN** on lit la fiche à remplir
-- **THEN** elle demande où l'éditrice range son code de secours, et dit que le code ne s'écrit ni dans la fiche ni dans le dossier
+- **THEN** elle demande l'adresse du site, et dit que l'administration s'ouvre à cette adresse suivie de `/admin`
+
+#### Scenario: La fiche ne demande aucun lieu de rangement
+- **WHEN** on lit la fiche à remplir
+- **THEN** elle ne demande ni la valeur ni le lieu de rangement d'aucune clé, d'aucun mot de passe ni du code de secours, et dit que ce rangement appartient au client
 
 #### Scenario: La fiche demande les comptes qui dépendent de la boîte de l'éditrice
 - **WHEN** on lit la fiche à remplir
 - **THEN** elle demande, pour chaque compte, si sa récupération passe par la boîte e-mail de l'éditrice
 
-### Requirement: Le dossier est déposé dans un espace du client, pas plus ouvert que ce qu'il décrit
+### Requirement: Le dossier est remis au client, et l'intégrateur n'en garde rien
 
-La procédure de livraison SHALL faire remettre le dossier rempli au client, dans un espace qui lui
-appartient et qu'il connaît. L'accès à cet espace MUST NOT être plus ouvert que celui des comptes
-et des rangements que le dossier décrit. Le dossier MUST NOT être déposé dans un espace de
-l'intégrateur, ni y rester après la livraison. La fiche MUST dire où le dossier est déposé.
+La procédure de livraison SHALL faire remplir la fiche avec le client, puis lui faire remettre le
+dossier, qu'il garde dans un espace à lui. La fiche remplie MUST NOT être déposée dans un dépôt ni
+dans un partage public. Le dossier rempli MUST NOT être déposé dans un espace de l'intégrateur, ni
+y rester après la livraison.
 
 #### Scenario: La livraison remet le dossier au client
 - **WHEN** on suit la procédure de livraison jusqu'à son dernier geste
-- **THEN** elle fait remplir la fiche, remettre le dossier au client dans un espace à lui, et inscrire ce lieu dans la fiche
+- **THEN** elle fait remplir la fiche avec le client, puis remettre le dossier au client, qui le garde dans un espace à lui
 
 #### Scenario: L'intégrateur ne garde pas le dossier rempli
 - **WHEN** on suit la procédure de livraison jusqu'à son dernier geste
@@ -171,9 +174,9 @@ conservée, datée, hors du dépôt du produit et du dépôt du client, sans cl�
 - **WHEN** le tiers suit la procédure de réétablissement du dossier sur l'instance éprouvée
 - **THEN** la nouvelle adresse ouvre l'administration, l'ancien code de secours est refusé et un nouveau code est créé depuis l'écran « Code de secours »
 
-#### Scenario: Chaque lieu de la fiche mène à ce qu'il annonce
-- **WHEN** le tiers cherche chaque compte et chaque identifiant aux lieux que la fiche de l'instance éprouvée indique
-- **THEN** il trouve chacun, et la fiche ne porte aucune valeur
+#### Scenario: La fiche dit les comptes dont les procédures se servent
+- **WHEN** le tiers lit la fiche remplie pour l'instance éprouvée
+- **THEN** il y trouve l'adresse du site, chaque compte dont les procédures se servent et son titulaire, et la fiche ne porte ni valeur ni lieu de rangement
 
 #### Scenario: La consignation dit la limite de l'épreuve
 - **WHEN** l'épreuve est consignée au cahier de recette

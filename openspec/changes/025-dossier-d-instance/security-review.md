@@ -1,8 +1,9 @@
 ## Surface
 
-- **Un document qui décrit où sont les clés.** La fiche remplie recense les comptes, leurs
-  titulaires et le lieu de rangement de chaque identifiant, code de secours compris. Elle ne vit
-  dans aucun dépôt ; elle est remise au client.
+- **Un document qui recense les comptes du client.** La fiche remplie porte l'adresse du site, les
+  comptes, leurs titulaires et ceux dont la récupération passe par la boîte de l'éditrice. Elle ne
+  porte ni valeur ni lieu de rangement (arbitrage du 2026-12-28). Elle ne vit dans aucun dépôt ;
+  elle est remise au client.
 - **Une procédure qui change l'adresse autorisée par des commandes sur la base.** Elle se joue dans
   la console du compte de la plateforme du client. Qui tient ce compte tient déjà la base.
 - **Une route de plus dans l'administration**, en lecture seule, derrière la session. Aucune entrée
@@ -14,8 +15,8 @@ Aucune permission neuve, aucun secret neuf, aucune route publique.
 
 ## Menaces
 
-1. **La fiche devient une carte au trésor.** Qui la lit sait où chercher chaque clé et quelle boîte
-   ouvre quels comptes.
+1. **La fiche dit quelle boîte ouvre quels comptes.** Qui la lit sait quels comptes font vivre le
+   site et lesquels tombent avec la boîte de l'éditrice.
 2. **Une valeur finit dans le dossier.** Une clé ou le code de secours recopié « pour dépanner »
    défait ADR-0032 et SC-013.
 3. **Le réétablissement sert à prendre l'administration.** Un tiers malveillant, ou un prestataire
@@ -32,11 +33,12 @@ Aucune permission neuve, aucun secret neuf, aucune route publique.
 
 ## Mitigations
 
-1. FR-110 est une exigence de la spec : l'espace de dépôt n'est pas plus ouvert que ce que le
-   dossier décrit, et la fiche dit où il est. La livraison fait choisir cet espace par le client.
-   La fiche ne donne que des lieux, jamais un chemin d'accès complet ni un mot de passe.
-2. La fiche n'a aucune colonne de valeur et dit que le code de secours ne s'y écrit pas. Un
-   contrôle refuse, dans le modèle, toute valeur de la forme d'une clé. La fiche remplie n'entre
+1. La fiche ne dit plus où chercher une clé, un mot de passe ou le code de secours : elle ne le
+   demande pas. La livraison la remet au client, qui la garde dans un espace à lui ; elle n'entre
+   ni dans un dépôt ni dans un partage public, et l'intégrateur n'en garde aucune copie.
+2. La fiche n'a aucune place pour une valeur ni pour un lieu de rangement. Un contrôle refuse, dans
+   le modèle, toute valeur de la forme d'une clé et toute demande de lieu de rangement. La fiche
+   remplie n'entre
    dans aucun dépôt, donc aucun contrôle ne la lit : l'épreuve vérifie à la main celle remplie pour
    le serveur de recette.
 3. Le réétablissement n'ouvre aucune porte neuve : il exige le compte de la plateforme du client,
