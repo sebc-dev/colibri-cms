@@ -62,10 +62,10 @@ ticket livre les deux, avec un seul texte.
 
 ## Critères
 
-- [ ] L'écran Réglages porte un lien « Aide » qui ouvre l'écran « Aide »   (SC-03a)
-- [ ] Un visiteur sans session qui demande l'écran « Aide » est renvoyé vers la connexion   (SC-03b)
-- [ ] Avec une session ouverte, la réponse du serveur porte déjà tout le texte de l'aide, sans attendre un script   (SC-03c)
-- [ ] Les étapes de publication de l'écran « Aide » et celles du modèle de dossier sont identiques   (SC-03d)
-- [ ] La procédure de publication du dossier donne, dans l'ordre, la correction d'une page, son aperçu, la publication et le constat que le site public est à jour   (SC-03e)
-- [ ] Le contrôle du produit ne trouve aucun terme de développeur dans la procédure de publication du dossier   (SC-03f)
-- [ ] La procédure de publication du dossier dit que les corrections restent en place quand la publication n'aboutit pas, et renvoie à la procédure « Remettre le site en ligne »   (SC-03g)
+- [x] L'écran Réglages porte un lien « Aide » qui ouvre l'écran « Aide »   (SC-03a)
+- [x] Un visiteur sans session qui demande l'écran « Aide » est renvoyé vers la connexion   (SC-03b)
+- [x] Avec une session ouverte, la réponse du serveur porte déjà tout le texte de l'aide, sans attendre un script   (SC-03c)
+- [x] Les étapes de publication de l'écran « Aide » et celles du modèle de dossier sont identiques   (SC-03d)
+- [x] La procédure de publication du dossier donne, dans l'ordre, la correction d'une page, son aperçu, la publication et le constat que le site public est à jour   (SC-03e)
+- [x] Le contrôle du produit ne trouve aucun terme de développeur dans la procédure de publication du dossier   (SC-03f)
+- [x] La procédure de publication du dossier dit que les corrections restent en place quand la publication n'aboutit pas, et renvoie à la procédure « Remettre le site en ligne »   (SC-03g)
