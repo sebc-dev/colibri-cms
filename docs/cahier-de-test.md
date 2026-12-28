@@ -1151,6 +1151,16 @@ Statut : **joué le 2026-12-25**, de 10:37 à 10:58 UTC, par Claude en session a
 | CT-54.6 | Ranger la sortie datée (versions d'outils, relevés, comparaison, captures) hors des deux dépôts (SC-05f) | Sortie conservée, datée, sans clé ni adresse privée | OK — 2026-12-25 : sortie datée rangée hors des deux dépôts et hors de tout dépôt versionné (`SORTIE-2026-12-25.md`, relevés, comparaison, 17 captures) ; recherche de clé et d'adresse privée sans résultat ; l'archive git du dépôt témoin, dont l'historique portait des adresses, a été supprimée |
 | CT-54.7 | *Session du client* : retirer l'accès en lecture seule au dépôt témoin, le constater | Le tiers ne lit plus le dépôt | OK — 2026-12-25 à 10:58 UTC : retrait fait par l'humain dans la session du client, à la seconde tentative (à 10:48 le poste de l'intégrateur lisait encore le dépôt, droits d'écriture actifs). L'accès retiré était un accès de collaborateur en écriture, et non en lecture seule. Depuis ce poste : l'API du dépôt répond 404, `git ls-remote` répond « Repository not found », aucune invitation en attente ; le site public répond 200 |
 
+## 55. Aide — l'écran « Aide » à 360 px — change 025 · ticket 04
+
+Prouve SC-04h, que les tests du serveur ne voient pas : la mise en page se juge au navigateur. Session ouverte,
+fenêtre de 360 px de large, écran « Aide » atteint depuis Réglages, avec ses quatre parties.
+
+| ID | Étapes | Attendu | Résultat |
+|---|---|---|---|
+| CT-55.1 | Ouvrir « Aide » à 360 px et lire l'écran de haut en bas ; relever `document.documentElement.scrollWidth` (SC-04h) | Le texte tient sur une colonne ; `scrollWidth` ne dépasse pas 360 ; aucun défilement horizontal | |
+| CT-55.2 | À 360 px, mesurer la hauteur de chaque lien de l'écran : « Code de secours », « Adresse e-mail », « Retour aux réglages » (SC-04h) | Chaque lien mesure au moins 44 px de haut | |
+
 ## Bilan
 
 | Section | Cas | OK | KO | NA | À jouer par l'opérateur |

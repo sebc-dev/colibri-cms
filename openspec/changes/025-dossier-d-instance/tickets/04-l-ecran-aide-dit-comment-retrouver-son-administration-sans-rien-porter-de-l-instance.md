@@ -53,11 +53,11 @@ l'écran se lit sur un téléphone.
 
 ## Critères
 
-- [ ] L'écran « Aide » dit à l'éditrice qu'elle peut entrer par son code de secours, puis remplacer son adresse depuis l'écran « Adresse e-mail »   (SC-04a)
-- [ ] L'écran « Aide » dit que ses corrections restent en place quand une publication n'aboutit pas, et qu'elle prévient la personne qui s'occupe de son site   (SC-04b)
-- [ ] L'écran « Aide » dit qu'un dossier lui a été remis avec son site, et qu'elle le remet à la personne qui s'occupe de son site   (SC-04c)
-- [ ] Demandé sur deux instances de la même version, à l'adresse autorisée différente, l'écran « Aide » porte le même texte   (SC-04d)
-- [ ] Avec une session ouverte, la réponse de l'écran « Aide » ne porte pas l'adresse autorisée de l'instance   (SC-04e)
-- [ ] Le contrôle du produit ne trouve aucun terme de développeur dans le texte de l'écran « Aide »   (SC-04f)
-- [ ] Le contrôle du produit ne trouve dans le texte de l'écran « Aide » aucune commande, ni les procédures de redéploiement, de reconstruction ou de réétablissement   (SC-04g)
+- [x] L'écran « Aide » dit à l'éditrice qu'elle peut entrer par son code de secours, puis remplacer son adresse depuis l'écran « Adresse e-mail »   (SC-04a)
+- [x] L'écran « Aide » dit que ses corrections restent en place quand une publication n'aboutit pas, et qu'elle prévient la personne qui s'occupe de son site   (SC-04b)
+- [x] L'écran « Aide » dit qu'un dossier lui a été remis avec son site, et qu'elle le remet à la personne qui s'occupe de son site   (SC-04c)
+- [x] Demandé sur deux instances de la même version, à l'adresse autorisée différente, l'écran « Aide » porte le même texte   (SC-04d)
+- [x] Avec une session ouverte, la réponse de l'écran « Aide » ne porte pas l'adresse autorisée de l'instance   (SC-04e)
+- [x] Le contrôle du produit ne trouve aucun terme de développeur dans le texte de l'écran « Aide »   (SC-04f)
+- [x] Le contrôle du produit ne trouve dans le texte de l'écran « Aide » aucune commande, ni les procédures de redéploiement, de reconstruction ou de réétablissement   (SC-04g)
 - [ ] À 360 px de large, le texte de l'écran « Aide » tient sur une colonne, sans défilement horizontal, et chaque lien mesure au moins 44 px de haut   (SC-04h)

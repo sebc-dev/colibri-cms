@@ -1,11 +1,15 @@
 ---
 /**
- * Le texte de l'écran « Aide » (change 025, ticket 03), en HTML simple.
+ * Le texte de l'écran « Aide » (change 025, tickets 03 et 04), en HTML simple.
  *
  * Il est le texte de référence : les étapes de publication sont recopiées dans
  * `docs/dossier-d-instance/publication.md`, et un test échoue si elles
- * divergent. Aucun terme de développeur (FR-117), aucune donnée de l'instance.
+ * divergent. Aucun terme de développeur (FR-117), aucune donnée de l'instance,
+ * aucune procédure destinée à un tiers : celles-ci vivent dans le dossier.
  */
+import { TEXTE_LIEN_ADRESSE_EMAIL, TEXTE_LIEN_CODE_DE_SECOURS, TEXTE_LIEN_REPRISE } from './textes.ts';
+
+const classesLien = 'inline-flex min-h-11 items-center text-plumage underline underline-offset-2';
 ---
 
 <h1>Aide</h1>
@@ -19,4 +23,26 @@
     <li>Ouvrez votre site pour constater que vos corrections sont en ligne.</li>
   </ol>
 </section>
-<p class="mt-6"><a href="/admin/reglages" class="inline-flex min-h-11 items-center text-plumage underline underline-offset-2">Retour aux réglages</a></p>
+<section class="mt-6">
+  <h2>Si une publication n’aboutit pas</h2>
+  <p class="mt-2">Vos corrections restent en place. Prévenez la personne qui s’occupe de votre site.</p>
+</section>
+<section class="mt-6">
+  <h2>Si vous ne recevez plus vos codes</h2>
+  <p class="mt-2">
+    Sur la page de connexion, choisissez « {TEXTE_LIEN_REPRISE} ». Vous pouvez alors entrer par votre code de secours,
+    puis remplacer votre adresse depuis l’écran « {TEXTE_LIEN_ADRESSE_EMAIL} ».
+  </p>
+  <p class="mt-2 flex flex-wrap gap-x-6">
+    <a href="/admin/code-de-secours" class={classesLien}>{TEXTE_LIEN_CODE_DE_SECOURS}</a>
+    <a href="/admin/adresse-e-mail" class={classesLien}>{TEXTE_LIEN_ADRESSE_EMAIL}</a>
+  </p>
+</section>
+<section class="mt-6">
+  <h2>Le dossier de votre site</h2>
+  <p class="mt-2">
+    Un dossier vous a été remis avec votre site. Remettez-le à la personne qui s’occupe de votre site. Il ne contient
+    aucun code.
+  </p>
+</section>
+<p class="mt-6"><a href="/admin/reglages" class={classesLien}>Retour aux réglages</a></p>
