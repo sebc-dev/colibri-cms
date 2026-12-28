@@ -1156,10 +1156,15 @@ Statut : **joué le 2026-12-25**, de 10:37 à 10:58 UTC, par Claude en session a
 Prouve SC-04h, que les tests du serveur ne voient pas : la mise en page se juge au navigateur. Session ouverte,
 fenêtre de 360 px de large, écran « Aide » atteint depuis Réglages, avec ses quatre parties.
 
+Statut : **joué le 2026-12-28** par Claude, en local selon le § 0.2 (le poste n'était pas connecté au compte de
+recette) : artefact bâti depuis `aa2f69e`, servi par `wrangler dev` avec sa politique de sécurité, navigateur piloté
+(`playwright-cli` 0.1.21, Chrome for Testing 159) dans une fenêtre de 360 × 740. Deux cas, deux OK ; console sans
+message. Capture `r025-t04-aide-360.png`.
+
 | ID | Étapes | Attendu | Résultat |
 |---|---|---|---|
-| CT-55.1 | Ouvrir « Aide » à 360 px et lire l'écran de haut en bas ; relever `document.documentElement.scrollWidth` (SC-04h) | Le texte tient sur une colonne ; `scrollWidth` ne dépasse pas 360 ; aucun défilement horizontal | |
-| CT-55.2 | À 360 px, mesurer la hauteur de chaque lien de l'écran : « Code de secours », « Adresse e-mail », « Retour aux réglages » (SC-04h) | Chaque lien mesure au moins 44 px de haut | |
+| CT-55.1 | Ouvrir « Aide » à 360 px et lire l'écran de haut en bas ; relever `document.documentElement.scrollWidth` (SC-04h) | Le texte tient sur une colonne ; `scrollWidth` ne dépasse pas 360 ; aucun défilement horizontal | OK — 2026-12-28 : écran ouvert par le lien « Aide » de Réglages ; `scrollWidth` 360 pour 360 de large, défilement horizontal tenté sans effet ; les quatre parties s'empilent sur une colonne, à 32 px du bord gauche, et aucun titre, paragraphe ni étape ne dépasse la fenêtre |
+| CT-55.2 | À 360 px, mesurer la hauteur de chaque lien de l'écran : « Code de secours », « Adresse e-mail », « Retour aux réglages » (SC-04h) | Chaque lien mesure au moins 44 px de haut | OK — 2026-12-28 : « Code de secours » 115 × 44 px, « Adresse e-mail » 104 × 44 px, côte à côte sur une ligne ; « Retour aux réglages » 137 × 44 px ; l'écran ne porte aucun autre lien |
 
 ## Bilan
 
