@@ -60,4 +60,4 @@ l'écran se lit sur un téléphone.
 - [x] Avec une session ouverte, la réponse de l'écran « Aide » ne porte pas l'adresse autorisée de l'instance   (SC-04e)
 - [x] Le contrôle du produit ne trouve aucun terme de développeur dans le texte de l'écran « Aide »   (SC-04f)
 - [x] Le contrôle du produit ne trouve dans le texte de l'écran « Aide » aucune commande, ni les procédures de redéploiement, de reconstruction ou de réétablissement   (SC-04g)
-- [ ] À 360 px de large, le texte de l'écran « Aide » tient sur une colonne, sans défilement horizontal, et chaque lien mesure au moins 44 px de haut   (SC-04h)
+- [x] À 360 px de large, le texte de l'écran « Aide » tient sur une colonne, sans défilement horizontal, et chaque lien mesure au moins 44 px de haut   (SC-04h)
