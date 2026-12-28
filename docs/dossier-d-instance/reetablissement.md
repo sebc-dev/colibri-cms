@@ -1,0 +1,59 @@
+# Réétablir l'accès à l'administration
+
+Cette procédure s'adresse à la personne qui doit rendre son administration à l'éditrice quand elle a perdu à
+la fois la boîte de l'adresse autorisée et son code de secours : l'éditrice, ou un technicien qu'elle mandate.
+Si l'une des deux reste disponible, ne pas la suivre : la boîte ou le code de secours suffit à ouvrir
+l'administration.
+
+Elle ne demande que deux choses : le compte de la plateforme du client et la nouvelle boîte de l'éditrice.
+Aucun logiciel à installer, aucune clé à créer, aucune personne extérieure au client.
+
+## Ce qu'il faut savoir avant de commencer
+
+- Ce geste exige le compte de la plateforme du client. Qui a accès à ce compte peut déjà lire et écrire la
+  base du site, donc jouer cette procédure. Retirer un prestataire de ce compte est le seul moyen de lui
+  fermer ce geste.
+- Le bloc de commandes ferme toutes les sessions : toute personne connectée à l'administration doit se
+  reconnecter.
+- Il abandonne aussi un changement d'adresse resté en cours, et retire l'ancien code de secours. Ce code ne se
+  retrouve pas : il se remplace.
+- Si le bloc s'interrompt ou affiche une erreur, le rejouer en entier.
+
+Les pages du site, les images, les brouillons et la liste des demandes restent en place.
+
+## Les gestes
+
+1. Dans le compte de la plateforme du client, ouvrir le réglage des e-mails du nom de domaine (Email Routing),
+   ajouter la nouvelle adresse de l'éditrice comme adresse de destination, puis ouvrir la nouvelle boîte et
+   suivre le lien de vérification reçu. Attendre que l'adresse soit marquée comme vérifiée avant de continuer.
+
+2. Dans le compte de la plateforme du client, ouvrir la base du site (Storage & Databases, D1, base
+   `colibri`), puis sa console. Copier le bloc ci-dessous tel quel, remplacer seulement `<nouvelle adresse>`
+   par la nouvelle adresse, écrite en minuscules et sans espace, en gardant les apostrophes autour, puis
+   l'exécuter en entier.
+
+   ```sql
+   delete from sessions;
+   delete from codes_connexion;
+   delete from code_de_secours;
+   delete from remplacement_adresse;
+   delete from codes_remplacement;
+   delete from adresses_autorisees;
+   insert into adresses_autorisees (adresse) values ('<nouvelle adresse>');
+   ```
+
+3. Dans la même console, exécuter la commande ci-dessous. La réponse doit porter une seule ligne : la nouvelle
+   adresse. Sinon, rejouer en entier le bloc du geste 2.
+
+   ```sql
+   select adresse from adresses_autorisees;
+   ```
+
+4. L'éditrice se connecte à l'administration par sa nouvelle adresse, avec le code reçu dans sa nouvelle
+   boîte. Sur l'écran « Code de secours », l'éditrice crée elle-même son nouveau code de secours et le range au
+   lieu qu'elle choisit. Personne d'autre ne le crée, ne le voit ni ne le transmet.
+
+## Après
+
+Mettre à jour la fiche d'instance : la boîte de l'adresse autorisée, sa récupération et le lieu où l'éditrice
+range son code de secours.
