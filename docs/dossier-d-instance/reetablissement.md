@@ -55,4 +55,5 @@ Les pages du site, les images, les brouillons et la liste des demandes restent e
 
 ## Après
 
-Mettre à jour la fiche d'instance : la boîte de l'adresse autorisée et sa récupération.
+Mettre à jour la fiche d'instance : le titulaire de la boîte de l'adresse autorisée, et la réponse de chaque
+compte qui se récupérait par l'ancienne boîte.

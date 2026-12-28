@@ -92,6 +92,6 @@ jeu, puis pose sa question pour trois comptes.
 
 ## Critères
 
-- [ ] La fiche à remplir demande l'adresse du site et l'adresse de l'administration, chacune sur sa ligne à remplir, sans demander d'en composer une   (SC-08a)
-- [ ] La fiche à remplir commence par ce qu'elle fait remplir, sans texte adressé à la personne qui la remplit   (SC-08b)
-- [ ] La fiche à remplir explique qu'un compte récupéré par la boîte de l'adresse autorisée se perd avec elle, puis demande, pour le compte de la plateforme, le compte du dépôt et le nom de domaine, s'il se récupère par elle   (SC-08c)
+- [x] La fiche à remplir demande l'adresse du site et l'adresse de l'administration, chacune sur sa ligne à remplir, sans demander d'en composer une   (SC-08a)
+- [x] La fiche à remplir commence par ce qu'elle fait remplir, sans texte adressé à la personne qui la remplit   (SC-08b)
+- [x] La fiche à remplir explique qu'un compte récupéré par la boîte de l'adresse autorisée se perd avec elle, puis demande, pour le compte de la plateforme, le compte du dépôt et le nom de domaine, s'il se récupère par elle   (SC-08c)
