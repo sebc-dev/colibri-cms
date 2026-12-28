@@ -24,6 +24,10 @@ Motivation : voir `proposal.md` - Why. État du produit, lu dans le dépôt le 2
   documentation commune, sans donnée sensible, dans l'administration ; l'épreuve de passation jouée
   dans ce change, sur le texte brut ; le réétablissement par commandes écrites maintenant, par un
   geste outillé plus tard ; la mise en forme du dossier hors de ce change.
+- **Arbitrage de l'humain du 2026-12-28.** L'instance témoin n'est plus en service : son nom de
+  domaine a été repris. L'épreuve de passation se joue sur le serveur de recette
+  (`colibri.sebc.dev`). Une épreuve en local a été écartée : presque tous les gestes des procédures
+  se font dans les consoles de la plateforme et du dépôt.
 
 ## Goals / Non-Goals
 
@@ -34,7 +38,7 @@ Motivation : voir `proposal.md` - Why. État du produit, lu dans le dépôt le 2
 - Des procédures que des contrôles du produit gardent d'accord avec le code : commandes du
   réétablissement, mots de la publication, absence d'identifiant de l'intégrateur.
 - Un écran « Aide » statique, sans donnée d'instance, sans dépendance neuve.
-- Une épreuve de passation jouable sur l'instance témoin sans rien y détruire.
+- Une épreuve de passation jouable sur le serveur de recette sans y perdre de contenu.
 
 **Non-Goals :**
 - La mise en forme du dossier (charte de l'intégrateur, PDF, impression).
@@ -126,12 +130,17 @@ L'écran « Aide » et `publication.md` reçoivent le leur, sur une liste de ter
 l'intégrateur, par le même jugement que `controler --proscrire`, et un contrôle d'absence de toute
 valeur de la forme d'une clé.
 
-**D9 — L'épreuve de passation réemploie le cadre de l'épreuve de réversibilité.** Instance témoin,
-session du client ouverte par l'humain, tiers joué par Claude dans un environnement neuf, écart
-consigné sans retouche, sortie datée hors des dépôts (§ 54 du cahier comme modèle). Elle joue : la
-lecture de la fiche remplie du témoin ; la situation 1 du redéploiement ; la situation 2 pour la clé
-du dépôt ; une publication ; le réétablissement vers une seconde adresse, puis le retour à l'adresse
-d'origine par la même procédure. Elle ne joue pas la situation 3 (voir Open Questions).
+**D9 — L'épreuve de passation réemploie le cadre de l'épreuve de réversibilité, sauf le lieu.**
+Serveur de recette, et non l'instance témoin (arbitrage du 2026-12-28) ; session des comptes de la
+recette ouverte par l'humain, tiers joué par Claude dans un environnement neuf, écart consigné sans
+retouche, sortie datée hors des dépôts (§ 54 du cahier comme modèle). Elle joue : la lecture de la
+fiche remplie pour la recette ; la situation 1 du redéploiement ; la situation 2 pour la clé du
+dépôt ; une publication ; le réétablissement vers une seconde adresse, puis le retour à l'adresse
+d'origine par la même procédure. Elle ne joue pas la situation 3 (voir Open Questions). Les comptes
+de la recette sont ceux de l'intégrateur : l'épreuve prouve que le dossier suffit aux gestes, pas
+que des comptes étrangers à l'intégrateur y suffisent. La révocation (§ 51) a établi sur le témoin
+que l'instance tourne et se publie sans aucun accès de l'intégrateur ; les gestes du dossier joués
+depuis de tels comptes restent non éprouvés.
 
 **Conformité.** Aucun ADR accepté n'est contredit : ADR-0032 (le code n'est jamais lu ni transmis),
 ADR-0033 (adresse de destination vérifiée avant tout envoi), ADR-0034 et `I8` (aucune valeur
@@ -157,8 +166,13 @@ aucun élément du modèle.
 ## Risks / Trade-offs
 
 - [Des commandes tapées à la main sur la base en service] → le bloc est court, joué d'un seul
-  tenant, gardé par un test, et éprouvé sur l'instance témoin dans les deux sens. La procédure dit
-  de le copier tel quel et de ne changer que l'adresse. Le geste outillé le remplacera.
+  tenant, gardé par un test, et éprouvé sur le serveur de recette dans les deux sens. La procédure
+  dit de le copier tel quel et de ne changer que l'adresse. Le geste outillé le remplacera.
+- [L'épreuve se joue sur les comptes de l'intégrateur] → elle ne prouve pas la reprise depuis des
+  comptes qui lui sont étrangers ; le cahier le dit.
+- [L'épreuve dérange la recette : sessions fermées, code de secours et adresse autorisée effacés,
+  clé du dépôt remplacée] → tout se rétablit par les mêmes procédures ; l'épreuve finit par le
+  retour à l'adresse d'origine, et l'humain recrée le code de secours.
 - [Une adresse saisie avec une majuscule ou une espace ne correspond pas à ce que l'éditrice tape]
   → la procédure demande l'adresse en minuscules, sans espace ; le ticket vérifie comment `semer`
   et la connexion comparent les adresses, et aligne le texte.
@@ -177,13 +191,13 @@ aucun élément du modèle.
 ## Migration Plan
 
 Aucune migration de base. Une instance déjà livrée reçoit l'écran « Aide » au prochain passage de
-version. Son dossier se remplit à la main, depuis son inventaire de livraison : pour l'instance
-témoin, c'est le premier geste de l'épreuve. Retour arrière : retirer la route et le lien ; le
-modèle de dossier n'a aucun effet sur une instance en service.
+version. Son dossier se remplit à la main, depuis son inventaire de livraison. Pour l'épreuve, la
+fiche du serveur de recette est remplie à la main : c'est son premier geste. Retour arrière :
+retirer la route et le lien ; le modèle de dossier n'a aucun effet sur une instance en service.
 
 ## Open Questions
 
 - **Faut-il éprouver la situation 3 du redéploiement (raccordement et base refaits) ?** Elle
-  demande de détruire puis de refaire le Worker et la base de l'instance témoin. Le design ne la
+  demande de détruire puis de refaire le Worker et la base de l'instance éprouvée. Le design ne la
   joue pas. La décision se prend à la décomposition en tickets : elle n'ajoute qu'un cas à
   l'épreuve et ne change ni les specs ni l'approche.

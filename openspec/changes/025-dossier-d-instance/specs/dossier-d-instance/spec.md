@@ -151,28 +151,33 @@ qu'elle donne MUST produire l'effet annoncé sur la base du produit.
 
 ### Requirement: L'épreuve de passation est jouée sur une instance réelle
 
-Le dossier SHALL être éprouvé sur une instance réelle, livrée sur des comptes qui ne sont pas ceux
-de l'intégrateur : un tiers, avec les seuls accès du client et le dossier rempli de cette instance,
-redéploie l'instance puis publie une modification en ligne, sans poser de question à l'intégrateur.
+Le dossier SHALL être éprouvé sur une instance réelle, en service sur la plateforme : un tiers,
+avec les seuls accès aux comptes de cette instance et le dossier rempli pour elle, redéploie
+l'instance puis publie une modification en ligne, sans poser de question à l'intégrateur.
 L'épreuve MUST aussi jouer le réétablissement, puis rendre à l'instance son adresse autorisée
-d'origine. La sortie de l'épreuve MUST être conservée, datée, hors du dépôt du produit et du dépôt
-du client, sans clé ni adresse privée.
+d'origine. Quand les comptes de l'instance éprouvée sont ceux de l'intégrateur, la consignation de
+l'épreuve MUST le dire, et dire ce que l'épreuve ne prouve pas. La sortie de l'épreuve MUST être
+conservée, datée, hors du dépôt du produit et du dépôt du client, sans clé ni adresse privée.
 
 #### Scenario: Le dossier suffit pour redéployer
-- **WHEN** le tiers suit la procédure de redéploiement du dossier de l'instance témoin, avec les seuls accès du client
+- **WHEN** le tiers suit la procédure de redéploiement du dossier de l'instance éprouvée, avec les seuls accès aux comptes de cette instance
 - **THEN** la mise en ligne est relancée et aboutit, sans question à l'intégrateur
 
 #### Scenario: Le dossier suffit pour publier une modification
-- **WHEN** le tiers suit la procédure de publication du dossier sur l'instance témoin
+- **WHEN** le tiers suit la procédure de publication du dossier sur l'instance éprouvée
 - **THEN** la modification est visible sur le site public
 
 #### Scenario: Le dossier suffit pour rétablir l'adresse et le code de secours
-- **WHEN** le tiers suit la procédure de réétablissement du dossier sur l'instance témoin
+- **WHEN** le tiers suit la procédure de réétablissement du dossier sur l'instance éprouvée
 - **THEN** la nouvelle adresse ouvre l'administration, l'ancien code de secours est refusé et un nouveau code est créé depuis l'écran « Code de secours »
 
 #### Scenario: Chaque lieu de la fiche mène à ce qu'il annonce
-- **WHEN** le tiers cherche chaque compte et chaque identifiant aux lieux que la fiche de l'instance témoin indique
+- **WHEN** le tiers cherche chaque compte et chaque identifiant aux lieux que la fiche de l'instance éprouvée indique
 - **THEN** il trouve chacun, et la fiche ne porte aucune valeur
+
+#### Scenario: La consignation dit la limite de l'épreuve
+- **WHEN** l'épreuve est consignée au cahier de recette
+- **THEN** elle dit que les comptes de l'instance éprouvée sont ceux de l'intégrateur, et que la reprise depuis des comptes qui lui sont étrangers n'est pas éprouvée
 
 #### Scenario: La sortie de l'épreuve est conservée
 - **WHEN** l'épreuve est terminée

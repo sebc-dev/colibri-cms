@@ -9,7 +9,7 @@
   réétablissement, joué sur la base puis jugé par les vraies routes de connexion ; l'écran « Aide »,
   demandé par `SELF.fetch` avec et sans session.
 - **Recette au navigateur.** L'écran « Aide » à 360 px, et le lien depuis Réglages.
-- **Épreuve sur l'instance témoin.** La passation (SC-014), hors de toute suite de tests.
+- **Épreuve sur le serveur de recette.** La passation (SC-014), hors de toute suite de tests.
 
 Aucun test de bout en bout neuf dans la suite : l'épreuve en tient lieu, une fois.
 
@@ -56,10 +56,10 @@ comme le fait le banc.
 
 ## Zones sans test automatisé
 
-- **L'épreuve de passation** (cinq scénarios) : mode `observé`, jouée sur l'instance témoin en
+- **L'épreuve de passation** (six scénarios) : mode `observé`, jouée sur le serveur de recette en
   session avec l'humain, consignée au cahier de recette, sortie gardée hors des dépôts. La session
-  du client, l'ajout et la vérification d'une adresse de destination et la création du code de
-  secours sont des gestes humains.
+  des comptes de la recette, l'ajout et la vérification d'une adresse de destination et la création
+  du code de secours sont des gestes humains.
 - **La remise du dossier à la livraison** : un test lit que `docs/livraison.md` porte le geste ;
   que le client range bien le dossier relève de l'épreuve.
 - **L'écran « Aide » à 360 px** : recette au navigateur piloté, cas ajoutés au cahier.
