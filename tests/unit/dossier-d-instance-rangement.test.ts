@@ -3,6 +3,11 @@
  * (openspec/changes/025-dossier-d-instance/tickets/07-*.md).
  *
  * Le test lit les vrais textes (`docs/dossier-d-instance/`, `docs/livraison.md`).
+ *
+ * Retouche du 2026-12-28, arbitrée par l'humain (ticket 08 du même change) : la fiche s'adresse au client.
+ * `SC-07a` ne cherche plus, dans la fiche, la phrase qui laissait le rangement au client : la fiche n'a plus
+ * d'introduction, et la présentation du dossier porte la règle. `SC-07b` (la mention de `/admin`) est retiré ;
+ * le ticket 08 teste les deux adresses.
  */
 import { describe, it, expect } from 'vitest';
 
@@ -55,7 +60,7 @@ function lignesARemplir(fiche: string): string[] {
 }
 
 describe('la fiche à remplir', () => {
-  it('SC-07a — ne demande ni valeur ni lieu de rangement d’aucune clé, mot de passe ou code de secours, et dit que ce rangement appartient au client', () => {
+  it('SC-07a — ne demande ni valeur ni lieu de rangement d’aucune clé, mot de passe ou code de secours', () => {
     const fiche = partie('fiche-d-instance.md');
 
     // Aucune case ni ligne à blanc ne porte sur un accès ou sur son rangement.
@@ -64,17 +69,6 @@ describe('la fiche à remplir', () => {
     const titres = fiche.split('\n').filter((ligne) => ligne.startsWith('##'));
     expect(titres.filter((titre) => /rangement|code de secours|lieu/i.test(titre))).toEqual([]);
     expect(fiche).not.toMatch(/porte des lieux/i);
-
-    const dit = phrases(fiche).find((p) => /ne demande/i.test(p) && /lieu de rangement/i.test(p));
-    expect(dit, 'aucune phrase de la fiche ne dit qu’elle ne demande aucun lieu de rangement').toBeDefined();
-    expect(dit).toMatch(/valeur/i);
-    expect(dit).toMatch(/client/i);
-    expect(dit).toMatch(/mots? de passe/i);
-    expect(dit).toMatch(/clés/i);
-    expect(dit).toMatch(/code de secours/i);
-    expect(dit).toMatch(/comme (il|elle) l['’]entend|appartient au client|relève du client/i);
-    // Le code de secours n'est nommé nulle part ailleurs.
-    expect(aPlat(fiche).match(/code de secours/gi)).toHaveLength(1);
   });
 
   it('SC-07a — la présentation du dossier n’annonce plus de clés ni de lieux de rangement dans la fiche', () => {
@@ -86,13 +80,6 @@ describe('la fiche à remplir', () => {
     expect(presentation).toMatch(/ni (de )?valeurs?[^.]*ni (de )?lieux? de rangement/i);
   });
 
-  it('SC-07b — demande l’adresse du site et dit que l’administration s’ouvre à cette adresse suivie de /admin', () => {
-    const fiche = partie('fiche-d-instance.md');
-
-    const demande = lignesARemplir(fiche).find((ligne) => /adresse du site/i.test(ligne));
-    expect(demande, 'aucune ligne à remplir pour l’adresse du site').toBeDefined();
-    expect(aPlat(fiche)).toMatch(/administration s['’]ouvre à cette adresse suivie de `\/admin`/i);
-  });
 });
 
 describe('les procédures du modèle de dossier', () => {

@@ -7,6 +7,10 @@
  * Retouche du 2026-12-28, arbitrée par l'humain (ticket 07 du même change) : la fiche ne demande plus aucun
  * lieu de rangement. `SC-01b` (une ligne par clé de l'inventaire) et `SC-01c` (le lieu du code de secours)
  * sont retirés ; `SC-01e` ne demande plus que le lieu du dossier soit inscrit dans la fiche.
+ *
+ * Seconde retouche du 2026-12-28, arbitrée par l'humain (ticket 08) : la fiche s'adresse au client. `SC-01d`
+ * (quatre lignes de récupération, « boîte e-mail de l'éditrice ») est retiré ; le ticket 08 teste la section
+ * qui le remplace.
  */
 import { describe, it, expect } from 'vitest';
 
@@ -55,18 +59,6 @@ describe('la fiche d\'instance', () => {
     expect(enTete, "aucune colonne « au nom de » dans la fiche").toBeDefined();
   });
 
-  it("SC-01d — demande, pour chaque compte, si sa récupération passe par la boîte e-mail de l'éditrice", () => {
-    const texte = fiche();
-
-    expect(texte).toMatch(/récupération/i);
-    expect(texte).toMatch(/boîte e-mail de l'éditrice/i);
-    for (const compte of [/plateforme/i, /dépôt/i, /nom de domaine/i, /adresse autorisée/i]) {
-      const ligne = lignesAvec(texte, /récupération/i).find(
-        (l) => compte.test(l) && /boîte e-mail de l'éditrice/i.test(l),
-      );
-      expect(ligne, `aucune ligne de récupération pour ${String(compte)}`).toBeDefined();
-    }
-  });
 });
 
 describe('la procédure de livraison', () => {
