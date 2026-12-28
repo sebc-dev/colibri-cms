@@ -50,10 +50,9 @@ Les pages du site, les images, les brouillons et la liste des demandes restent e
    ```
 
 4. L'éditrice se connecte à l'administration par sa nouvelle adresse, avec le code reçu dans sa nouvelle
-   boîte. Sur l'écran « Code de secours », l'éditrice crée elle-même son nouveau code de secours et le range au
-   lieu qu'elle choisit. Personne d'autre ne le crée, ne le voit ni ne le transmet.
+   boîte. Sur l'écran « Code de secours », l'éditrice crée elle-même son nouveau code de secours et le range où
+   elle l'entend. Personne d'autre ne le crée, ne le voit ni ne le transmet.
 
 ## Après
 
-Mettre à jour la fiche d'instance : la boîte de l'adresse autorisée, sa récupération et le lieu où l'éditrice
-range son code de secours.
+Mettre à jour la fiche d'instance : la boîte de l'adresse autorisée et sa récupération.

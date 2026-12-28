@@ -41,7 +41,8 @@ fonctionner quand ce membre est retiré.
 2. Dans une session ouverte sur le compte de la plateforme du client, en fenêtre privée, ouvrir le Worker du
    site (Settings, Variables and Secrets) et remplacer la valeur de `JETON_DEPOT`. Choisir le type « Secret » :
    le type « Text » laisse la valeur lisible par tout membre du compte.
-3. Fermer la fenêtre privée, puis ranger la clé au lieu que la fiche d'instance désigne.
+3. Fermer la fenêtre privée. La clé neuve, posée dans la plateforme, n'est gardée nulle part ailleurs : perdue,
+   elle se remplace en rejouant cette situation.
 4. Publier une modification de l'éditrice pour constater que la publication passe.
 
 Ce que cela fait perdre : rien. Les brouillons, les demandes, l'adresse autorisée, le contenu publié et les
@@ -84,7 +85,7 @@ sont restés en place.
 5. Réinscrire l'adresse autorisée : `node scripts/livraison.mjs semer <dépôt> <adresse autorisée>`. La première
    connexion se fait ensuite par cette adresse.
 6. L'éditrice se connecte par l'adresse autorisée, crée un nouveau code sur l'écran « Code de secours » et le
-   range au lieu que la fiche d'instance désigne. Personne d'autre ne le crée, ne le voit ni ne le transmet.
+   range où elle l'entend. Personne d'autre ne le crée, ne le voit ni ne le transmet.
 
 Ce que cela fait perdre : une base refaite perd les brouillons, la liste des demandes, l'adresse autorisée
 (réinscrite au geste 5) et le code de secours de l'éditrice : l'ancien code n'ouvre plus rien (nouveau code

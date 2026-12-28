@@ -14,7 +14,8 @@ seul : aucune de ses parties ne renvoie à l'intégrateur pour un geste.
 ## Les six parties
 
 1. La présentation (ce texte).
-2. La fiche d'instance : les comptes, les clés et leurs lieux de rangement (`fiche-d-instance.md`).
+2. La fiche d'instance : l'adresse du site, les comptes ouverts et le nom au titre duquel chacun l'est, et leur
+   récupération (`fiche-d-instance.md`).
 3. Redéployer le site.
 4. Publier.
 5. Reconstruire le site sans le CMS.
@@ -24,4 +25,5 @@ Les parties 3 à 6 sont annoncées ici ; chacune a son propre fichier.
 
 ## Ce que le dossier ne porte jamais
 
-Des lieux, jamais des valeurs : aucune clé, aucun mot de passe, aucun code de secours.
+Le dossier ne porte ni valeur ni lieu de rangement : aucune clé, aucun mot de passe, aucun code de secours, ni
+l'endroit où le client les range.

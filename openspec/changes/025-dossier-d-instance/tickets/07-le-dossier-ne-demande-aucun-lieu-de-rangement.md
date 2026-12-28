@@ -66,7 +66,7 @@ où est l'administration : c'est un fait de la livraison, pas un rangement.
 
 ## Critères
 
-- [ ] La fiche à remplir ne demande ni la valeur ni le lieu de rangement d'aucune clé, d'aucun mot de passe ni du code de secours, et dit que ce rangement appartient au client   (SC-07a)
-- [ ] La fiche à remplir demande l'adresse du site, et dit que l'administration s'ouvre à cette adresse suivie de `/admin`   (SC-07b)
-- [ ] Aucune procédure du modèle de dossier ne demande de ranger une clé ou un code à un lieu que la fiche désignerait   (SC-07c)
-- [ ] La procédure de livraison, suivie jusqu'à son dernier geste, fait remplir la fiche avec le client, puis remettre le dossier au client, qui le garde dans un espace à lui   (SC-07d)
+- [x] La fiche à remplir ne demande ni la valeur ni le lieu de rangement d'aucune clé, d'aucun mot de passe ni du code de secours, et dit que ce rangement appartient au client   (SC-07a)
+- [x] La fiche à remplir demande l'adresse du site, et dit que l'administration s'ouvre à cette adresse suivie de `/admin`   (SC-07b)
+- [x] Aucune procédure du modèle de dossier ne demande de ranger une clé ou un code à un lieu que la fiche désignerait   (SC-07c)
+- [x] La procédure de livraison, suivie jusqu'à son dernier geste, fait remplir la fiche avec le client, puis remettre le dossier au client, qui le garde dans un espace à lui   (SC-07d)
