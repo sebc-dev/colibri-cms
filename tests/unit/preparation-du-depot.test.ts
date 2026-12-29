@@ -9,7 +9,11 @@ import {
   type FichiersDuPoste,
   type OptionsDeLaPreparation,
 } from "../../src/platform/instance/preparation-du-depot.ts";
-import type { Executeur, SortieDeCommande } from "../../src/platform/instance/plateforme-de-livraison.ts";
+import {
+  messageDeCommandeIntrouvable,
+  type Executeur,
+  type SortieDeCommande,
+} from "../../src/platform/instance/plateforme-de-livraison.ts";
 
 const CIBLE = "/depot";
 const PRODUIT = "/produit";
@@ -281,6 +285,94 @@ describe("la préparation s'arrête avant d'écrire dans le dépôt", () => {
     expect(issue.commandes).toContain("produit: ls-tree -r --name-only refs/remotes/origin/media -- medias/");
     expect(issue.code).toBe(1);
     expect(issue.erreurs).toEqual([`Images de départ introuvables dans le produit : atelier, facade ; ${INTACT}`]);
+    expect(issue.apres).toEqual(issue.avant);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+});
+
+const LISTE = "produit: ls-tree -r --name-only refs/remotes/origin/media -- medias/";
+const LISTE_NON_LUE = /liste des images[^;]*n['’]a pas pu être lue/i;
+
+/** Une commande que le poste ne trouve pas : le lanceur le signale à part du code de retour. */
+const absente: SortieDeCommande = { code: 127, stdout: "", stderr: "", introuvable: true };
+
+const COMMANDES_ABSENTES: [string, string, Scenario][] = [
+  [
+    "git, dès la première commande",
+    "git",
+    { reponses: { [`produit: rev-parse --verify --quiet ${VERSION}^{commit}`]: absente } },
+  ],
+  ["git, à la lecture de l'état du dépôt", "git", { reponses: { "status --porcelain --ignored=no": absente } }],
+  [
+    "git, à la recherche de la source des images",
+    "git",
+    {
+      extraits: { "content/medias/a.json": FICHE("a") },
+      reponses: { "produit: rev-parse --verify --quiet refs/remotes/origin/media": absente },
+    },
+  ],
+  ["sh, à l'extraction de la version", "sh", { reponses: { "extraire la version": absente } }],
+  ["sh, à la reprise du contenu", "sh", { reponses: { ...DEJA_PREPARE, "reprendre le contenu": absente } }],
+  [
+    "sh, à la reprise des images",
+    "sh",
+    { extraits: { "content/medias/a.json": FICHE("a") }, reponses: { "reprendre les images": absente } },
+  ],
+];
+
+describe("une lecture échouée est rapportée sous sa cause", () => {
+  it("SC-02a — un état du dépôt illisible est dit illisible, sans annoncer de modifications", async () => {
+    const issue = await jouer({
+      reponses: { "status --porcelain --ignored=no": echouee(128, "fatal: index abîmé\nseconde ligne\n") },
+    });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(/l['’]état du dépôt n['’]a pas pu être lu/i);
+    expect(issue.erreurs[0]).toContain("fatal: index abîmé");
+    expect(issue.erreurs[0]).not.toContain("seconde ligne");
+    expect(issue.erreurs[0]).not.toMatch(/modifications non enregistrées/i);
+    expect(issue.erreurs[0]?.endsWith(INTACT)).toBe(true);
+    expect(issue.apres).toEqual(issue.avant);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+
+  it("SC-02b — avec des images désignées, une liste illisible n'est pas dite comme des images introuvables", async () => {
+    const issue = await jouer({
+      extraits: { "content/medias/a.json": FICHE("a") },
+      reponses: { [LISTE]: echouee(128, "fatal: objet abîmé\n") },
+    });
+
+    expect(issue.commandes).toContain(LISTE);
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(LISTE_NON_LUE);
+    expect(issue.erreurs[0]).not.toMatch(/introuvable/i);
+    expect(issue.erreurs[0]?.endsWith(INTACT)).toBe(true);
+    expect(issue.apres).toEqual(issue.avant);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+
+  it("SC-02c — sans image désignée, une liste illisible arrête aussi la préparation", async () => {
+    const issue = await jouer({ reponses: { [LISTE]: echouee(128, "fatal: objet abîmé\n") } });
+
+    expect(issue.commandes).toContain(LISTE);
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(LISTE_NON_LUE);
+    expect(issue.erreurs[0]?.endsWith(INTACT)).toBe(true);
+    expect(issue.apres).toEqual(issue.avant);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+
+  it.each(COMMANDES_ABSENTES)("SC-02d — %s introuvable : la commande est nommée", async (_cas, commande, scenario) => {
+    const issue = await jouer(scenario);
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]?.startsWith(messageDeCommandeIntrouvable(commande))).toBe(true);
+    expect(issue.erreurs[0]).toMatch(/le dépôt n'a pas été modifié\.$/i);
+    expect(issue.erreurs[0]).not.toMatch(/(version|dépôt|image)[^.;]*introuvable/i);
     expect(issue.apres).toEqual(issue.avant);
     expect(ecritures(issue.commandes)).toEqual([]);
   });
