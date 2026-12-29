@@ -33,7 +33,7 @@ dire que le dépôt est resté modifié et donner la commande qui le remet (FR-0
 - **AND** il ne dit pas que le dépôt n'a pas été modifié
 
 #### Scenario: Un arrêt sur la branche des images dit que l'enregistrement principal est fait
-- **WHEN** l'enregistrement principal est posé, puis l'amorce de la branche des images échoue, à sa création, à l'ajout des images ou à son enregistrement
+- **WHEN** l'enregistrement principal est posé, puis l'amorce de la branche des images échoue, à sa création, à la copie des images, à leur ajout ou à son enregistrement
 - **THEN** le message dit que l'enregistrement principal est fait
 - **AND** il dit que rejouer la même commande amorcera la branche des images
 - **AND** rejouer la même commande amorce la branche des images sans toucher à l'enregistrement principal
@@ -49,7 +49,9 @@ Quand la préparation ne peut pas lire l'état du dépôt du client ou la liste 
 elle SHALL s'arrêter en nommant la lecture qui a échoué, sans modifier le dépôt. Elle NE DOIT PAS
 rapporter une lecture échouée comme un constat fait sur ce qu'elle n'a pas pu lire : ni des
 modifications non enregistrées quand l'état n'a pas été lu, ni des images introuvables quand leur
-liste n'a pas été lue (FR-098).
+liste n'a pas été lue. Quand une commande qu'elle lance est introuvable sur le poste, elle SHALL
+nommer cette commande, et NE DOIT PAS présenter son absence comme celle d'une version, d'un dépôt
+ou d'une image (FR-098).
 
 #### Scenario: L'état du dépôt ne peut pas être lu
 - **WHEN** la lecture de l'état du dépôt du client échoue
@@ -76,4 +78,10 @@ liste n'a pas été lue (FR-098).
 #### Scenario: Une image désignée et absente de la source reste dite introuvable
 - **WHEN** la liste des images de la source est lue, et qu'une image désignée par le contenu de départ n'y figure pas
 - **THEN** la préparation s'arrête en nommant l'image introuvable
+- **AND** le dépôt n'est pas modifié
+
+#### Scenario: Une commande absente du poste est dite introuvable
+- **WHEN** une commande que la préparation lance avant d'avoir écrit dans le dépôt est introuvable sur le poste
+- **THEN** la préparation s'arrête en nommant la commande introuvable
+- **AND** le message ne dit pas qu'une version, un dépôt ou une image est introuvable
 - **AND** le dépôt n'est pas modifié

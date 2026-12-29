@@ -1,6 +1,21 @@
 ## Context
 
-Voir `proposal.md` — Why pour la motivation. État du code de `main` (`42907b3`) :
+Voir `proposal.md` — Why pour la motivation. État du code de `main` (`42907b3`), relevé avant le
+ticket 01. **Depuis sa fusion (`c19cbc4`, PR #460), la suite des étapes vit dans
+`src/platform/instance/preparation-du-depot.ts`, à comportement égal** : les constats ci-dessous
+restent vrais, les numéros de ligne de `scripts/livraison.mjs` ne le sont plus. La relecture de
+cette PR a ajouté deux constats, portés au change le 2026-12-29 :
+
+- **Copie des images.** À l'amorce de la branche des images, la copie des images vers l'arbre de la
+  branche n'est entourée d'aucune protection : une erreur y est levée sans message, alors que
+  l'enregistrement principal est posé.
+- **Commande introuvable.** Le lanceur de commandes rend `introuvable: true` quand le binaire manque
+  (`sortieDUnEchecDeLancement`). La préparation ne lit jamais ce champ : un `git` absent fait
+  échouer la première commande, et le refus dit « La version … est introuvable dans le produit ».
+  Les gestes `base`, `semer` et `inventaire` le lisent, et emploient
+  `messageDeCommandeIntrouvable`.
+
+Constats d'origine :
 
 - `preparerLeDepot` (`scripts/livraison.mjs:279-511`) enchaîne sept étapes numérotées dans une seule
   fonction : fichier d'instance, version et dépôt, tête de l'origine, version en place, extraction,
@@ -103,7 +118,9 @@ dépôt.** Quatre états : non modifié, remis dans son état d'avant, resté mo
 principal posé sans la branche des images. Une fonction pure de `depot-du-client.ts` rend la fin du
 message pour chaque état. Les refus existants, qui finissent par « le dépôt n'a pas été modifié »,
 gardent leur texte à l'identique : leur cause est passée telle quelle, leur fin est celle de l'état
-« non modifié ».
+« non modifié ». La copie des images vers leur branche est attrapée comme les trois autres arrêts de
+l'amorce (création, ajout, enregistrement) : même état du dépôt, même fin de message, et le même
+ménage — arbre de travail de l'amorce retiré, aucune branche des images à moitié créée.
 
 **D5 — Deux lectures deviennent des refus nommés.** L'état du dépôt : code de retour non nul →
 « l'état du dépôt n'a pas pu être lu », avec la première ligne de l'erreur de git passée par
@@ -111,6 +128,13 @@ gardent leur texte à l'identique : leur cause est passée telle quelle, leur fi
 liste des images de la source : code de retour non nul → refus nommé, qu'une image soit désignée ou
 non ; la source étant choisie parmi des références dont l'existence vient d'être vérifiée, un échec
 ici est une vraie anomalie, pas un cas attendu.
+
+**D5bis — Une commande introuvable est nommée.** Les aides qui lancent une commande de la
+préparation lisent `introuvable` sur ce que le lanceur rend. Vrai : l'étape s'arrête avec
+`messageDeCommandeIntrouvable(commande)`, déjà employé par `base`, `semer` et `inventaire`, suivi de
+l'état du dépôt. Le jugement « la commande a échoué » ne vient qu'ensuite. Le cas visé est celui
+d'avant l'écriture — un `git` absent fait échouer la toute première commande ; une commande qui
+manquerait une fois l'écriture commencée passe par la remise en état de D1.
 
 **D6 — La preuve est à deux niveaux.** Dans `workerd`, des tests unitaires jouent l'enchaînement
 avec un `executer` fabriqué qui échoue à la commande voulue et des accès aux fichiers en mémoire :
