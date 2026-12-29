@@ -1,0 +1,443 @@
+/**
+ * La préparation du dépôt du client, étape par étape (geste `depot` de
+ * `scripts/livraison.mjs`, ADR-0034, ADR-0035, I9). Tout ce qui touche au
+ * poste est reçu en paramètre : le lancement de commande et les accès aux
+ * fichiers. Chaque étape rend « continuer, avec ces faits » ou « arrêter, avec
+ * ce message » ; les jugements purs restent dans `depot-du-client.ts`.
+ *
+ * Tout est composé dans un dossier temporaire et vérifié avant la première
+ * écriture dans le dépôt : un refus antérieur le laisse intact. Rien n'est
+ * jamais poussé.
+ */
+import {
+  IDENTITE_DE_LIVRAISON,
+  choisirLesImages,
+  decider,
+  identiteDeLaFiche,
+  jugerLaTeteDeLOrigine,
+  lireLeNomDeVersion,
+  neutraliserPourUnMessage,
+  specificationsDExclusion,
+  type DecisionDeRemplissage,
+} from './depot-du-client.ts';
+import { lireLeFichierDInstance } from './fichier-d-instance.ts';
+import type { Executeur, SortieDeCommande } from './plateforme-de-livraison.ts';
+
+/** Les accès aux fichiers du poste. Les chemins sont composés avec « / ». */
+export interface FichiersDuPoste {
+  readonly lire: (chemin: string) => string;
+  readonly ecrire: (chemin: string, texte: string) => void;
+  readonly lister: (dossier: string) => string[];
+  readonly existe: (chemin: string) => boolean;
+  readonly creerUnDossier: (chemin: string) => void;
+  readonly creerUnDossierTemporaire: (prefixe: string) => string | Promise<string>;
+  /** Copie un fichier, ou un dossier avec tout ce qu'il contient. */
+  readonly copier: (source: string, destination: string) => void;
+  /** Retire un fichier ou un dossier ; un chemin absent n'est pas une erreur. */
+  readonly retirer: (chemin: string) => void;
+}
+
+export interface AccesDeLaPreparation {
+  readonly executer: Executeur;
+  readonly fichiers: FichiersDuPoste;
+}
+
+export interface SortieDeLaPreparation {
+  readonly log: (message: string) => void;
+  readonly error: (message: string) => void;
+}
+
+export interface OptionsDeLaPreparation {
+  readonly version: string;
+  readonly instance?: string;
+  /** Dossier de pages qui remplace `content/pages/` au premier remplissage (recette). */
+  readonly pagesDeDepart?: string;
+  /** Chemin, déjà résolu, du clone du produit. */
+  readonly produit: string;
+}
+
+interface Arret {
+  readonly suite: 'arreter';
+  readonly message: string;
+}
+type Etape<Faits> = { readonly suite: 'continuer'; readonly faits: Faits } | Arret;
+
+function continuer<Faits>(faits: Faits): Etape<Faits> {
+  return { suite: 'continuer', faits };
+}
+
+function arreter(message: string): Arret {
+  return { suite: 'arreter', message };
+}
+
+/** Ce que toutes les étapes partagent : la demande et les moyens, jamais les faits d'une autre étape. */
+interface Poste {
+  readonly cible: string;
+  readonly options: OptionsDeLaPreparation;
+  readonly executer: Executeur;
+  readonly fichiers: FichiersDuPoste;
+  readonly dire: (message: string) => void;
+}
+
+function joindre(dossier: string, nom: string): string {
+  return dossier.endsWith('/') ? `${dossier}${nom}` : `${dossier}/${nom}`;
+}
+
+async function git(poste: Poste, dossier: string, args: string[]): Promise<SortieDeCommande> {
+  return poste.executer('git', ['-C', dossier, ...args], {});
+}
+
+async function succes(poste: Poste, dossier: string, args: string[]): Promise<boolean> {
+  return (await git(poste, dossier, args)).code === 0;
+}
+
+/** Le texte d'un fichier d'instance, retenu seulement si la construction sait le lire. */
+function jugerLeFichierDInstance(texte: string): Etape<{ texteInstance: string }> {
+  try {
+    lireLeFichierDInstance(texte);
+  } catch (erreur) {
+    return arreter(`${erreur instanceof Error ? erreur.message : String(erreur)} Le dépôt n'a pas été modifié.`);
+  }
+  return continuer({ texteInstance: texte });
+}
+
+/** 1. Le fichier d'instance désigné, avant toute autre chose ; `null` quand aucun n'est désigné. */
+function lireLeFichierDesigne(poste: Poste): Etape<{ texteInstance: string | null }> {
+  const { instance } = poste.options;
+  if (instance === undefined) return continuer({ texteInstance: null });
+  let texte: string;
+  try {
+    texte = poste.fichiers.lire(instance);
+  } catch {
+    return arreter(`${instance} : le fichier d'instance est illisible ; le dépôt n'a pas été modifié.`);
+  }
+  return jugerLeFichierDInstance(texte);
+}
+
+/** La branche des images existe-t-elle déjà, en local ou sur l'origine ? */
+async function chercherLaBrancheDesImages(poste: Poste): Promise<Etape<{ posee: boolean }>> {
+  const { cible } = poste;
+  const connue =
+    (await succes(poste, cible, ['rev-parse', '--verify', '--quiet', 'refs/heads/media'])) ||
+    (await succes(poste, cible, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/media']));
+  if (connue) return continuer({ posee: true });
+  if (!(await succes(poste, cible, ['remote', 'get-url', 'origin']))) return continuer({ posee: false });
+  const distante = await git(poste, cible, ['ls-remote', '--exit-code', '--heads', 'origin', 'media']);
+  if (distante.code === 0) return continuer({ posee: true });
+  if (distante.code !== 2) {
+    return arreter(`La branche des images n'a pas pu être cherchée sur l'origine : ${distante.stderr.trim()} ; le dépôt n'a pas été modifié.`);
+  }
+  return continuer({ posee: false });
+}
+
+/** 2. La version désignée et l'état du dépôt du client. */
+async function examinerLeDepot(poste: Poste): Promise<Etape<{ aDejaUnCommit: boolean; decision: DecisionDeRemplissage }>> {
+  const { cible, options, fichiers } = poste;
+  if (!(await succes(poste, options.produit, ['rev-parse', '--verify', '--quiet', `${options.version}^{commit}`]))) {
+    return arreter(`La version « ${options.version} » est introuvable dans le produit ; le dépôt n'a pas été modifié.`);
+  }
+  if (!fichiers.existe(joindre(cible, '.git')) || !(await succes(poste, cible, ['rev-parse', '--git-dir']))) {
+    return arreter(`${cible} n'est pas un clone git ; le dépôt n'a pas été modifié.`);
+  }
+  const etat = await git(poste, cible, ['status', '--porcelain', '--ignored=no']);
+  if (etat.code !== 0 || etat.stdout.trim() !== '') {
+    const chemins = etat.stdout.split('\n').filter(Boolean).map((l) => l.slice(3)).join(', ');
+    return arreter(`${cible} porte des modifications non enregistrées : ${chemins} ; le dépôt n'a pas été modifié.`);
+  }
+  const aDejaUnCommit = await succes(poste, cible, ['rev-parse', '--verify', '--quiet', 'HEAD']);
+  const branche = await chercherLaBrancheDesImages(poste);
+  if (branche.suite === 'arreter') return branche;
+  return continuer({ aDejaUnCommit, decision: decider({ aDejaUnCommit, brancheDesImagesPosee: branche.faits.posee }) });
+}
+
+/** 2bis. Sans fichier désigné : celui que le dépôt enregistre (HEAD:instance.json), relu comme la construction. */
+async function retenirLeFichierDInstance(
+  poste: Poste,
+  designe: string | null,
+  aDejaUnCommit: boolean,
+): Promise<Etape<{ texteInstance: string }>> {
+  if (designe !== null) return continuer({ texteInstance: designe });
+  if (!aDejaUnCommit) {
+    return arreter("Aucun fichier d'instance n'est désigné et le dépôt est vide : désignez le fichier d'instance avec --instance ; le dépôt n'a pas été modifié.");
+  }
+  const enregistre = await git(poste, poste.cible, ['show', 'HEAD:instance.json']);
+  if (enregistre.code !== 0) {
+    return arreter("Aucun fichier d'instance n'est désigné et le dépôt n'en porte pas : désignez le fichier d'instance avec --instance ; le dépôt n'a pas été modifié.");
+  }
+  return jugerLeFichierDInstance(enregistre.stdout);
+}
+
+/**
+ * 2quater. Un dépôt déjà préparé qui a une origine : le clone doit porter la tête de main de l'origine.
+ * L'interrogation ne reçoit pas la clé d'accès (voir `acces.executer`) ; l'outil ne pousse jamais.
+ */
+async function verifierQueLeCloneEstAJour(poste: Poste, aDejaUnCommit: boolean): Promise<Etape<null>> {
+  const { cible } = poste;
+  if (!aDejaUnCommit || !(await succes(poste, cible, ['remote', 'get-url', 'origin']))) return continuer(null);
+  const tete = await git(poste, cible, ['rev-parse', 'HEAD']);
+  const distante = await git(poste, cible, ['ls-remote', '--heads', 'origin', 'main']);
+  const jugement = distante.code === 0 ? jugerLaTeteDeLOrigine(distante.stdout, tete.stdout.trim()) : null;
+  if (jugement === null) {
+    return arreter(`Le dépôt du client n'a pas pu être interrogé (${neutraliserPourUnMessage(distante.stderr.trim())}) : le clone n'est pas tenu pour à jour ; le dépôt n'a pas été modifié.`);
+  }
+  if (jugement.etat === 'en-retard') {
+    return arreter("Le clone n'est pas à jour : il ne porte pas le même dernier enregistrement que le dépôt du client ; le dépôt n'a pas été modifié.");
+  }
+  return continuer(null);
+}
+
+/** 2ter. La version en place (HEAD:VERSION) doit être une ascendante de la version désignée ; avant toute écriture. */
+async function verifierLaSuiteDesVersions(poste: Poste, aDejaUnCommit: boolean): Promise<Etape<{ avertissement: string | null }>> {
+  const { cible, options } = poste;
+  if (!aDejaUnCommit) return continuer({ avertissement: null });
+  const enPlaceBrut = await git(poste, cible, ['show', 'HEAD:VERSION']);
+  if (enPlaceBrut.code !== 0) {
+    return continuer({ avertissement: "La version en place n'était pas connue : le dépôt ne portait aucun nom de version." });
+  }
+  const enPlace = lireLeNomDeVersion(enPlaceBrut.stdout);
+  if (enPlace === null) {
+    return arreter(`Le nom de version que le dépôt porte (« ${neutraliserPourUnMessage(enPlaceBrut.stdout.trim())} ») n'a pas la forme d'une étiquette ; le dépôt n'a pas été modifié.`);
+  }
+  if (enPlace === options.version) return continuer({ avertissement: null });
+  const connue = await git(poste, options.produit, ['rev-parse', '--verify', '--quiet', `${enPlace}^{commit}`]);
+  if (connue.code !== 0) {
+    return arreter(`La version « ${enPlace} » que le dépôt porte est inconnue du produit ; le dépôt n'a pas été modifié.`);
+  }
+  const designee = await git(poste, options.produit, ['rev-parse', '--verify', '--quiet', `${options.version}^{commit}`]);
+  const suite = await git(poste, options.produit, ['merge-base', '--is-ancestor', connue.stdout.trim(), designee.stdout.trim()]);
+  if (suite.code !== 0) {
+    return arreter(`La version « ${options.version} » n'est pas une suite de la version « ${enPlace} » que le dépôt porte ; le dépôt n'a pas été modifié.`);
+  }
+  return continuer({ avertissement: null });
+}
+
+/** 3. La version, extraite à l'écart, sans les exclusions. */
+async function extraireLaVersion(poste: Poste, temporaire: string): Promise<Etape<{ arbre: string }>> {
+  const { options, fichiers } = poste;
+  const arbre = joindre(temporaire, 'arbre');
+  fichiers.creerUnDossier(arbre);
+  const extraction = await poste.executer(
+    'sh',
+    ['-c', 'p="$1"; v="$2"; d="$3"; shift 3; git -C "$p" archive --format=tar -o "$d.tar" "$v" -- . "$@" && tar -x -f "$d.tar" -C "$d"', 'sh', options.produit, options.version, arbre, ...specificationsDExclusion()],
+    {},
+  );
+  if (extraction.code !== 0) return arreter(`L'extraction de la version « ${options.version} » a échoué ; le dépôt n'a pas été modifié.`);
+  return continuer({ arbre });
+}
+
+/** 4. Le contenu (de départ sur un dépôt vide, sinon celui du dépôt, tel quel) et les fichiers posés à la racine. */
+async function composerLeContenu(
+  poste: Poste,
+  arbre: string,
+  contenu: DecisionDeRemplissage['contenu'],
+  texteInstance: string,
+): Promise<Etape<null>> {
+  const { cible, options, fichiers } = poste;
+  if (contenu === 'garder') {
+    fichiers.retirer(joindre(arbre, 'content'));
+    const reprise = await poste.executer(
+      'sh',
+      ['-c', 'git -C "$1" archive --format=tar -o "$2.reprise.tar" HEAD content && tar -x -f "$2.reprise.tar" -C "$2"', 'sh', cible, arbre],
+      {},
+    );
+    if (reprise.code !== 0) return arreter('Le contenu du dépôt n’a pas pu être repris ; le dépôt n’a pas été modifié.');
+  } else if (options.pagesDeDepart) {
+    fichiers.retirer(joindre(arbre, 'content/pages'));
+    fichiers.copier(options.pagesDeDepart, joindre(arbre, 'content/pages'));
+  }
+  fichiers.ecrire(joindre(arbre, 'instance.json'), texteInstance);
+  fichiers.ecrire(joindre(arbre, 'VERSION'), `${options.version}\n`);
+  // La procédure de reconstruction, lue dans la version désignée, posée à la racine comme VERSION ; absente de la
+  // version, rien n'est posé (l'arbre étant recomposé, un fichier déjà porté par le dépôt est retiré).
+  const procedure = await git(poste, options.produit, ['show', `${options.version}:docs/RECONSTRUIRE.md`]);
+  if (procedure.code === 0) fichiers.ecrire(joindre(arbre, 'RECONSTRUIRE.md'), procedure.stdout);
+  return continuer(null);
+}
+
+/** Les identités d'images que les fiches du contenu composé désignent. */
+function lireLesIdentitesDesignees(fichiers: FichiersDuPoste, arbre: string): string[] {
+  const dossierDesFiches = joindre(arbre, 'content/medias');
+  if (!fichiers.existe(dossierDesFiches)) return [];
+  return fichiers
+    .lister(dossierDesFiches)
+    .filter((nom) => nom.endsWith('.json'))
+    .map((nom) => identiteDeLaFiche(fichiers.lire(joindre(dossierDesFiches, nom))))
+    .filter((id) => id !== null);
+}
+
+/** La branche des images du produit d'où reprendre les octets ; `null` s'il n'en a pas. */
+async function trouverLaSourceDesImages(poste: Poste): Promise<string | null> {
+  for (const reference of ['refs/remotes/origin/media', 'refs/heads/media']) {
+    if (await succes(poste, poste.options.produit, ['rev-parse', '--verify', '--quiet', reference])) return reference;
+  }
+  return null;
+}
+
+/** Reprend de la source, dans `octets`, les images désignées ; arrête si l'une d'elles n'y est pas. */
+async function reprendreLesOctets(poste: Poste, temporaire: string, identites: string[]): Promise<Etape<{ images: string }>> {
+  const { produit } = poste.options;
+  const source = await trouverLaSourceDesImages(poste);
+  if (source === null && identites.length > 0) {
+    return arreter('Aucune branche media dans le produit pour reprendre les images de départ ; le dépôt n’a pas été modifié.');
+  }
+  let retenues: string[] = [];
+  if (source !== null) {
+    const liste = await git(poste, produit, ['ls-tree', '-r', '--name-only', source, '--', 'medias/']);
+    const choix = choisirLesImages(identites, liste.stdout.split('\n').filter(Boolean));
+    if (choix.manquantes.length > 0) {
+      return arreter(`Images de départ introuvables dans le produit : ${choix.manquantes.join(', ')} ; le dépôt n'a pas été modifié.`);
+    }
+    retenues = choix.retenues;
+  }
+  const octets = joindre(temporaire, 'octets');
+  poste.fichiers.creerUnDossier(octets);
+  if (source !== null && retenues.length > 0) {
+    const tire = await poste.executer(
+      'sh',
+      ['-c', 'p="$1"; r="$2"; d="$3"; shift 3; git -C "$p" archive --format=tar -o "$d.tar" "$r" -- "$@" && tar -x -f "$d.tar" -C "$d"', 'sh', produit, source, octets, ...retenues],
+      {},
+    );
+    if (tire.code !== 0) return arreter('Les images de départ n’ont pas pu être reprises ; le dépôt n’a pas été modifié.');
+  }
+  return continuer({ images: octets });
+}
+
+/** 5. Les images que le contenu de départ désigne, vérifiées avant d'écrire ; `null` si la branche est laissée. */
+async function preparerLesImages(
+  poste: Poste,
+  temporaire: string,
+  arbre: string,
+  images: DecisionDeRemplissage['images'],
+): Promise<Etape<{ images: string | null }>> {
+  if (images !== 'amorcer') return continuer({ images: null });
+  return reprendreLesOctets(poste, temporaire, lireLesIdentitesDesignees(poste.fichiers, arbre));
+}
+
+/** Enregistre sous l'identité neutre. */
+async function enregistrer(poste: Poste, dossier: string, message: string, ...en: string[]): Promise<SortieDeCommande> {
+  // L'identité neutre l'emporte sur le poste, le clone et l'environnement déjà posé.
+  // La signature rattacherait l'enregistrement à l'intégrateur : elle est refusée (--no-gpg-sign).
+  const identite = {
+    GIT_AUTHOR_NAME: IDENTITE_DE_LIVRAISON.nom,
+    GIT_AUTHOR_EMAIL: IDENTITE_DE_LIVRAISON.adresse,
+    GIT_COMMITTER_NAME: IDENTITE_DE_LIVRAISON.nom,
+    GIT_COMMITTER_EMAIL: IDENTITE_DE_LIVRAISON.adresse,
+  };
+  return poste.executer('git', ['-C', dossier, 'commit', '--no-gpg-sign', '--quiet', ...en, '-m', message], identite);
+}
+
+/** 6. Écriture : tout est prêt, le dépôt reçoit l'arbre composé. */
+async function ecrireDansLeDepot(poste: Poste, arbre: string, contenu: DecisionDeRemplissage['contenu']): Promise<Etape<null>> {
+  const { cible, options, fichiers, dire } = poste;
+  for (const entree of fichiers.lister(cible)) if (entree !== '.git') fichiers.retirer(joindre(cible, entree));
+  for (const entree of fichiers.lister(arbre)) fichiers.copier(joindre(arbre, entree), joindre(cible, entree));
+  const ajout = await git(poste, cible, ['add', '--all']);
+  if (ajout.code !== 0) return arreter(`git add a échoué dans ${cible}.`);
+  if (await succes(poste, cible, ['diff', '--cached', '--quiet'])) {
+    dire(`${cible} est déjà préparé depuis ${options.version} : rien à enregistrer.`);
+  } else {
+    const fait = await enregistrer(poste, cible, `livraison : ColibriCMS ${options.version}, ${contenu === 'depart' ? 'contenu de départ' : 'contenu du site gardé'}`);
+    if (fait.code !== 0) return arreter(`git commit a échoué dans ${cible} : ${fait.stderr.trim()}`);
+    dire(`${cible} : ColibriCMS ${options.version}, fichier d'instance posé.`);
+  }
+  return continuer(null);
+}
+
+/** 7. La branche des images, amorcée une seule fois. */
+async function amorcerLaBrancheDesImages(poste: Poste, temporaire: string, images: string | null): Promise<Etape<null>> {
+  if (images === null) return continuer(null);
+  const { cible, fichiers, dire } = poste;
+  const arbreDesImages = joindre(temporaire, 'branche-media');
+  const ajoutee = await git(poste, cible, ['worktree', 'add', '--quiet', '--orphan', '-b', 'media', arbreDesImages]);
+  if (ajoutee.code !== 0) return arreter(`La branche des images n'a pas pu être créée : ${ajoutee.stderr.trim()}`);
+  const avecImages = fichiers.existe(joindre(images, 'medias'));
+  if (avecImages) fichiers.copier(joindre(images, 'medias'), joindre(arbreDesImages, 'medias'));
+  const ajoutImages = await git(poste, arbreDesImages, ['add', '--all']);
+  if (ajoutImages.code !== 0) {
+    await git(poste, cible, ['worktree', 'remove', '--force', arbreDesImages]);
+    await git(poste, cible, ['branch', '-D', 'media']);
+    return arreter(`Les images de départ n'ont pas pu être ajoutées à la branche des images : ${ajoutImages.stderr.trim()}. Le commit principal est fait ; rejouer la même commande amorcera la branche des images.`);
+  }
+  const posee = await enregistrer(poste, arbreDesImages, 'livraison : images de départ', ...(avecImages ? [] : ['--allow-empty']));
+  await git(poste, cible, ['worktree', 'remove', '--force', arbreDesImages]);
+  if (posee.code !== 0) return arreter(`git commit a échoué sur la branche des images : ${posee.stderr.trim()}`);
+  dire('Branche des images posée avec les images du contenu de départ.');
+  return continuer(null);
+}
+
+interface Verifications {
+  readonly texteInstance: string;
+  readonly decision: DecisionDeRemplissage;
+  readonly avertissement: string | null;
+}
+
+/** Les étapes 1 à 2ter : tout ce qui se juge sans rien composer. */
+async function verifierLaDemande(poste: Poste): Promise<Etape<Verifications>> {
+  const designe = lireLeFichierDesigne(poste);
+  if (designe.suite === 'arreter') return designe;
+  const depot = await examinerLeDepot(poste);
+  if (depot.suite === 'arreter') return depot;
+  const { aDejaUnCommit, decision } = depot.faits;
+  const instance = await retenirLeFichierDInstance(poste, designe.faits.texteInstance, aDejaUnCommit);
+  if (instance.suite === 'arreter') return instance;
+  const aJour = await verifierQueLeCloneEstAJour(poste, aDejaUnCommit);
+  if (aJour.suite === 'arreter') return aJour;
+  const versions = await verifierLaSuiteDesVersions(poste, aDejaUnCommit);
+  if (versions.suite === 'arreter') return versions;
+  return continuer({ texteInstance: instance.faits.texteInstance, decision, avertissement: versions.faits.avertissement });
+}
+
+/** Les étapes 3 à 7 : composer dans le dossier temporaire, puis écrire. */
+async function composerEtEcrire(poste: Poste, temporaire: string, verifie: Verifications): Promise<Etape<{ imagesPosees: boolean }>> {
+  const { texteInstance, decision, avertissement } = verifie;
+  const version = await extraireLaVersion(poste, temporaire);
+  if (version.suite === 'arreter') return version;
+  const { arbre } = version.faits;
+  const contenu = await composerLeContenu(poste, arbre, decision.contenu, texteInstance);
+  if (contenu.suite === 'arreter') return contenu;
+  if (avertissement !== null) poste.dire(avertissement);
+  const reprises = await preparerLesImages(poste, temporaire, arbre, decision.images);
+  if (reprises.suite === 'arreter') return reprises;
+  const ecrit = await ecrireDansLeDepot(poste, arbre, decision.contenu);
+  if (ecrit.suite === 'arreter') return ecrit;
+  const amorcee = await amorcerLaBrancheDesImages(poste, temporaire, reprises.faits.images);
+  if (amorcee.suite === 'arreter') return amorcee;
+  return continuer({ imagesPosees: reprises.faits.images !== null });
+}
+
+/** Dit la fin de la préparation (le refus, ou ce qu'il reste à envoyer) et rend le code de sortie. */
+function conclure(cible: string, issue: Etape<{ imagesPosees: boolean }>, sortie?: SortieDeLaPreparation): { code: number } {
+  if (issue.suite === 'arreter') {
+    sortie?.error(issue.message);
+    return { code: 1 };
+  }
+  sortie?.log(`À envoyer : git -C ${cible} push -u origin HEAD:main${issue.faits.imagesPosees ? ' puis git push origin media' : ''}`);
+  return { code: 0 };
+}
+
+/**
+ * Prépare, en local seulement, le clone du dépôt du client depuis une version du produit.
+ * La fin est dite avant le retrait du dossier temporaire : un retrait qui échoue ne fait pas perdre le message.
+ */
+export async function preparerLeDepotDuClient(
+  cible: string,
+  options: OptionsDeLaPreparation,
+  acces: AccesDeLaPreparation,
+  sortie?: SortieDeLaPreparation,
+): Promise<{ code: number }> {
+  const poste: Poste = {
+    cible,
+    options,
+    executer: acces.executer,
+    fichiers: acces.fichiers,
+    dire: (message) => sortie?.log(message),
+  };
+  const verifie = await verifierLaDemande(poste);
+  if (verifie.suite === 'arreter') return conclure(cible, verifie, sortie);
+  const temporaire = await poste.fichiers.creerUnDossierTemporaire('depot-du-client-');
+  try {
+    return conclure(cible, await composerEtEcrire(poste, temporaire, verifie.faits), sortie);
+  } finally {
+    poste.fichiers.retirer(temporaire);
+  }
+}
