@@ -41,7 +41,7 @@ export default defineConfig({
     // JSON de contenu, et fait paraître à 0 % un .ts qu'aucun test n'importe.
     coverage: {
       provider: 'istanbul',
-      include: ['src/**/*.ts'],
+      include: ['src/**/*.ts', 'scripts/**/*.mjs'],
       reporter: ['lcov', 'text-summary'],
       reportsDirectory: 'coverage',
       // Un rapport même quand un test échoue : sans lui, un seul rouge
