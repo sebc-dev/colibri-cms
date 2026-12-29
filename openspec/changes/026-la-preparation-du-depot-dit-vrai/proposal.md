@@ -25,11 +25,14 @@ exigences FR-098, FR-105 et FR-106 : la préparation est le geste qui écrit dan
 - **Tout arrêt de la préparation dit l'état où il laisse le dépôt.** C'est déjà vrai des refus
   d'avant l'écriture et d'un des deux arrêts de la branche des images ; ça le devient de tous. Un
   arrêt sur la branche des images, une fois l'enregistrement principal posé, dit que cet
-  enregistrement est fait et que rejouer la même commande amorcera la branche.
+  enregistrement est fait et que rejouer la même commande amorcera la branche. La copie des images
+  vers leur branche, qu'aucune protection n'entoure aujourd'hui, est un de ces arrêts.
 - **Une lecture échouée est rapportée sous sa vraie cause.** Quand la liste des images de la source
   ne peut pas être lue, l'outil annonce aujourd'hui « Images de départ introuvables » ; quand l'état
   du dépôt ne peut pas être lu, il annonce des « modifications non enregistrées » suivies d'une
-  liste vide. Chacune de ces deux lectures échouées devient un refus qui la nomme.
+  liste vide. Chacune de ces deux lectures échouées devient un refus qui la nomme. De même, une
+  commande absente du poste est aujourd'hui rapportée comme « version introuvable » : elle est
+  désormais dite introuvable, par son nom.
 - **La suite des étapes de la préparation quitte l'outil pour le code typé du produit.** Elle est
   découpée en étapes nommées et reçoit en paramètre ce qui touche au poste (commandes, fichiers).
   L'outil ne garde que ces accès réels. Ce que la préparation fait quand tout va bien ne change pas.
