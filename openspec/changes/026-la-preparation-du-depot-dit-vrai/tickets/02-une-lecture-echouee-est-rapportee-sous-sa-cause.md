@@ -55,7 +55,7 @@ le change ne vise pas. Le texte des refus existants.
 
 ## Critères
 
-- [ ] Quand la lecture de l'état du dépôt du client échoue, la préparation s'arrête en disant que l'état du dépôt n'a pas pu être lu, le message n'annonce pas de modifications non enregistrées, et le dépôt n'est pas modifié   (SC-02a)
-- [ ] Quand le contenu de départ désigne des images et que la lecture de la liste des images de la source échoue, la préparation s'arrête en disant que cette liste n'a pas pu être lue, le message ne dit pas que des images sont introuvables, et le dépôt n'est pas modifié   (SC-02b)
-- [ ] Quand le contenu de départ ne désigne aucune image et que la lecture de la liste des images de la source échoue, la préparation s'arrête en disant que cette liste n'a pas pu être lue, et le dépôt n'est pas modifié   (SC-02c)
-- [ ] Quand une commande que la préparation lance avant d'avoir écrit dans le dépôt est introuvable sur le poste, la préparation s'arrête en nommant la commande introuvable, le message ne dit pas qu'une version, un dépôt ou une image est introuvable, et le dépôt n'est pas modifié   (SC-02d)
+- [x] Quand la lecture de l'état du dépôt du client échoue, la préparation s'arrête en disant que l'état du dépôt n'a pas pu être lu, le message n'annonce pas de modifications non enregistrées, et le dépôt n'est pas modifié   (SC-02a)
+- [x] Quand le contenu de départ désigne des images et que la lecture de la liste des images de la source échoue, la préparation s'arrête en disant que cette liste n'a pas pu être lue, le message ne dit pas que des images sont introuvables, et le dépôt n'est pas modifié   (SC-02b)
+- [x] Quand le contenu de départ ne désigne aucune image et que la lecture de la liste des images de la source échoue, la préparation s'arrête en disant que cette liste n'a pas pu être lue, et le dépôt n'est pas modifié   (SC-02c)
+- [x] Quand une commande que la préparation lance avant d'avoir écrit dans le dépôt est introuvable sur le poste, la préparation s'arrête en nommant la commande introuvable, le message ne dit pas qu'une version, un dépôt ou une image est introuvable, et le dépôt n'est pas modifié   (SC-02d)

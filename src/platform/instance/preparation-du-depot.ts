@@ -21,7 +21,7 @@ import {
   type DecisionDeRemplissage,
 } from './depot-du-client.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
-import type { Executeur, SortieDeCommande } from './plateforme-de-livraison.ts';
+import { messageDeCommandeIntrouvable, type Executeur, type SortieDeCommande } from './plateforme-de-livraison.ts';
 
 /** Les accès aux fichiers du poste. Les chemins sont composés avec « / ». */
 export interface FichiersDuPoste {
@@ -79,6 +79,31 @@ interface Poste {
   readonly dire: (message: string) => void;
 }
 
+class CommandeIntrouvable extends Error {
+  constructor(commande: string) {
+    super(messageDeCommandeIntrouvable(commande));
+  }
+}
+
+/** Le lanceur des étapes d'avant l'écriture : une commande absente du poste n'est jamais jugée comme un échec. */
+function signalerLesCommandesAbsentes(executer: Executeur): Executeur {
+  return async (commande, args, env) => {
+    const sortie = await executer(commande, args, env);
+    if (sortie.introuvable === true) throw new CommandeIntrouvable(commande);
+    return sortie;
+  };
+}
+
+/** Joue des étapes d'avant l'écriture ; une commande absente devient leur arrêt. */
+async function arreterSurCommandeAbsente<Faits>(etapes: () => Promise<Etape<Faits>>): Promise<Etape<Faits>> {
+  try {
+    return await etapes();
+  } catch (erreur) {
+    if (!(erreur instanceof CommandeIntrouvable)) throw erreur;
+    return arreter(`${erreur.message} Le dépôt n'a pas été modifié.`);
+  }
+}
+
 function joindre(dossier: string, nom: string): string {
   return dossier.endsWith('/') ? `${dossier}${nom}` : `${dossier}/${nom}`;
 }
@@ -130,6 +155,22 @@ async function chercherLaBrancheDesImages(poste: Poste): Promise<Etape<{ posee: 
   return continuer({ posee: false });
 }
 
+/** Le dépôt du client ne doit porter aucune modification ; un état illisible n'est pas pris pour un constat. */
+async function verifierQueRienNEstEnAttente(poste: Poste): Promise<Etape<null>> {
+  const { cible } = poste;
+  const etat = await git(poste, cible, ['status', '--porcelain', '--ignored=no']);
+  if (etat.code !== 0) {
+    const cause = neutraliserPourUnMessage((etat.stderr.split('\n')[0] ?? '').trim());
+    const detail = cause === '' ? '' : ` (${cause})`;
+    return arreter(`${cible} : l'état du dépôt n'a pas pu être lu${detail} ; le dépôt n'a pas été modifié.`);
+  }
+  if (etat.stdout.trim() !== '') {
+    const chemins = etat.stdout.split('\n').filter(Boolean).map((l) => l.slice(3)).join(', ');
+    return arreter(`${cible} porte des modifications non enregistrées : ${chemins} ; le dépôt n'a pas été modifié.`);
+  }
+  return continuer(null);
+}
+
 /** 2. La version désignée et l'état du dépôt du client. */
 async function examinerLeDepot(poste: Poste): Promise<Etape<{ aDejaUnCommit: boolean; decision: DecisionDeRemplissage }>> {
   const { cible, options, fichiers } = poste;
@@ -139,11 +180,8 @@ async function examinerLeDepot(poste: Poste): Promise<Etape<{ aDejaUnCommit: boo
   if (!fichiers.existe(joindre(cible, '.git')) || !(await succes(poste, cible, ['rev-parse', '--git-dir']))) {
     return arreter(`${cible} n'est pas un clone git ; le dépôt n'a pas été modifié.`);
   }
-  const etat = await git(poste, cible, ['status', '--porcelain', '--ignored=no']);
-  if (etat.code !== 0 || etat.stdout.trim() !== '') {
-    const chemins = etat.stdout.split('\n').filter(Boolean).map((l) => l.slice(3)).join(', ');
-    return arreter(`${cible} porte des modifications non enregistrées : ${chemins} ; le dépôt n'a pas été modifié.`);
-  }
+  const enAttente = await verifierQueRienNEstEnAttente(poste);
+  if (enAttente.suite === 'arreter') return enAttente;
   const aDejaUnCommit = await succes(poste, cible, ['rev-parse', '--verify', '--quiet', 'HEAD']);
   const branche = await chercherLaBrancheDesImages(poste);
   if (branche.suite === 'arreter') return branche;
@@ -283,6 +321,7 @@ async function reprendreLesOctets(poste: Poste, temporaire: string, identites: s
   let retenues: string[] = [];
   if (source !== null) {
     const liste = await git(poste, produit, ['ls-tree', '-r', '--name-only', source, '--', 'medias/']);
+    if (liste.code !== 0) return arreter("La liste des images de la source n'a pas pu être lue ; le dépôt n'a pas été modifié.");
     const choix = choisirLesImages(identites, liste.stdout.split('\n').filter(Boolean));
     if (choix.manquantes.length > 0) {
       return arreter(`Images de départ introuvables dans le produit : ${choix.manquantes.join(', ')} ; le dépôt n'a pas été modifié.`);
@@ -371,6 +410,12 @@ interface Verifications {
   readonly avertissement: string | null;
 }
 
+/** Ce que la composition a préparé dans le dossier temporaire. */
+interface Composition {
+  readonly arbre: string;
+  readonly images: string | null;
+}
+
 /** Les étapes 1 à 2ter : tout ce qui se juge sans rien composer. */
 async function verifierLaDemande(poste: Poste): Promise<Etape<Verifications>> {
   const designe = lireLeFichierDesigne(poste);
@@ -387,8 +432,8 @@ async function verifierLaDemande(poste: Poste): Promise<Etape<Verifications>> {
   return continuer({ texteInstance: instance.faits.texteInstance, decision, avertissement: versions.faits.avertissement });
 }
 
-/** Les étapes 3 à 7 : composer dans le dossier temporaire, puis écrire. */
-async function composerEtEcrire(poste: Poste, temporaire: string, verifie: Verifications): Promise<Etape<{ imagesPosees: boolean }>> {
+/** Les étapes 3 à 5 : composer dans le dossier temporaire, sans rien écrire dans le dépôt. */
+async function composer(poste: Poste, temporaire: string, verifie: Verifications): Promise<Etape<Composition>> {
   const { texteInstance, decision, avertissement } = verifie;
   const version = await extraireLaVersion(poste, temporaire);
   if (version.suite === 'arreter') return version;
@@ -398,11 +443,21 @@ async function composerEtEcrire(poste: Poste, temporaire: string, verifie: Verif
   if (avertissement !== null) poste.dire(avertissement);
   const reprises = await preparerLesImages(poste, temporaire, arbre, decision.images);
   if (reprises.suite === 'arreter') return reprises;
-  const ecrit = await ecrireDansLeDepot(poste, arbre, decision.contenu);
+  return continuer({ arbre, images: reprises.faits.images });
+}
+
+/** Les étapes 6 et 7 : écrire dans le dépôt ce qui a été composé. */
+async function ecrire(
+  poste: Poste,
+  temporaire: string,
+  contenu: DecisionDeRemplissage['contenu'],
+  compose: Composition,
+): Promise<Etape<{ imagesPosees: boolean }>> {
+  const ecrit = await ecrireDansLeDepot(poste, compose.arbre, contenu);
   if (ecrit.suite === 'arreter') return ecrit;
-  const amorcee = await amorcerLaBrancheDesImages(poste, temporaire, reprises.faits.images);
+  const amorcee = await amorcerLaBrancheDesImages(poste, temporaire, compose.images);
   if (amorcee.suite === 'arreter') return amorcee;
-  return continuer({ imagesPosees: reprises.faits.images !== null });
+  return continuer({ imagesPosees: compose.images !== null });
 }
 
 /** Dit la fin de la préparation (le refus, ou ce qu'il reste à envoyer) et rend le code de sortie. */
@@ -432,11 +487,14 @@ export async function preparerLeDepotDuClient(
     fichiers: acces.fichiers,
     dire: (message) => sortie?.log(message),
   };
-  const verifie = await verifierLaDemande(poste);
+  const avantLEcriture: Poste = { ...poste, executer: signalerLesCommandesAbsentes(acces.executer) };
+  const verifie = await arreterSurCommandeAbsente(() => verifierLaDemande(avantLEcriture));
   if (verifie.suite === 'arreter') return conclure(cible, verifie, sortie);
   const temporaire = await poste.fichiers.creerUnDossierTemporaire('depot-du-client-');
   try {
-    return conclure(cible, await composerEtEcrire(poste, temporaire, verifie.faits), sortie);
+    const compose = await arreterSurCommandeAbsente(() => composer(avantLEcriture, temporaire, verifie.faits));
+    if (compose.suite === 'arreter') return conclure(cible, compose, sortie);
+    return conclure(cible, await ecrire(poste, temporaire, verifie.faits.decision.contenu, compose.faits), sortie);
   } finally {
     poste.fichiers.retirer(temporaire);
   }
