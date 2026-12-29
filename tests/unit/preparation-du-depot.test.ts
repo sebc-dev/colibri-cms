@@ -370,8 +370,8 @@ describe("une lecture échouée est rapportée sous sa cause", () => {
 
     expect(issue.code).toBe(1);
     expect(issue.erreurs).toHaveLength(1);
-    // La fin du message n'est pas fixée : « Rien n'a été écrit. » peut suffire ou être complété.
     expect(issue.erreurs[0]?.startsWith(messageDeCommandeIntrouvable(commande))).toBe(true);
+    expect(issue.erreurs[0]).toMatch(/le dépôt n'a pas été modifié\.$/i);
     expect(issue.erreurs[0]).not.toMatch(/(version|dépôt|image)[^.;]*introuvable/i);
     expect(issue.apres).toEqual(issue.avant);
     expect(ecritures(issue.commandes)).toEqual([]);
