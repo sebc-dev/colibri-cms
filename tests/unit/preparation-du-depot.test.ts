@@ -1,0 +1,287 @@
+/**
+ * Ticket 01 (026) — la préparation du dépôt du client jouée étape par étape,
+ * avec un lancement de commandes fabriqué et des fichiers en mémoire : aucun
+ * git, aucun disque. Les messages attendus sont ceux d'avant le découpage.
+ */
+import { describe, it, expect } from "vitest";
+import {
+  preparerLeDepotDuClient,
+  type FichiersDuPoste,
+  type OptionsDeLaPreparation,
+} from "../../src/platform/instance/preparation-du-depot.ts";
+import type { Executeur, SortieDeCommande } from "../../src/platform/instance/plateforme-de-livraison.ts";
+
+const CIBLE = "/depot";
+const PRODUIT = "/produit";
+const VERSION = "v2.0.0";
+const INSTANCE = JSON.stringify({ domain: "exemple.fr", senderAddress: "devis@exemple.fr" });
+
+const reussie = (stdout = ""): SortieDeCommande => ({ code: 0, stdout, stderr: "" });
+const echouee = (code = 1, stderr = ""): SortieDeCommande => ({ code, stdout: "", stderr });
+
+/** Un disque en mémoire : les fichiers par chemin ; un dossier existe par son entrée ou par son contenu. */
+function disqueEnMemoire(initial: Record<string, string>) {
+  const fichiers = new Map(Object.entries(initial));
+  const dossiers = new Set<string>();
+  const sous = (chemin: string) => [...fichiers.keys()].filter((c) => c === chemin || c.startsWith(`${chemin}/`));
+  const acces: FichiersDuPoste = {
+    lire: (chemin) => {
+      const texte = fichiers.get(chemin);
+      if (texte === undefined) throw new Error(`absent : ${chemin}`);
+      return texte;
+    },
+    ecrire: (chemin, texte) => {
+      fichiers.set(chemin, texte);
+    },
+    lister: (dossier) => [
+      ...new Set(
+        sous(dossier)
+          .filter((c) => c !== dossier)
+          .map((c) => c.slice(dossier.length + 1).split("/")[0] ?? ""),
+      ),
+    ],
+    existe: (chemin) => dossiers.has(chemin) || sous(chemin).length > 0,
+    creerUnDossier: (chemin) => {
+      dossiers.add(chemin);
+    },
+    creerUnDossierTemporaire: (prefixe) => `/tmp/${prefixe}1`,
+    copier: (source, destination) => {
+      for (const c of sous(source)) fichiers.set(`${destination}${c.slice(source.length)}`, fichiers.get(c) ?? "");
+    },
+    retirer: (chemin) => {
+      for (const c of sous(chemin)) fichiers.delete(c);
+      dossiers.delete(chemin);
+    },
+  };
+  /** Le contenu du dépôt du client, métadonnées git comprises. */
+  const depot = () => Object.fromEntries(sous(CIBLE).map((c) => [c, fichiers.get(c)]));
+  return { acces, depot };
+}
+
+interface Scenario {
+  /** Réponses qui remplacent celles par défaut, par commande git (sans `-C <dossier>`, préfixée « produit: » quand elle vise le produit) ou par script. */
+  readonly reponses?: Record<string, SortieDeCommande>;
+  readonly options?: Partial<OptionsDeLaPreparation>;
+  /** Fichiers que l'extraction de la version dépose dans l'arbre composé. */
+  readonly extraits?: Record<string, string>;
+  readonly disque?: Record<string, string>;
+}
+
+const FICHE = (id: string) => JSON.stringify({ id });
+
+/** Un premier remplissage : dépôt sans commit ni origine, images présentes dans le produit. */
+const PREMIER_REMPLISSAGE: Record<string, SortieDeCommande> = {
+  "rev-parse --verify --quiet refs/heads/media": echouee(),
+  "rev-parse --verify --quiet refs/remotes/origin/media": echouee(),
+  "rev-parse --verify --quiet HEAD": echouee(),
+  "remote get-url origin": echouee(),
+  "diff --cached --quiet": echouee(),
+  "produit: ls-tree -r --name-only refs/remotes/origin/media -- medias/": reussie("medias/a.png\n"),
+};
+
+/** Un dépôt déjà préparé, qui a son origine et sa branche des images. */
+const DEJA_PREPARE: Record<string, SortieDeCommande> = {
+  "rev-parse --verify --quiet HEAD": reussie(),
+  "rev-parse --verify --quiet refs/heads/media": reussie(),
+  "remote get-url origin": reussie(),
+  "rev-parse HEAD": reussie(`${"a".repeat(40)}\n`),
+  "ls-remote --heads origin main": reussie(`${"a".repeat(40)}\trefs/heads/main\n`),
+  "show HEAD:instance.json": reussie(INSTANCE),
+  "show HEAD:VERSION": reussie(`${VERSION}\n`),
+};
+
+/** Joue la préparation ; rend le code, les messages, les commandes et le dépôt avant et après. */
+async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {} }: Scenario) {
+  const { acces, depot } = disqueEnMemoire({
+    [`${CIBLE}/.git/HEAD`]: "ref: refs/heads/main\n",
+    [`${CIBLE}/LISEZMOI.md`]: "à moi",
+    "/instance.json": INSTANCE,
+    ...disque,
+  });
+  const commandes: string[] = [];
+  const table = { ...PREMIER_REMPLISSAGE, ...reponses };
+  const executer: Executeur = async (commande, args) => {
+    const script = commande === "sh" ? (args[1] ?? "") : "";
+    const cle = commande === "sh" ? nomDuScript(script, args) : nomDeLaCommande(args);
+    commandes.push(cle);
+    const reponse = table[cle] ?? reussie();
+    if (cle === "extraire la version" && reponse.code === 0) {
+      for (const [nom, texte] of Object.entries(extraits)) acces.ecrire(`${args[5]}/${nom}`, texte);
+    }
+    return reponse;
+  };
+  const erreurs: string[] = [];
+  const avant = depot();
+  const { code } = await preparerLeDepotDuClient(
+    CIBLE,
+    { version: VERSION, instance: "/instance.json", produit: PRODUIT, ...options },
+    { executer, fichiers: acces },
+    { log: () => undefined, error: (message) => {
+      erreurs.push(message);
+    } },
+  );
+  return { code, erreurs, commandes, avant, apres: depot() };
+}
+
+function nomDuScript(script: string, args: string[]): string {
+  if (script.includes("HEAD content")) return "reprendre le contenu";
+  return args[4] === VERSION ? "extraire la version" : "reprendre les images";
+}
+
+function nomDeLaCommande(args: string[]): string {
+  const commande = args.slice(2).join(" ");
+  return args[1] === PRODUIT ? `produit: ${commande}` : commande;
+}
+
+/** Les commandes git qui changeraient le dépôt du client. */
+const ecritures = (commandes: string[]) => commandes.filter((c) => /^(add|commit|worktree|branch)\b/.test(c));
+
+const INTACT = "le dépôt n'a pas été modifié.";
+
+const REFUS: [string, Scenario, string][] = [
+  [
+    "fichier d'instance illisible",
+    { options: { instance: "/absent.json" } },
+    `/absent.json : le fichier d'instance est illisible ; ${INTACT}`,
+  ],
+  [
+    "fichier d'instance que la construction refuse",
+    { disque: { "/instance.json": "pas du JSON" } },
+    "instance.json : le fichier est vide ou n'est pas du JSON lisible. Le dépôt n'a pas été modifié.",
+  ],
+  [
+    "version introuvable",
+    { reponses: { [`produit: rev-parse --verify --quiet ${VERSION}^{commit}`]: echouee() } },
+    `La version « ${VERSION} » est introuvable dans le produit ; ${INTACT}`,
+  ],
+  [
+    "cible qui n'est pas un clone",
+    { reponses: { "rev-parse --git-dir": echouee() } },
+    `${CIBLE} n'est pas un clone git ; ${INTACT}`,
+  ],
+  [
+    "branche des images impossible à chercher",
+    {
+      reponses: {
+        "remote get-url origin": reussie(),
+        "ls-remote --exit-code --heads origin media": echouee(128, "réseau coupé\n"),
+      },
+    },
+    `La branche des images n'a pas pu être cherchée sur l'origine : réseau coupé ; ${INTACT}`,
+  ],
+  [
+    "dépôt vide sans fichier désigné",
+    { options: { instance: undefined } },
+    `Aucun fichier d'instance n'est désigné et le dépôt est vide : désignez le fichier d'instance avec --instance ; ${INTACT}`,
+  ],
+  [
+    "dépôt préparé sans fichier d'instance enregistré",
+    { options: { instance: undefined }, reponses: { ...DEJA_PREPARE, "show HEAD:instance.json": echouee() } },
+    `Aucun fichier d'instance n'est désigné et le dépôt n'en porte pas : désignez le fichier d'instance avec --instance ; ${INTACT}`,
+  ],
+  [
+    "origine impossible à interroger",
+    { reponses: { ...DEJA_PREPARE, "ls-remote --heads origin main": echouee(128, "accès refusé\n") } },
+    `Le dépôt du client n'a pas pu être interrogé (accès refusé) : le clone n'est pas tenu pour à jour ; ${INTACT}`,
+  ],
+  [
+    "clone en retard sur l'origine",
+    { reponses: { ...DEJA_PREPARE, "ls-remote --heads origin main": reussie(`${"b".repeat(40)}\trefs/heads/main\n`) } },
+    `Le clone n'est pas à jour : il ne porte pas le même dernier enregistrement que le dépôt du client ; ${INTACT}`,
+  ],
+  [
+    "nom de version illisible",
+    { reponses: { ...DEJA_PREPARE, "show HEAD:VERSION": reussie("--option\n") } },
+    `Le nom de version que le dépôt porte (« --option ») n'a pas la forme d'une étiquette ; ${INTACT}`,
+  ],
+  [
+    "version en place inconnue du produit",
+    {
+      reponses: {
+        ...DEJA_PREPARE,
+        "show HEAD:VERSION": reussie("v1.0.0\n"),
+        "produit: rev-parse --verify --quiet v1.0.0^{commit}": echouee(),
+      },
+    },
+    `La version « v1.0.0 » que le dépôt porte est inconnue du produit ; ${INTACT}`,
+  ],
+  [
+    "version désignée qui n'est pas une suite",
+    {
+      reponses: {
+        ...DEJA_PREPARE,
+        "show HEAD:VERSION": reussie("v3.0.0\n"),
+        "produit: rev-parse --verify --quiet v3.0.0^{commit}": reussie("c3\n"),
+        [`produit: rev-parse --verify --quiet ${VERSION}^{commit}`]: reussie("c2\n"),
+        "produit: merge-base --is-ancestor c3 c2": echouee(),
+      },
+    },
+    `La version « ${VERSION} » n'est pas une suite de la version « v3.0.0 » que le dépôt porte ; ${INTACT}`,
+  ],
+  [
+    "extraction de la version en échec",
+    { reponses: { "extraire la version": echouee() } },
+    `L'extraction de la version « ${VERSION} » a échoué ; ${INTACT}`,
+  ],
+  [
+    "contenu du dépôt impossible à reprendre",
+    { reponses: { ...DEJA_PREPARE, "reprendre le contenu": echouee() } },
+    "Le contenu du dépôt n’a pas pu être repris ; le dépôt n’a pas été modifié.",
+  ],
+  [
+    "produit sans branche des images",
+    {
+      extraits: { "content/medias/a.json": FICHE("a") },
+      reponses: {
+        "produit: rev-parse --verify --quiet refs/remotes/origin/media": echouee(),
+        "produit: rev-parse --verify --quiet refs/heads/media": echouee(),
+      },
+    },
+    "Aucune branche media dans le produit pour reprendre les images de départ ; le dépôt n’a pas été modifié.",
+  ],
+  [
+    "images impossibles à reprendre",
+    { extraits: { "content/medias/a.json": FICHE("a") }, reponses: { "reprendre les images": echouee() } },
+    "Les images de départ n’ont pas pu être reprises ; le dépôt n’a pas été modifié.",
+  ],
+];
+
+describe("la préparation s'arrête avant d'écrire dans le dépôt", () => {
+  it.each(REFUS)("SC-01a — %s : le message dit le dépôt non modifié, et il l'est resté", async (_cas, scenario, message) => {
+    const issue = await jouer(scenario);
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toEqual([message]);
+    expect(issue.apres).toEqual(issue.avant);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+
+  it("SC-01b — des modifications non enregistrées arrêtent la préparation, chaque chemin est nommé", async () => {
+    const issue = await jouer({
+      reponses: { "status --porcelain --ignored=no": reussie(" M content/pages/accueil.json\n?? notes.txt\nD  VERSION\n") },
+    });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toEqual([
+      `${CIBLE} porte des modifications non enregistrées : content/pages/accueil.json, notes.txt, VERSION ; ${INTACT}`,
+    ]);
+    expect(issue.apres).toEqual(issue.avant);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+
+  it("SC-01c — une image désignée absente de la liste de la source arrête la préparation en la nommant", async () => {
+    const issue = await jouer({
+      extraits: {
+        "content/medias/a.json": FICHE("a"),
+        "content/medias/atelier.json": FICHE("atelier"),
+        "content/medias/facade.json": FICHE("facade"),
+      },
+    });
+
+    expect(issue.commandes).toContain("produit: ls-tree -r --name-only refs/remotes/origin/media -- medias/");
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toEqual([`Images de départ introuvables dans le produit : atelier, facade ; ${INTACT}`]);
+    expect(issue.apres).toEqual(issue.avant);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+});

@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique, decouperLHistorique, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
-import { IDENTITE_DE_LIVRAISON, choisirLesImages, decider, identiteDeLaFiche, jugerLaTeteDeLOrigine, lireLeNomDeVersion, neutraliserPourUnMessage, specificationsDExclusion } from '../src/platform/instance/depot-du-client.ts';
+import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
@@ -279,235 +279,18 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
 export async function preparerLeDepot(cible, options, acces, sortie) {
   const { executer } = acces;
   if (typeof executer !== 'function') throw new TypeError('accès : « executer » requis');
-  const produit = resolve(options.produit ?? '.');
-  const refuser = (message) => {
-    sortie?.error(message);
-    return { code: 1 };
+  const fichiers = {
+    lire: (chemin) => lireSync(chemin, 'utf8'),
+    ecrire: (chemin, texte) => writeFileSync(chemin, texte),
+    lister: (dossier) => readdirSync(dossier),
+    existe: (chemin) => existsSync(chemin),
+    creerUnDossier: (chemin) => mkdirSync(chemin),
+    // « node:os » n'existe pas dans workerd, où les tests chargent ce module : il n'est chargé qu'ici.
+    creerUnDossierTemporaire: async (prefixe) => mkdtempSync(join((await import('node:os')).tmpdir(), prefixe)),
+    copier: (source, destination) => cpSync(source, destination, { recursive: true }),
+    retirer: (chemin) => rmSync(chemin, { recursive: true, force: true }),
   };
-  const git = (dossier, args) => executer('git', ['-C', dossier, ...args], {});
-  const succes = async (dossier, args) => (await git(dossier, args)).code === 0;
-
-  // 1. Le fichier d'instance désigné, par la lecture de la construction, avant toute autre chose.
-  //    Sans fichier désigné, c'est celui du dépôt qui est gardé (voir 2bis).
-  let texteInstance = null;
-  const lireCommeLaConstruction = (texte) => {
-    try {
-      lireLeFichierDInstance(texte);
-      return null;
-    } catch (erreur) {
-      return refuser(`${erreur instanceof Error ? erreur.message : String(erreur)} Le dépôt n'a pas été modifié.`);
-    }
-  };
-  if (options.instance !== undefined) {
-    try {
-      texteInstance = lireSync(options.instance, 'utf8');
-    } catch {
-      return refuser(`${options.instance} : le fichier d'instance est illisible ; le dépôt n'a pas été modifié.`);
-    }
-    const refus = lireCommeLaConstruction(texteInstance);
-    if (refus) return refus;
-  }
-
-  // 2. La version et le dépôt.
-  if (!(await succes(produit, ['rev-parse', '--verify', '--quiet', `${options.version}^{commit}`]))) {
-    return refuser(`La version « ${options.version} » est introuvable dans le produit ; le dépôt n'a pas été modifié.`);
-  }
-  if (!existsSync(join(cible, '.git')) || !(await succes(cible, ['rev-parse', '--git-dir']))) {
-    return refuser(`${cible} n'est pas un clone git ; le dépôt n'a pas été modifié.`);
-  }
-  const etat = await git(cible, ['status', '--porcelain', '--ignored=no']);
-  if (etat.code !== 0 || etat.stdout.trim() !== '') {
-    const chemins = etat.stdout.split('\n').filter(Boolean).map((l) => l.slice(3)).join(', ');
-    return refuser(`${cible} porte des modifications non enregistrées : ${chemins} ; le dépôt n'a pas été modifié.`);
-  }
-  const aDejaUnCommit = await succes(cible, ['rev-parse', '--verify', '--quiet', 'HEAD']);
-  let brancheDesImagesPosee =
-    (await succes(cible, ['rev-parse', '--verify', '--quiet', 'refs/heads/media'])) ||
-    (await succes(cible, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/media']));
-  if (!brancheDesImagesPosee && (await succes(cible, ['remote', 'get-url', 'origin']))) {
-    const distante = await git(cible, ['ls-remote', '--exit-code', '--heads', 'origin', 'media']);
-    if (distante.code === 0) brancheDesImagesPosee = true;
-    else if (distante.code !== 2) {
-      return refuser(`La branche des images n'a pas pu être cherchée sur l'origine : ${distante.stderr.trim()} ; le dépôt n'a pas été modifié.`);
-    }
-  }
-  const decision = decider({ aDejaUnCommit, brancheDesImagesPosee });
-
-  // 2bis. Sans fichier désigné : celui que le dépôt enregistre (HEAD:instance.json), relu comme la construction.
-  if (texteInstance === null) {
-    if (!aDejaUnCommit) {
-      return refuser("Aucun fichier d'instance n'est désigné et le dépôt est vide : désignez le fichier d'instance avec --instance ; le dépôt n'a pas été modifié.");
-    }
-    const enregistre = await git(cible, ['show', 'HEAD:instance.json']);
-    if (enregistre.code !== 0) {
-      return refuser("Aucun fichier d'instance n'est désigné et le dépôt n'en porte pas : désignez le fichier d'instance avec --instance ; le dépôt n'a pas été modifié.");
-    }
-    texteInstance = enregistre.stdout;
-    const refus = lireCommeLaConstruction(texteInstance);
-    if (refus) return refus;
-  }
-
-  // 2quater. Un dépôt déjà préparé qui a une origine : le clone doit porter la tête de main de l'origine.
-  //    L'interrogation ne reçoit pas la clé d'accès (voir `acces.executer`) ; l'outil ne pousse jamais.
-  if (aDejaUnCommit && (await succes(cible, ['remote', 'get-url', 'origin']))) {
-    const tete = await git(cible, ['rev-parse', 'HEAD']);
-    const distante = await git(cible, ['ls-remote', '--heads', 'origin', 'main']);
-    const jugement = distante.code === 0 ? jugerLaTeteDeLOrigine(distante.stdout, tete.stdout.trim()) : null;
-    if (jugement === null) {
-      return refuser(`Le dépôt du client n'a pas pu être interrogé (${neutraliserPourUnMessage(distante.stderr.trim())}) : le clone n'est pas tenu pour à jour ; le dépôt n'a pas été modifié.`);
-    }
-    if (jugement.etat === 'en-retard') {
-      return refuser("Le clone n'est pas à jour : il ne porte pas le même dernier enregistrement que le dépôt du client ; le dépôt n'a pas été modifié.");
-    }
-  }
-
-  // 2ter. La version en place (HEAD:VERSION) doit être une ascendante de la version désignée ; avant toute écriture.
-  let avertissementDeVersion = null;
-  if (aDejaUnCommit) {
-    const enPlaceBrut = await git(cible, ['show', 'HEAD:VERSION']);
-    if (enPlaceBrut.code !== 0) {
-      avertissementDeVersion = "La version en place n'était pas connue : le dépôt ne portait aucun nom de version.";
-    } else {
-      const enPlace = lireLeNomDeVersion(enPlaceBrut.stdout);
-      if (enPlace === null) {
-        return refuser(`Le nom de version que le dépôt porte (« ${neutraliserPourUnMessage(enPlaceBrut.stdout.trim())} ») n'a pas la forme d'une étiquette ; le dépôt n'a pas été modifié.`);
-      }
-      if (enPlace !== options.version) {
-        const connue = await git(produit, ['rev-parse', '--verify', '--quiet', `${enPlace}^{commit}`]);
-        if (connue.code !== 0) {
-          return refuser(`La version « ${enPlace} » que le dépôt porte est inconnue du produit ; le dépôt n'a pas été modifié.`);
-        }
-        const designee = await git(produit, ['rev-parse', '--verify', '--quiet', `${options.version}^{commit}`]);
-        const suite = await git(produit, ['merge-base', '--is-ancestor', connue.stdout.trim(), designee.stdout.trim()]);
-        if (suite.code !== 0) {
-          return refuser(`La version « ${options.version} » n'est pas une suite de la version « ${enPlace} » que le dépôt porte ; le dépôt n'a pas été modifié.`);
-        }
-      }
-    }
-  }
-
-  // « node:os » n'existe pas dans workerd, où les tests chargent ce module : il n'est chargé qu'ici.
-  const { tmpdir } = await import('node:os');
-  const temporaire = mkdtempSync(join(tmpdir(), 'depot-du-client-'));
-  try {
-    // 3. La version, extraite à l'écart, sans les exclusions.
-    const arbre = join(temporaire, 'arbre');
-    mkdirSync(arbre);
-    const extraction = await executer(
-      'sh',
-      ['-c', 'p="$1"; v="$2"; d="$3"; shift 3; git -C "$p" archive --format=tar -o "$d.tar" "$v" -- . "$@" && tar -x -f "$d.tar" -C "$d"', 'sh', produit, options.version, arbre, ...specificationsDExclusion()],
-      {},
-    );
-    if (extraction.code !== 0) return refuser(`L'extraction de la version « ${options.version} » a échoué ; le dépôt n'a pas été modifié.`);
-
-    // 4. Le contenu : de départ sur un dépôt vide, sinon celui du dépôt, tel quel.
-    if (decision.contenu === 'garder') {
-      rmSync(join(arbre, 'content'), { recursive: true, force: true });
-      const reprise = await executer(
-        'sh',
-        ['-c', 'git -C "$1" archive --format=tar -o "$2.reprise.tar" HEAD content && tar -x -f "$2.reprise.tar" -C "$2"', 'sh', cible, arbre],
-        {},
-      );
-      if (reprise.code !== 0) return refuser('Le contenu du dépôt n’a pas pu être repris ; le dépôt n’a pas été modifié.');
-    } else if (options.pagesDeDepart) {
-      rmSync(join(arbre, 'content/pages'), { recursive: true, force: true });
-      cpSync(options.pagesDeDepart, join(arbre, 'content/pages'), { recursive: true });
-    }
-    writeFileSync(join(arbre, 'instance.json'), texteInstance);
-    writeFileSync(join(arbre, 'VERSION'), `${options.version}\n`);
-    // La procédure de reconstruction, lue dans la version désignée, posée à la racine comme VERSION ; absente de la
-    // version, rien n'est posé (l'arbre étant recomposé, un fichier déjà porté par le dépôt est retiré).
-    const procedure = await git(produit, ['show', `${options.version}:docs/RECONSTRUIRE.md`]);
-    if (procedure.code === 0) writeFileSync(join(arbre, 'RECONSTRUIRE.md'), procedure.stdout);
-    if (avertissementDeVersion !== null) sortie?.log(avertissementDeVersion);
-
-    // 5. Les images que le contenu de départ désigne, vérifiées avant d'écrire.
-    let images = null;
-    if (decision.images === 'amorcer') {
-      const dossierDesFiches = join(arbre, 'content/medias');
-      const identites = existsSync(dossierDesFiches)
-        ? readdirSync(dossierDesFiches)
-            .filter((nom) => nom.endsWith('.json'))
-            .map((nom) => identiteDeLaFiche(lireSync(join(dossierDesFiches, nom), 'utf8')))
-            .filter((id) => id !== null)
-        : [];
-      const source = [];
-      for (const reference of ['refs/remotes/origin/media', 'refs/heads/media']) {
-        if (await succes(produit, ['rev-parse', '--verify', '--quiet', reference])) {
-          source.push(reference);
-          break;
-        }
-      }
-      if (source.length === 0 && identites.length > 0) {
-        return refuser('Aucune branche media dans le produit pour reprendre les images de départ ; le dépôt n’a pas été modifié.');
-      }
-      let retenues = [];
-      if (source.length > 0) {
-        const liste = await git(produit, ['ls-tree', '-r', '--name-only', source[0], '--', 'medias/']);
-        const choix = choisirLesImages(identites, liste.stdout.split('\n').filter(Boolean));
-        if (choix.manquantes.length > 0) {
-          return refuser(`Images de départ introuvables dans le produit : ${choix.manquantes.join(', ')} ; le dépôt n'a pas été modifié.`);
-        }
-        retenues = choix.retenues;
-      }
-      const octets = join(temporaire, 'octets');
-      mkdirSync(octets);
-      if (retenues.length > 0) {
-        const tire = await executer(
-          'sh',
-          ['-c', 'p="$1"; r="$2"; d="$3"; shift 3; git -C "$p" archive --format=tar -o "$d.tar" "$r" -- "$@" && tar -x -f "$d.tar" -C "$d"', 'sh', produit, source[0], octets, ...retenues],
-          {},
-        );
-        if (tire.code !== 0) return refuser('Les images de départ n’ont pas pu être reprises ; le dépôt n’a pas été modifié.');
-      }
-      images = octets;
-    }
-
-    // 6. Écriture : tout est prêt, le dépôt reçoit l'arbre composé.
-    // L'identité neutre l'emporte sur le poste, le clone et l'environnement déjà posé.
-    // La signature rattacherait l'enregistrement à l'intégrateur : elle est refusée (--no-gpg-sign).
-    const identite = {
-      GIT_AUTHOR_NAME: IDENTITE_DE_LIVRAISON.nom,
-      GIT_AUTHOR_EMAIL: IDENTITE_DE_LIVRAISON.adresse,
-      GIT_COMMITTER_NAME: IDENTITE_DE_LIVRAISON.nom,
-      GIT_COMMITTER_EMAIL: IDENTITE_DE_LIVRAISON.adresse,
-    };
-    for (const entree of readdirSync(cible)) if (entree !== '.git') rmSync(join(cible, entree), { recursive: true, force: true });
-    for (const entree of readdirSync(arbre)) cpSync(join(arbre, entree), join(cible, entree), { recursive: true });
-    const ajout = await git(cible, ['add', '--all']);
-    if (ajout.code !== 0) return refuser(`git add a échoué dans ${cible}.`);
-    const commit = (dossier, message, ...en) => executer('git', ['-C', dossier, 'commit', '--no-gpg-sign', '--quiet', ...en, '-m', message], identite);
-    if (await succes(cible, ['diff', '--cached', '--quiet'])) {
-      sortie?.log(`${cible} est déjà préparé depuis ${options.version} : rien à enregistrer.`);
-    } else {
-      const fait = await commit(cible, `livraison : ColibriCMS ${options.version}, ${decision.contenu === 'depart' ? 'contenu de départ' : 'contenu du site gardé'}`);
-      if (fait.code !== 0) return refuser(`git commit a échoué dans ${cible} : ${fait.stderr.trim()}`);
-      sortie?.log(`${cible} : ColibriCMS ${options.version}, fichier d'instance posé.`);
-    }
-
-    // 7. La branche des images, amorcée une seule fois.
-    if (images !== null) {
-      const arbreDesImages = join(temporaire, 'branche-media');
-      const ajoutee = await git(cible, ['worktree', 'add', '--quiet', '--orphan', '-b', 'media', arbreDesImages]);
-      if (ajoutee.code !== 0) return refuser(`La branche des images n'a pas pu être créée : ${ajoutee.stderr.trim()}`);
-      const avecImages = existsSync(join(images, 'medias'));
-      if (avecImages) cpSync(join(images, 'medias'), join(arbreDesImages, 'medias'), { recursive: true });
-      const ajoutImages = await git(arbreDesImages, ['add', '--all']);
-      if (ajoutImages.code !== 0) {
-        await git(cible, ['worktree', 'remove', '--force', arbreDesImages]);
-        await git(cible, ['branch', '-D', 'media']);
-        return refuser(`Les images de départ n'ont pas pu être ajoutées à la branche des images : ${ajoutImages.stderr.trim()}. Le commit principal est fait ; rejouer la même commande amorcera la branche des images.`);
-      }
-      const posee = await commit(arbreDesImages, 'livraison : images de départ', ...(avecImages ? [] : ['--allow-empty']));
-      await git(cible, ['worktree', 'remove', '--force', arbreDesImages]);
-      if (posee.code !== 0) return refuser(`git commit a échoué sur la branche des images : ${posee.stderr.trim()}`);
-      sortie?.log('Branche des images posée avec les images du contenu de départ.');
-    }
-    sortie?.log(`À envoyer : git -C ${cible} push -u origin HEAD:main${images !== null ? ' puis git push origin media' : ''}`);
-    return { code: 0 };
-  } finally {
-    rmSync(temporaire, { recursive: true, force: true });
-  }
+  return preparerLeDepotDuClient(cible, { ...options, produit: resolve(options.produit ?? '.') }, { executer, fichiers }, sortie);
 }
 
 /** Lit `--version` et `--instance` du geste `depot` ; null (message écrit) si les arguments sont invalides. */

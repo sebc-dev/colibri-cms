@@ -53,6 +53,6 @@ de l'analyse à types aux scripts.
 
 ## Critères
 
-- [ ] Quand la préparation refuse avant d'avoir écrit dans le dépôt, le message dit que le dépôt n'a pas été modifié, et le dépôt est identique à ce qu'il était   (SC-01a)
-- [ ] Lancée sur un dépôt qui porte des modifications non enregistrées, la préparation s'arrête en nommant chaque chemin modifié, et le dépôt n'est pas modifié   (SC-01b)
-- [ ] Quand la liste des images de la source est lue et qu'une image désignée par le contenu de départ n'y figure pas, la préparation s'arrête en nommant l'image introuvable, et le dépôt n'est pas modifié   (SC-01c)
+- [x] Quand la préparation refuse avant d'avoir écrit dans le dépôt, le message dit que le dépôt n'a pas été modifié, et le dépôt est identique à ce qu'il était   (SC-01a)
+- [x] Lancée sur un dépôt qui porte des modifications non enregistrées, la préparation s'arrête en nommant chaque chemin modifié, et le dépôt n'est pas modifié   (SC-01b)
+- [x] Quand la liste des images de la source est lue et qu'une image désignée par le contenu de départ n'y figure pas, la préparation s'arrête en nommant l'image introuvable, et le dépôt n'est pas modifié   (SC-01c)
