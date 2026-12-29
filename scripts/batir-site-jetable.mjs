@@ -1041,5 +1041,52 @@ function etatDesReferences(depot) {
   consigne.images = { depart, ajoutee: { identite, fiches: lireLesFiches(clone), octets: octetsDeLaBranche(clone) } };
 }
 
+// Change 026, ticket 03 : l'ajout des fichiers échoue une fois l'écriture commencée. Un faux `git`, en tête du
+// PATH, refuse `add` et passe la main au vrai `git` pour tout le reste ; l'état du dépôt est relevé avant et après.
+{
+  const racine = resolve(DEPOT_DU_CLIENT, 'arret');
+  const vraiGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  if (vraiGit === '') echouer('git est introuvable : le faux git du banc ne peut pas lui passer la main.');
+  const releverLEtat = (clone) => ({
+    fichiers: empreintes(clone, 'HEAD'),
+    dernierEnregistrement: git(clone, ['rev-parse', '--verify', '--quiet', 'HEAD'], { tolerer: true }).stdout.trim(),
+    index: git(clone, ['ls-files']).stdout,
+    statut: git(clone, ['status', '--porcelain']).stdout,
+    entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(),
+  });
+  const jouerAvecAjoutRefuse = (nom, clone, instance, version) => {
+    const dossierFaux = resolve(racine, `${nom}/faux-git`);
+    const releveFaux = resolve(racine, `${nom}/faux-git-releve.txt`);
+    mkdirSync(dossierFaux, { recursive: true });
+    writeFileSync(
+      resolve(dossierFaux, 'git'),
+      `#!/bin/sh\nif [ "$3" = add ]; then printf '%s\\n' "$*" >> '${releveFaux}'; echo 'ajout refusé par le banc' >&2; exit 1; fi\nexec '${vraiGit}' "$@"\n`,
+      { mode: 0o755 },
+    );
+    const avant = releverLEtat(clone);
+    const r = spawnSync(
+      globalThis.process.execPath,
+      [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', clone, '--version', version, ...(instance === null ? [] : ['--instance', instance])],
+      { cwd: PRODUIT_JETABLE, encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_AVEC_CLE, PATH: `${dossierFaux}:${ENVIRONNEMENT_AVEC_CLE.PATH ?? ''}` } },
+    );
+    return {
+      geste: { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` },
+      avant,
+      apres: releverLEtat(clone),
+      ajoutsRefuses: existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean).length : 0,
+    };
+  };
+
+  const prepare = resolve(racine, 'prepare/depot');
+  cloneVide(prepare);
+  jouerLeGeste(PRODUIT_JETABLE, prepare, resolve(INSTANCES, 'b.json'));
+  const vide = resolve(racine, 'vide/depot');
+  cloneVide(vide);
+  consigne.arret = {
+    prepare: jouerAvecAjoutRefuse('prepare', prepare, null, ETIQUETTE_SUIVANTE),
+    vide: jouerAvecAjoutRefuse('vide', vide, resolve(INSTANCES, 'b.json'), ETIQUETTE),
+  };
+}
+
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
 globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${resolve(DEPOT_DU_CLIENT, 'resultat.json')}`);

@@ -56,7 +56,7 @@ fenêtre : écartée par le design. Les arrêts sur la branche des images (ticke
 
 ## Critères
 
-- [ ] Rejouée sur un dépôt déjà préparé, quand l'enregistrement des fichiers écrits échoue, la préparation s'arrête en nommant l'étape qui a échoué ; le dépôt porte les mêmes fichiers suivis et le même dernier enregistrement qu'avant, sans modification en attente ; le message dit que le dépôt a été remis dans son état d'avant   (SC-03a)
-- [ ] Lancée sur un dépôt vide, quand l'enregistrement des fichiers écrits échoue, le dépôt ne porte aucun fichier ni aucun enregistrement, et le message dit que le dépôt a été remis dans son état d'avant   (SC-03b)
-- [ ] Quand la copie des fichiers préparés dans le dépôt échoue après avoir commencé, la préparation s'arrête en le disant, sans laisser d'erreur non expliquée, et le dépôt est remis dans son état d'avant   (SC-03c)
-- [ ] Quand l'enregistrement des fichiers écrits échoue puis que la remise en état échoue à son tour, le message dit que le dépôt est resté modifié, donne la commande qui le remet dans son état d'avant, et ne dit pas que le dépôt n'a pas été modifié   (SC-03d)
+- [x] Rejouée sur un dépôt déjà préparé, quand l'enregistrement des fichiers écrits échoue, la préparation s'arrête en nommant l'étape qui a échoué ; le dépôt porte les mêmes fichiers suivis et le même dernier enregistrement qu'avant, sans modification en attente ; le message dit que le dépôt a été remis dans son état d'avant   (SC-03a)
+- [x] Lancée sur un dépôt vide, quand l'enregistrement des fichiers écrits échoue, le dépôt ne porte aucun fichier ni aucun enregistrement, et le message dit que le dépôt a été remis dans son état d'avant   (SC-03b)
+- [x] Quand la copie des fichiers préparés dans le dépôt échoue après avoir commencé, la préparation s'arrête en le disant, sans laisser d'erreur non expliquée, et le dépôt est remis dans son état d'avant   (SC-03c)
+- [x] Quand l'enregistrement des fichiers écrits échoue puis que la remise en état échoue à son tour, le message dit que le dépôt est resté modifié, donne la commande qui le remet dans son état d'avant, et ne dit pas que le dépôt n'a pas été modifié   (SC-03d)
