@@ -10,13 +10,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { decouperLHistorique, jugerLeDepot, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
-import { cheminPourUnMessage, raisonDUneErreur } from '../src/platform/instance/depot-du-client.ts';
+import { cheminPourUnMessage } from '../src/platform/instance/depot-du-client.ts';
 import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
-import { ENTREES_DECLAREES, composerLInventaire, horairesDeLaReponse, nomsDeLaReponse, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
-import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
-import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
+import { ENTREES_DECLAREES, composerLInventaire, jugerLesReponses, lireLInstanceAInventorier, observer, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
+import { CommandeIntrouvable, creerLaBase, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
  * Geste `controler <dépôt>` : dit le jugement de `jugerLeDepot`, sans rien écrire. Une commande absente du poste, un dossier
@@ -74,6 +73,20 @@ export async function semer(depot, adresse, acces, sortie) {
 }
 
 /**
+ * Les cinq lectures de l'inventaire, dans l'ordre. wrangler et gh se lancent sans la clé (la composition de
+ * l'environnement la retire toujours) : seules les lectures par `interroger` l'emploient.
+ */
+async function interrogerLaPlateforme({ compteCloudflare, depotDePublication }, { executer, interroger }) {
+  const env = { CLOUDFLARE_ACCOUNT_ID: compteCloudflare };
+  const secrets = await executer('wrangler', ['secret', 'list', '--format', 'json'], env);
+  const bases = await executer('wrangler', ['d1', 'list', '--json'], env);
+  const membres = await interroger(`/accounts/${compteCloudflare}/members`);
+  const horaires = await interroger(`/accounts/${compteCloudflare}/workers/scripts/${NOM_DU_WORKER}/schedules`);
+  const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], {});
+  return { secrets, bases, membres, collaborateurs, horaires };
+}
+
+/**
  * Geste `inventaire <dépôt> <adresse du client>` : relève les noms (jamais les valeurs) et écrit
  * un fichier daté. L'adresse est celle du client sur le compte de la plateforme : elle seule
  * permet de le reconnaître parmi les membres, que la plateforme rend par leur adresse.
@@ -88,90 +101,24 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
   if (typeof lire !== 'function' || typeof executer !== 'function' || typeof ecrire !== 'function') {
     throw new TypeError('accès : « lire », « executer » et « ecrire » requis');
   }
+  const arreter = (message) => {
+    sortie?.error(message);
+    return { code: 1 };
+  };
   const clientDuCompte = String(adresseDuClient ?? '').trim();
   if (!EMAIL_FORME.test(clientDuCompte)) {
-    sortie?.error("L'adresse du client n'est pas bien formée ; l'inventaire n'a pas été écrit.");
-    return { code: 1 };
+    return arreter("L'adresse du client n'est pas bien formée ; l'inventaire n'a pas été écrit.");
   }
   const jour = (acces.maintenant?.() ?? new Date()).toISOString().slice(0, 10);
-  let valeurs;
-  try {
-    valeurs = lireLeFichierDInstance(String(await lire(`${depot}/instance.json`, 'utf8')));
-  } catch (erreur) {
-    sortie?.error(raisonDUneErreur(erreur instanceof Error ? erreur.message : String(erreur)));
-    return { code: 1 };
-  }
-  const { compteCloudflare, depotDePublication } = valeurs;
-  if (!depotDePublication) {
-    sortie?.error('instance.json : le champ depotDePublication est manquant.');
-    return { code: 1 };
-  }
-  if (!compteCloudflare) {
-    sortie?.error('instance.json : le champ compteCloudflare est manquant.');
-    return { code: 1 };
-  }
-  const cle = globalThis.process.env.CLOUDFLARE_API_TOKEN;
-  if (!cle) {
-    sortie?.error("La clé d'accès CLOUDFLARE_API_TOKEN n'est pas fournie ; l'inventaire n'a pas été écrit.");
-    return { code: 1 };
+  const instance = await lireLInstanceAInventorier(depot, lire);
+  if (instance.suite === 'arreter') return arreter(instance.message);
+  if (!globalThis.process.env.CLOUDFLARE_API_TOKEN) {
+    return arreter("La clé d'accès CLOUDFLARE_API_TOKEN n'est pas fournie ; l'inventaire n'a pas été écrit.");
   }
   if (typeof acces.interroger !== 'function') throw new TypeError('accès : « interroger » requis');
-  // wrangler et gh se lancent sans la clé (la composition de l'environnement la retire toujours) : seule la lecture des membres l'emploie.
-  const env = { CLOUDFLARE_ACCOUNT_ID: compteCloudflare };
-  const secrets = await executer('wrangler', ['secret', 'list', '--format', 'json'], env);
-  const bases = await executer('wrangler', ['d1', 'list', '--json'], env);
-  const membres = await acces.interroger(`/accounts/${compteCloudflare}/members`);
-  const horaires = await acces.interroger(`/accounts/${compteCloudflare}/workers/scripts/${NOM_DU_WORKER}/schedules`);
-  const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], {});
-  const lectures = [
-    ['secrets posés', secrets, ['name'], 'wrangler'],
-    ['bases', bases, ['name'], 'wrangler'],
-    ['membres du compte', membres, ['user.email', 'login'], 'interroger'],
-    ['collaborateurs du dépôt', collaborateurs, ['login'], 'gh'],
-  ];
-  const lecturesBrutes = [...lectures, ['déclencheur hebdomadaire', horaires, [], 'interroger']];
-  // Une commande introuvable se nomme avant toute lecture de code : ce n'est pas un refus d'accès.
-  for (const [, resultat, , commande] of lecturesBrutes) {
-    if (resultat.introuvable === true) {
-      sortie?.error(`${messageDeCommandeIntrouvable(commande)} L'inventaire n'a pas été écrit.`);
-      return { code: 1 };
-    }
-  }
-  const listes = [];
-  for (const [nom, resultat, cles] of lectures) {
-    const liste = resultat.code !== 0 ? null : nomsDeLaReponse(resultat.stdout, cles);
-    if (liste === null) {
-      sortie?.error(
-        `La lecture « ${nom} » a échoué ou est illisible ; vérifier la connexion ou la clé d'accès. L'inventaire n'a pas été écrit.`,
-      );
-      return { code: 1 };
-    }
-    listes.push(liste);
-  }
-  const nomsHoraires = horairesDeLaReponse(horaires.stdout);
-  if (horaires.code !== 0 || nomsHoraires === null) {
-    sortie?.error(
-      "La lecture « déclencheur hebdomadaire » a échoué ou est illisible ; vérifier la connexion ou la clé d'accès. L'inventaire n'a pas été écrit.",
-    );
-    return { code: 1 };
-  }
-  const [nomsSecrets, nomsBases, nomsMembres, nomsCollaborateurs] = listes;
-  const client = String(depotDePublication).split('/')[0];
-  const texte = composerLInventaire(
-    ENTREES_DECLAREES,
-    {
-      secretsPoses: nomsSecrets,
-      base: nomsBases.includes('colibri') ? 'colibri' : null,
-      declencheur: nomsHoraires,
-      domaine: valeurs.domain,
-      client,
-      clientDuCompte,
-      membresDuCompte: nomsMembres,
-      collaborateursDuDepot: nomsCollaborateurs,
-      liaisons: ENTREES_DECLAREES.filter((e) => e.lieu.startsWith('liaison')).map((e) => e.nom),
-    },
-    jour,
-  );
+  const releves = jugerLesReponses(await interrogerLaPlateforme(instance.faits, acces));
+  if (releves.suite === 'arreter') return arreter(releves.message);
+  const texte = composerLInventaire(ENTREES_DECLAREES, observer(instance.faits, clientDuCompte, releves.faits), jour);
   const nomDuFichier = `inventaire-${jour}.md`;
   const chemin = `${dossierDeSortie}/${nomDuFichier}`;
   await ecrire(chemin, texte);
