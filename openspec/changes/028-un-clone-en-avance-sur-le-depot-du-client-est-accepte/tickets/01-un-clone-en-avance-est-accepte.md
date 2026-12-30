@@ -40,7 +40,7 @@ message final. L'outil n'envoie toujours rien lui-même.
 
 ## Critères
 
-- [ ] Quand la préparation est rejouée sur un clone local dont le dernier enregistrement suit celui que le dépôt du client a reçu, sans avoir été envoyé, elle ne dit pas que le clone n'est pas à jour, et elle se poursuit   (SC-01a)
-- [ ] Quand un passage a posé un nouvel enregistrement principal non envoyé puis s'est arrêté sur la branche des images, et que la même commande est rejouée, la préparation amorce la branche des images, et l'enregistrement principal est inchangé   (SC-01b)
-- [ ] Quand la préparation est rejouée sur un clone local qui porte un enregistrement non envoyé et auquel manque un enregistrement que le dépôt du client a reçu, elle s'arrête en disant que le clone n'est pas à jour, et le dépôt n'est pas modifié   (SC-01c)
-- [ ] Quand la préparation est rejouée sur un clone local qui ne connaît pas le dernier enregistrement que le dépôt du client a reçu, elle s'arrête en disant que le clone n'est pas à jour, et le dépôt n'est pas modifié   (SC-01d)
+- [x] Quand la préparation est rejouée sur un clone local dont le dernier enregistrement suit celui que le dépôt du client a reçu, sans avoir été envoyé, elle ne dit pas que le clone n'est pas à jour, et elle se poursuit   (SC-01a)
+- [x] Quand un passage a posé un nouvel enregistrement principal non envoyé puis s'est arrêté sur la branche des images, et que la même commande est rejouée, la préparation amorce la branche des images, et l'enregistrement principal est inchangé   (SC-01b)
+- [x] Quand la préparation est rejouée sur un clone local qui porte un enregistrement non envoyé et auquel manque un enregistrement que le dépôt du client a reçu, elle s'arrête en disant que le clone n'est pas à jour, et le dépôt n'est pas modifié   (SC-01c)
+- [x] Quand la préparation est rejouée sur un clone local qui ne connaît pas le dernier enregistrement que le dépôt du client a reçu, elle s'arrête en disant que le clone n'est pas à jour, et le dépôt n'est pas modifié   (SC-01d)

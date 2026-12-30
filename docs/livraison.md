@@ -256,6 +256,8 @@ git -C <dépôt> push -u origin HEAD:main
 
   Le clone de travail ne porte rien d'autre que ce que `depot` y a posé : le reprendre ne perd rien.
   Rejouer ensuite `controler`, puis l'envoi.
+  Un clone seulement **en avance** (il porte tout ce que le dépôt du client a reçu, plus des
+  enregistrements non envoyés) est accepté : `depot` se poursuit, il n'y a rien à reprendre.
 - **`depot` s'arrête pendant qu'il écrit** (copie ou enregistrement des fichiers préparés en échec) :
   il remet le dépôt dans son état d'avant (mêmes fichiers suivis, même dernier enregistrement, rien en
   attente ; un dépôt vide redevient vide) et le dit. Corriger la cause nommée, puis rejouer la même

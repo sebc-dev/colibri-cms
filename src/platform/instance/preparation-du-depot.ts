@@ -219,7 +219,8 @@ async function retenirLeFichierDInstance(
 }
 
 /**
- * 2quater. Un dépôt déjà préparé qui a une origine : le clone doit porter la tête de main de l'origine.
+ * 2quater. Un dépôt déjà préparé qui a une origine : le clone doit porter la tête de main de l'origine, en tête ou
+ * parmi ses ancêtres (un clone en avance est accepté) ; tout autre code de git que 0 vaut « pas à jour ».
  * L'interrogation ne reçoit pas la clé d'accès (voir `acces.executer`) ; l'outil ne pousse jamais.
  */
 async function verifierQueLeCloneEstAJour(poste: Poste, aDejaUnCommit: boolean): Promise<Etape<null>> {
@@ -231,7 +232,7 @@ async function verifierQueLeCloneEstAJour(poste: Poste, aDejaUnCommit: boolean):
   if (jugement === null) {
     return arreter(`Le dépôt du client n'a pas pu être interrogé (${neutraliserPourUnMessage(distante.stderr.trim())}) : le clone n'est pas tenu pour à jour ; le dépôt n'a pas été modifié.`);
   }
-  if (jugement.etat === 'en-retard') {
+  if (jugement.etat === 'en-retard' && !(await succes(poste, cible, ['merge-base', '--is-ancestor', jugement.enregistrement, 'HEAD']))) {
     return arreter("Le clone n'est pas à jour : il ne porte pas le même dernier enregistrement que le dépôt du client ; le dépôt n'a pas été modifié.");
   }
   return continuer(null);
