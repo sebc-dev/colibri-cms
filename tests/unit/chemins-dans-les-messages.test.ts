@@ -46,6 +46,16 @@ async function inventorier(depot: string, dossier: string, surcharge: Record<str
 }
 
 describe("la ligne « Inventaire écrit »", () => {
+  it("les caractères de contrôle du chemin sont remplacés ; le fichier est écrit au chemin tapé", async () => {
+    const tape = "/rangement/a\n\u001b[31mb\u0085";
+    expect(await inventorier("/depot", tape)).toEqual({
+      code: 0,
+      dit: ["Inventaire écrit : /rangement/a??[31mb?/inventaire-2026-12-30.md"],
+      erreurs: [],
+      ecrits: [`${tape}/inventaire-2026-12-30.md`],
+    });
+  });
+
   it("un chemin long est dit en entier : la ligne se copie", async () => {
     const issue = await inventorier("/depot", LONG);
     expect(issue.dit).toEqual([`Inventaire écrit : ${LONG}/inventaire-2026-12-30.md`]);
