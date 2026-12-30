@@ -119,6 +119,8 @@ describe("l'outil en ligne de commande — l'emplacement de l'inventaire", () =>
   const DANS_UN_DEPOT =
     "L'emplacement « /ailleurs » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.";
   const ABSENT = "L'emplacement « /ailleurs » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.";
+  const PAS_UN_DOSSIER = "L'emplacement « /ailleurs » n'est pas un dossier ; l'inventaire n'a pas été écrit.";
+  const INTERDIT = "L'emplacement « /ailleurs » n'est pas accessible (droit d'accès refusé) ; l'inventaire n'a pas été écrit.";
 
   it.each<[string, Partial<Reponse>, string]>([
     [
@@ -128,7 +130,18 @@ describe("l'outil en ligne de commande — l'emplacement de l'inventaire", () =>
     ],
     ["dans un dépôt", { stdout: "true\n", stderr: "avertissement : not a git repository" }, DANS_UN_DEPOT],
     ["absent", { code: 128, stderr: "fatal: cannot change to '/ailleurs': No such file or directory" }, ABSENT],
-    ["un fichier", { code: 128, stderr: "fatal: cannot change to '/ailleurs': Not a directory" }, ABSENT],
+    ["un fichier", { code: 128, stderr: "fatal: cannot change to '/ailleurs': Not a directory" }, PAS_UN_DOSSIER],
+    ["interdit", { code: 128, stderr: "fatal: cannot change to '/ailleurs': Permission denied" }, INTERDIT],
+    [
+      "interdit, sous un nom qui dit autre chose",
+      { code: 128, stderr: "fatal: cannot change to '/No such file or directory': Permission denied\n" },
+      INTERDIT,
+    ],
+    [
+      "git n'entre pas dans le dossier, pour une autre raison",
+      { code: 128, stderr: "fatal: cannot change to '/not a git repository': File name too long" },
+      inverifiable("fatal: cannot change to '/not a git repository': File name too long"),
+    ],
     ["dans un dossier de git", { stdout: "false\n" }, inverifiable("réponse inattendue")],
     ["git réussit en disant « pas un dépôt »", { stderr: "fatal: not a git repository" }, inverifiable("fatal: not a git repository")],
     ["git échoue en disant « true »", { code: 1, stdout: "true\n" }, inverifiable("réponse inattendue")],
