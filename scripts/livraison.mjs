@@ -14,14 +14,27 @@ import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
-import { creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse } from '../src/platform/instance/plateforme-de-livraison.ts';
+import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
+ * Geste `controler <dépôt>` : juge le dépôt sans rien écrire. Une commande absente du poste arrête le
+ * geste, qui la nomme : le dépôt n'est alors pas jugé.
  * @param {string} depot chemin du dépôt contrôlé
  * @param {Record<string, (...args: string[]) => unknown>} acces accès fichiers reçus en paramètre (seul « lire » est utilisé)
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
  */
 export async function controler(depot, acces, sortie, proscrits = []) {
+  try {
+    return await jugerLeDepot(depot, acces, sortie, proscrits);
+  } catch (erreur) {
+    if (!(erreur instanceof CommandeIntrouvable)) throw erreur;
+    sortie?.error(`${erreur.message} Rien n'a été écrit.`);
+    return { code: 1, refus: [] };
+  }
+}
+
+/** Le jugement du dépôt ; lève `CommandeIntrouvable` quand une lecture n'a pas pu lancer sa commande. */
+async function jugerLeDepot(depot, acces, sortie, proscrits) {
   const lire = acces.lire;
   if (typeof lire !== 'function') throw new TypeError('accès fichiers : « lire » manquant');
   const refus = await controlerLeDepot(depot, lire);
@@ -51,7 +64,8 @@ export async function controler(depot, acces, sortie, proscrits = []) {
     let enregistrements = null;
     try {
       enregistrements = await acces.historique(depot);
-    } catch {
+    } catch (erreur) {
+      if (erreur instanceof CommandeIntrouvable) throw erreur;
       refus.push({ champ: 'historique', motif: 'illisible : l’historique du dépôt n’a pas pu être contrôlé' });
     }
     if (enregistrements !== null) refus.push(...controlerLHistorique(enregistrements, proscrits));
@@ -63,7 +77,8 @@ export async function controler(depot, acces, sortie, proscrits = []) {
     let versions = null;
     try {
       versions = await acces.anciennesVersions(depot);
-    } catch {
+    } catch (erreur) {
+      if (erreur instanceof CommandeIntrouvable) throw erreur;
       refus.push({ champ: 'anciennes versions', motif: 'illisibles : les anciennes versions des fichiers n’ont pas pu être contrôlées' });
     }
     if (versions !== null) {
@@ -402,9 +417,24 @@ export async function principal(argv, acces, sortie) {
   return (await controler(depot, acces, sortie, proscrits)).code;
 }
 
+/**
+ * Lectures du dépôt contrôlé par le geste `controler` : fichiers suivis, historique, anciennes versions.
+ * Les deux lanceurs sont reçus en paramètre ; `executerEnFlux` rend les octets de la sortie en morceaux.
+ * Une commande absente du poste lève `CommandeIntrouvable`, quelle que soit la lecture.
+ */
+export function lecturesDuDepot(executer, executerEnFlux) {
+  const lancer = signalerLesCommandesAbsentes(executer);
+  const lancerLeFlux = signalerLesCommandesAbsentes(executerEnFlux);
+  return {
+    lister: (depot) => listerLesVersionnes(depot, lancer),
+    historique: (depot) => lireLHistorique(depot, lancer),
+    anciennesVersions: (depot) => lireLesAnciennesVersions(depot, lancer, lancerLeFlux),
+  };
+}
+
 /** Fichiers versionnés du dépôt contrôlé (`git ls-files`), sans rien modifier. */
-async function listerLesVersionnes(depot) {
-  const r = await lancerCommande('git', ['-C', depot, 'ls-files', '-z'], {});
+async function listerLesVersionnes(depot, executer) {
+  const r = await executer('git', ['-C', depot, 'ls-files', '-z'], {});
   if (r.code !== 0) throw new Error('git ls-files a échoué dans le dépôt contrôlé');
   return r.stdout.split('\0').filter((c) => c !== '');
 }
@@ -414,10 +444,9 @@ async function listerLesVersionnes(depot) {
  * `git cat-file --batch` en flux. Un contenu distinct n'est rendu qu'une fois, avec un chemin qui le porte ;
  * objets de remplacement ignorés ; aucune écriture. Tout échec lève.
  */
-async function lireLesAnciennesVersions(depot) {
-  const { spawn } = await import('node:child_process');
+async function lireLesAnciennesVersions(depot, executer, executerEnFlux) {
   const env = { GIT_NO_REPLACE_OBJECTS: '1' };
-  const liste = await lancerCommande('git', ['-C', depot, '--no-replace-objects', 'rev-list', '--all', '--objects'], env);
+  const liste = await executer('git', ['-C', depot, '--no-replace-objects', 'rev-list', '--all', '--objects'], env);
   if (liste.code !== 0) throw new Error('git rev-list a échoué dans le dépôt contrôlé');
   const chemins = new Map();
   for (const ligne of liste.stdout.split('\n')) {
@@ -426,19 +455,9 @@ async function lireLesAnciennesVersions(depot) {
   }
   if (chemins.size === 0) return [];
   const ordre = [...chemins.keys()];
-  const morceaux = [];
-  await new Promise((resolver, rejeter) => {
-    const enfant = spawn('git', ['-C', depot, '--no-replace-objects', 'cat-file', '--batch'], { env: environnementDeLaCommande(globalThis.process.env, env) });
-    enfant.stdout.on('data', (morceau) => morceaux.push(new Uint8Array(morceau)));
-    enfant.on('error', rejeter);
-    enfant.on('close', (code) => {
-      if (code !== 0) rejeter(new Error('git cat-file a échoué dans le dépôt contrôlé'));
-      else resolver(undefined);
-    });
-    enfant.stdin.on('error', () => undefined);
-    enfant.stdin.end(`${ordre.join('\n')}\n`);
-  });
-  const lu = lireLeFluxDesAnciennesVersions(morceaux, ordre.map((sha) => chemins.get(sha)));
+  const objets = await executerEnFlux('git', ['-C', depot, '--no-replace-objects', 'cat-file', '--batch'], env, `${ordre.join('\n')}\n`);
+  if (objets.code !== 0) throw new Error('git cat-file a échoué dans le dépôt contrôlé');
+  const lu = lireLeFluxDesAnciennesVersions(objets.morceaux, ordre.map((sha) => chemins.get(sha)));
   if (lu.refus.length > 0) throw new Error('git cat-file a échoué dans le dépôt contrôlé');
   return lu.versions;
 }
@@ -447,17 +466,17 @@ async function lireLesAnciennesVersions(depot) {
  * Enregistrements de toutes les branches (`git log --all`), champs bruts : ni .mailmap ni objets de
  * remplacement. Un dépôt sans enregistrement rend une liste vide ; tout autre échec lève.
  */
-async function lireLHistorique(depot) {
+async function lireLHistorique(depot, executer) {
   const env = { GIT_NO_REPLACE_OBJECTS: '1' };
-  const vide = await lancerCommande('git', ['-C', depot, 'rev-parse', '--is-inside-work-tree'], env);
+  const vide = await executer('git', ['-C', depot, 'rev-parse', '--is-inside-work-tree'], env);
   if (vide.code !== 0) throw new Error('git rev-parse a échoué dans le dépôt contrôlé');
-  const tetes = await lancerCommande('git', ['-C', depot, 'for-each-ref', '--count=1', '--format=%(refname)'], env);
+  const tetes = await executer('git', ['-C', depot, 'for-each-ref', '--count=1', '--format=%(refname)'], env);
   if (tetes.code !== 0) throw new Error('git for-each-ref a échoué dans le dépôt contrôlé');
   if (tetes.stdout.trim() === '') {
-    const tete = await lancerCommande('git', ['-C', depot, 'rev-parse', '--verify', '-q', 'HEAD'], env);
+    const tete = await executer('git', ['-C', depot, 'rev-parse', '--verify', '-q', 'HEAD'], env);
     if (tete.code !== 0) return [];
   }
-  const r = await lancerCommande('git', ['-C', depot, '--no-replace-objects', 'log', '--all', '--no-mailmap', '-z', '--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B'], env);
+  const r = await executer('git', ['-C', depot, '--no-replace-objects', 'log', '--all', '--no-mailmap', '-z', '--format=%h%x00%an%x00%ae%x00%cn%x00%ce%x00%B'], env);
   if (r.code !== 0) throw new Error('git log a échoué dans le dépôt contrôlé');
   const lu = decouperLHistorique(r.stdout);
   if (lu.refus.length > 0) throw new Error('git log a produit une sortie incomplète dans le dépôt contrôlé');
@@ -505,6 +524,20 @@ async function lancerCommande(commande, args, env) {
   });
 }
 
+/** Exécute une commande nourrie par `entree`, sa sortie gardée en octets (jamais décodée ici). */
+async function lancerEnFlux(commande, args, env, entree) {
+  const { spawn } = await import('node:child_process');
+  return new Promise((resolve) => {
+    const enfant = spawn(commande, args, { env: environnementDeLaCommande(globalThis.process.env, env) });
+    const morceaux = [];
+    enfant.stdout.on('data', (morceau) => morceaux.push(new Uint8Array(morceau)));
+    enfant.on('error', (e) => resolve({ ...sortieDUnEchecDeLancement(e, ''), morceaux }));
+    enfant.on('close', (code) => resolve({ code: code ?? 1, stdout: '', stderr: '', morceaux }));
+    enfant.stdin.on('error', () => undefined);
+    enfant.stdin.end(entree);
+  });
+}
+
 /** Lecture HTTP de l'API de la plateforme depuis ce processus : la clé n'est ni argument ni environnement d'une commande. */
 export async function interroger(chemin) {
   try {
@@ -522,7 +555,7 @@ const lancement = globalThis.process.argv[1];
 if (lancement && import.meta.url === pathToFileURL(lancement).href) {
   globalThis.process.exitCode = await principal(
     globalThis.process.argv.slice(2),
-    { lire: (chemin, enc) => readFile(chemin, enc), lister: listerLesVersionnes, historique: lireLHistorique, anciennesVersions: lireLesAnciennesVersions, executer: lancerCommande, interroger, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
+    { lire: (chemin, enc) => readFile(chemin, enc), ...lecturesDuDepot(lancerCommande, lancerEnFlux), executer: lancerCommande, interroger, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
     globalThis.console,
   );
 }

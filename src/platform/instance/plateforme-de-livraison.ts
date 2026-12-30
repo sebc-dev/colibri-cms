@@ -28,6 +28,27 @@ export function messageDeCommandeIntrouvable(commande: string): string {
     : `${base} ; l'installer, puis relancer.`;
 }
 
+/** L'arrêt d'un geste dont une commande manque sur le poste ; la phrase propre au geste s'y ajoute. */
+export class CommandeIntrouvable extends Error {
+  readonly commande: string;
+
+  constructor(commande: string) {
+    super(messageDeCommandeIntrouvable(commande));
+    this.commande = commande;
+  }
+}
+
+/** Le même lanceur, où une commande absente du poste lève : elle n'est jamais jugée comme un échec. */
+export function signalerLesCommandesAbsentes<Reste extends unknown[], Sortie extends SortieDeCommande>(
+  executer: (commande: string, ...reste: Reste) => Promise<Sortie>,
+): (commande: string, ...reste: Reste) => Promise<Sortie> {
+  return async (commande, ...reste) => {
+    const sortie = await executer(commande, ...reste);
+    if (sortie.introuvable === true) throw new CommandeIntrouvable(commande);
+    return sortie;
+  };
+}
+
 export type Executeur = (
   commande: string,
   args: string[],

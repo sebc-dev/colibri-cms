@@ -27,7 +27,12 @@ import {
   type MenageAFinir,
 } from './depot-du-client.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
-import { messageDeCommandeIntrouvable, type Executeur, type SortieDeCommande } from './plateforme-de-livraison.ts';
+import {
+  CommandeIntrouvable,
+  signalerLesCommandesAbsentes,
+  type Executeur,
+  type SortieDeCommande,
+} from './plateforme-de-livraison.ts';
 
 /** Les accès aux fichiers du poste. Les chemins sont composés avec « / ». */
 export interface FichiersDuPoste {
@@ -83,24 +88,6 @@ interface Poste {
   readonly executer: Executeur;
   readonly fichiers: FichiersDuPoste;
   readonly dire: (message: string) => void;
-}
-
-class CommandeIntrouvable extends Error {
-  readonly commande: string;
-
-  constructor(commande: string) {
-    super(messageDeCommandeIntrouvable(commande));
-    this.commande = commande;
-  }
-}
-
-/** Le lanceur des étapes jusqu'à l'enregistrement : une commande absente du poste n'est jamais jugée comme un échec. */
-function signalerLesCommandesAbsentes(executer: Executeur): Executeur {
-  return async (commande, args, env) => {
-    const sortie = await executer(commande, args, env);
-    if (sortie.introuvable === true) throw new CommandeIntrouvable(commande);
-    return sortie;
-  };
 }
 
 /** Joue des étapes d'avant l'écriture ; une commande absente devient leur arrêt. */
