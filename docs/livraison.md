@@ -290,6 +290,9 @@ git -C <dépôt> push -u origin HEAD:main
 - **`inventaire` dit que l'emplacement ne peut pas recevoir le fichier** : l'inventaire n'a pas été écrit,
   et aucun fichier partiel n'est laissé. Lever la raison donnée entre parenthèses ou désigner un autre
   dossier, puis rejouer la même commande.
+- **`depot` dit que le disque a refusé un accès pendant la préparation** : le dépôt est intact. Lever la
+  raison donnée entre parenthèses ; si elle vise le dossier temporaire du poste, en désigner un autre par
+  la variable `TMPDIR`. Puis rejouer la même commande.
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige
   dans le produit, par une nouvelle version étiquetée ; `depot` est rejoué sur un clone neuf avec cette
   version.
