@@ -90,6 +90,15 @@ function echouer(message) {
 }
 
 /**
+ * Comparateur de chaînes par unités de code : l'ordre de `.sort()` sans argument, rendu explicite. Pas de
+ * `localeCompare` : il suit la langue du poste, alors que le relevé du banc doit être le même partout.
+ */
+function parUniteDeCode(a, b) {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
+/**
  * Prépare `<dossier>/arbre/` : copie de l'arbre courant dont `content/` est
  * remplacé par `<fixture>/content` et, si la fixture en porte, `medias/` par
  * `<fixture>/medias`. Le dossier est vidé d'abord : une passe échouée ne
@@ -257,8 +266,8 @@ function fichiersDe(dossier) {
   return readdirSync(dossier, { recursive: true })
     .map(String)
     .filter((chemin) => statSync(resolve(dossier, chemin)).isFile())
-    .map((chemin) => chemin.split('\\').join('/'))
-    .sort();
+    .map((chemin) => chemin.replaceAll('\\', '/'))
+    .sort(parUniteDeCode);
 }
 
 /** Joue `npm run reconstruire` dans `clone`, sans compte ni clé, avec un profil vide posé dans `dossier`. */
@@ -289,7 +298,7 @@ function jouerLaReconstruction(clone, dossier, reglagesPoses = '') {
     code: resultat.status,
     sortie,
     fichiers: fichiersDe(resolve(clone, 'site-reconstruit')),
-    reglagesNode: { poses: reglagesPoses, recus: lignes.length > 0 ? lignes[lignes.length - 1] : null },
+    reglagesNode: { poses: reglagesPoses, recus: lignes.at(-1) ?? null },
   };
 }
 
@@ -487,7 +496,7 @@ function etatDuDepot(depot) {
     images: empreintes(depot, 'media'),
     commitImages: sha('refs/heads/media'),
     contenu: sha('HEAD:content'),
-    entreesALaRacine: readdirSync(depot).filter((nom) => nom !== '.git').sort(),
+    entreesALaRacine: readdirSync(depot).filter((nom) => nom !== '.git').sort(parUniteDeCode),
   };
 }
 
@@ -623,7 +632,7 @@ for (const [nom, instance] of [['a', 'a.json'], ['b', 'b.json']]) {
 // Change 023, ticket 02 : sans fichier d'instance désigné, la préparation garde celui du dépôt.
 {
   const lireDuDepot = (clone) => git(clone, ['show', 'HEAD:instance.json'], { tolerer: true }).stdout;
-  const etatComplet = (clone) => ({ ...etatDesReferences(clone), fichiers: empreintes(clone, 'HEAD'), entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort() });
+  const etatComplet = (clone) => ({ ...etatDesReferences(clone), fichiers: empreintes(clone, 'HEAD'), entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(parUniteDeCode) });
   const garde = {};
   // a : dépôt préparé, publication, puis version suivante rejouée SANS fichier d'instance.
   {
@@ -671,7 +680,7 @@ for (const [nom, instance] of [['a', 'a.json'], ['b', 'b.json']]) {
 // Change 023, ticket 03 : le dépôt dit sa version (fichier VERSION) et la préparation refuse ce qui n'est pas une suite.
 {
   const lireVersion = (clone) => git(clone, ['show', 'HEAD:VERSION'], { tolerer: true });
-  const etatComplet = (clone) => ({ ...etatDesReferences(clone), fichiers: empreintes(clone, 'HEAD'), entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort() });
+  const etatComplet = (clone) => ({ ...etatDesReferences(clone), fichiers: empreintes(clone, 'HEAD'), entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(parUniteDeCode) });
   const propre = (clone) => git(clone, ['status', '--porcelain']).stdout.trim() === '';
   const enregistrer = (clone, message) => {
     git(clone, ['add', '--all']);
@@ -893,7 +902,7 @@ function etatDesReferences(depot) {
   const figer = (depot) => ({
     ...etatDesReferences(depot),
     fichiers: empreintes(depot, 'HEAD'),
-    entreesALaRacine: readdirSync(depot).filter((nom) => nom !== '.git').sort(),
+    entreesALaRacine: readdirSync(depot).filter((nom) => nom !== '.git').sort(parUniteDeCode),
   });
   const propreDe = (depot) => git(depot, ['status', '--porcelain']).stdout.trim() === '';
   const tete = (depot) => git(depot, ['rev-parse', 'HEAD']).stdout.trim();
@@ -1016,7 +1025,7 @@ function etatDesReferences(depot) {
     return {
       texte: texte.status === 0 ? texte.stdout : null,
       blob: empreintes(clone, 'HEAD')?.['RECONSTRUIRE.md'] ?? null,
-      entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(),
+      entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(parUniteDeCode),
       propre: git(clone, ['status', '--porcelain']).stdout.trim() === '',
     };
   };
@@ -1098,7 +1107,7 @@ function jouerAvecUnFauxGit(dossier, clone, { condition, action = REFUSER }, ins
   mkdirSync(dossierFaux, { recursive: true });
   writeFileSync(
     resolve(dossierFaux, 'git'),
-    `#!/bin/sh
+    String.raw`#!/bin/sh
 vrai='${vraiGit}'
 dossier=. commande= suite= attendu=
 for mot do
@@ -1118,7 +1127,7 @@ for mot do
 done
 if ${condition}; then
   attente=$("$vrai" -C "$dossier" diff --cached --name-only | wc -l)
-  printf '%s %s\\n' "$commande" "$attente" >> '${releveFaux}'
+  printf '%s %s\n' "$commande" "$attente" >> '${releveFaux}'
   ${action}
 fi
 exec "$vrai" "$@"
@@ -1149,7 +1158,7 @@ exec "$vrai" "$@"
     dernierEnregistrement: git(clone, ['rev-parse', '--verify', '--quiet', 'HEAD'], { tolerer: true }).stdout.trim(),
     index: git(clone, ['ls-files']).stdout,
     statut: git(clone, ['status', '--porcelain']).stdout,
-    entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(),
+    entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(parUniteDeCode),
   });
   const jouerLArret = (nom, etat, commandes, nomDuDepot = 'depot') => {
     const dossier = resolve(racine, nom);

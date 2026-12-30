@@ -44,12 +44,16 @@ function referenceExiste(reference) {
   }
 }
 
+/** Le réglage git qui porte la clé de lecture ; vide sans clé (lecture anonyme). */
+function reglageDAutorisation(cle) {
+  if (!cle) return [];
+  const identifiants = globalThis.btoa(`x-access-token:${cle}`);
+  return ['-c', `http.extraheader=Authorization: Basic ${identifiants}`];
+}
+
 /** Le commit récupéré, ou 'absente' (la branche n'existe pas sur le dépôt) | 'injoignable'. */
 function rafraichirDepuisLeDepot() {
-  const cle = env.COLIBRI_CLE_LECTURE_DEPOT;
-  const entete = cle
-    ? ['-c', `http.extraheader=Authorization: Basic ${globalThis.btoa(`x-access-token:${cle}`)}`]
-    : [];
+  const entete = reglageDAutorisation(env.COLIBRI_CLE_LECTURE_DEPOT);
   try {
     // Sans référence de suivi : le commit se lit dans FETCH_HEAD, propre à
     // ce répertoire de travail (une référence partagée peut être élaguée par
