@@ -1059,6 +1059,68 @@ describe("un arrêt sur la branche des images dit que l'enregistrement principal
   });
 });
 
+describe("la commande du message finit le ménage de la branche des images, sur un vrai dépôt (change 027, ticket 04)", () => {
+  interface AmorceRelevee {
+    readonly dernierEnregistrement: string;
+    readonly statut: string;
+    readonly images: Record<string, string> | null;
+    readonly arbresDeTravail: number;
+  }
+  interface AmorceRestee {
+    readonly geste: Geste;
+    readonly refusees: readonly string[];
+    readonly apresLArret: AmorceRelevee;
+    readonly commande: string | null;
+    readonly issueDeLaCommande: Geste | null;
+    readonly apresLaCommande: AmorceRelevee;
+    readonly rejeu: Geste;
+    readonly apresLeRejeu: AmorceRelevee;
+    readonly identites: readonly string[];
+  }
+  const restee = (nom: string): AmorceRestee => {
+    const consigne = lire() as Resultat & { amorceRestee?: Record<string, AmorceRestee> };
+    const releve = consigne.amorceRestee?.[nom];
+    if (releve === undefined) throw new Error(`scénario « ${nom} » du ménage en échec absent de resultat.json`);
+    return releve;
+  };
+
+  it.each([
+    { nom: 'branche', reste: 'la branche', refusees: ['commit', 'branch'], enregistree: true, arbres: 1 },
+    { nom: 'arbre', reste: "l'arbre de travail", refusees: ['commit', 'worktree'], enregistree: false, arbres: 2 },
+    { nom: 'les-deux', reste: "la branche et l'arbre de travail", refusees: ['commit', 'worktree'], enregistree: true, arbres: 2 },
+  ])(
+    "SC-04f — après un arrêt qui laisse $reste, la commande du message lancée telle quelle puis la préparation rejouée amorcent la branche des images",
+    ({ nom, refusees, enregistree, arbres }) => {
+      const releve = restee(nom);
+      const { geste, apresLArret, commande, issueDeLaCommande, apresLaCommande, rejeu, apresLeRejeu, identites } = releve;
+      expect(releve.refusees, 'témoin : le faux git est intervenu sur ces commandes').toEqual(refusees);
+      expect(geste.code).not.toBe(0);
+      expect(apresLArret.dernierEnregistrement, "témoin : l'enregistrement principal est posé").toMatch(/^[0-9a-f]{40}$/);
+      expect(apresLArret.images !== null, 'témoin : la branche des images porte un enregistrement').toBe(enregistree);
+      expect(apresLArret.arbresDeTravail, 'témoin : les arbres que le dépôt connaît').toBe(arbres);
+
+      expect(commande, geste.sortie).not.toBeNull();
+      expect(issueDeLaCommande?.code, issueDeLaCommande?.sortie).toBe(0);
+      expect(apresLaCommande.images).toBeNull();
+      expect(apresLaCommande.arbresDeTravail).toBe(1);
+
+      expect(rejeu.code, rejeu.sortie).toBe(0);
+      expect(rejeu.sortie).toContain('git push origin media');
+      expect(identites.length, 'témoin : le contenu de départ désigne des images').toBeGreaterThan(0);
+      const images = Object.keys(apresLeRejeu.images ?? {});
+      for (const id of identites) {
+        expect(
+          images.some((chemin) => chemin.startsWith(`medias/${id}.`)),
+          `image « ${id} » absente de la branche des images`,
+        ).toBe(true);
+      }
+      expect(apresLeRejeu.dernierEnregistrement).toBe(apresLArret.dernierEnregistrement);
+      expect(apresLeRejeu.statut).toBe('');
+      expect(apresLeRejeu.arbresDeTravail).toBe(1);
+    },
+  );
+});
+
 describe("la commande d'extraction absente du poste est nommée, sur un vrai dépôt (change 027, ticket 03)", () => {
   interface SansTar {
     readonly tarTrouve: boolean;

@@ -24,6 +24,7 @@ import {
   specificationsDExclusion,
   type DecisionDeRemplissage,
   type EtatLaisse,
+  type MenageAFinir,
 } from './depot-du-client.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import { messageDeCommandeIntrouvable, type Executeur, type SortieDeCommande } from './plateforme-de-livraison.ts';
@@ -530,19 +531,57 @@ async function poserLesImages(poste: Poste, arbreDesImages: string, images: stri
 }
 
 /**
+ * Retire l'arbre de travail des images et rend ce qui en reste, `undefined` quand il n'en reste rien. Un code non nul
+ * ne prouve pas qu'il en reste : la liste de git tranche, et une liste illisible compte comme un reste.
+ */
+async function retirerLArbreDesImages(poste: Poste, arbreDesImages: string): Promise<MenageAFinir['arbre']> {
+  const retrait = await git(poste, poste.cible, ['worktree', 'remove', '--force', arbreDesImages]);
+  if (retrait.code === 0) return undefined;
+  const liste = await git(poste, poste.cible, ['worktree', 'list', '--porcelain']);
+  // Seuls le dossier temporaire (nom unique) et le dossier des images sont comparés : git peut résoudre un lien
+  // symbolique placé avant le dossier temporaire.
+  const fin = `/${arbreDesImages.split('/').slice(-2).join('/')}`;
+  const chemin =
+    liste.code === 0
+      ? liste.stdout
+          .split('\n')
+          .filter((ligne) => ligne.startsWith('worktree '))
+          .map((ligne) => ligne.slice('worktree '.length))
+          .find((connu) => connu.endsWith(fin))
+      : arbreDesImages;
+  return chemin === undefined ? undefined : { chemin, raison: raisonDUneCommande('git', retrait), verifie: liste.code === 0 };
+}
+
+/** Retire la branche des images et rend ce qui en reste ; elle n'est tenue pour absente qu'au seul code 1 de git. */
+async function retirerLaBrancheDesImages(poste: Poste): Promise<MenageAFinir['branche']> {
+  const retrait = await git(poste, poste.cible, ['branch', '-D', 'media']);
+  if (retrait.code === 0) return undefined;
+  const lue = await git(poste, poste.cible, ['rev-parse', '--verify', '--quiet', 'refs/heads/media']);
+  if (lue.code === 1 && lue.introuvable !== true) return undefined;
+  return { raison: raisonDUneCommande('git', retrait), verifie: lue.code === 0 };
+}
+
+/** Retire ce qu'une amorce arrêtée a commencé, et rend l'état dans lequel elle laisse le dépôt. */
+async function faireLeMenageDeLAmorce(poste: Poste, arbreDesImages: string): Promise<EtatLaisse> {
+  const arbre = await retirerLArbreDesImages(poste, arbreDesImages);
+  const branche = await retirerLaBrancheDesImages(poste);
+  if (arbre === undefined && branche === undefined) return { etat: 'principal-pose' };
+  return { etat: 'menage-a-finir', cible: poste.cible, arbre, branche };
+}
+
+/**
  * 7. La branche des images, amorcée une seule fois. L'enregistrement principal est déjà posé : un arrêt le dit et
- * ne laisse rien qui empêche de rejouer.
+ * ne promet le rejeu que si rien ne reste de l'amorce.
  */
 async function amorcerLaBrancheDesImages(poste: Poste, temporaire: string, images: string | null): Promise<Etape<null>> {
   if (images === null) return continuer(null);
   const { cible, dire } = poste;
   const arbreDesImages = joindre(temporaire, 'branche-media');
   const posees = await poserLesImages(poste, arbreDesImages, images);
-  await git(poste, cible, ['worktree', 'remove', '--force', arbreDesImages]);
   if (posees.suite === 'arreter') {
-    await git(poste, cible, ['branch', '-D', 'media']);
-    return composerLArret(posees.message, { etat: 'principal-pose' });
+    return composerLArret(posees.message, await faireLeMenageDeLAmorce(poste, arbreDesImages));
   }
+  await git(poste, cible, ['worktree', 'remove', '--force', arbreDesImages]);
   dire('Branche des images posée avec les images du contenu de départ.');
   return continuer(null);
 }
