@@ -7,7 +7,7 @@
  * lues ici aussi, sur leur texte : une forme non reconnue n'est jamais devinée.
  */
 import { cheminPourUnMessage, raisonDUneErreur } from './depot-du-client.ts';
-import { fichierDInstanceNonLu } from './depot-illisible.ts';
+import { constaterSurLeDisque, fichierDInstanceNonLu, type DisqueDuPoste } from './depot-illisible.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import {
   NOM_DE_LA_BASE,
@@ -163,24 +163,46 @@ const ENTREES_REFUSEES = new Map([
   ['Permission denied', "n'est pas accessible (droit d'accès refusé)"],
 ]);
 
+const PAS_DANS_UN_DEPOT =
+  "l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.";
+
+function emplacementInverifiable(emplacement: string, raison: string): string {
+  return `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (${raison}) ; l'inventaire n'a pas été écrit.`;
+}
+
+/**
+ * Le refus d'un emplacement où git n'a vu aucun dépôt. Git répond de même quand le dépôt est là mais ne se lit pas
+ * (arbre de travail ou sous-module dont le dépôt a disparu) : la marque, elle, est restée sur le disque. Un emplacement
+ * disparu depuis la réponse de git n'en porte aucune : c'est le contrôle de l'écriture qui le dit.
+ */
+function refusSelonLeDisque(dossier: string, emplacement: string, disque: DisqueDuPoste, raisonDeGit: string): string | null {
+  const constat = constaterSurLeDisque(dossier, disque);
+  if (constat === 'indecis') return emplacementInverifiable(emplacement, "le disque n'a pas pu être lu");
+  if (constat !== 'marque') return null;
+  return `L'emplacement « ${emplacement} », ou un dossier qui le contient, porte la marque d'un dépôt versionné (« .git » ou « HEAD ») que git n'a pas pu lire (${raisonDeGit}) : ${PAS_DANS_UN_DEPOT}`;
+}
+
 /**
  * Le refus de l'emplacement désigné pour l'inventaire, jugé sur la réponse de git à « ce dossier est-il dans un
- * dépôt versionné ? » ; `null` seulement si git a dit qu'il n'est dans aucun : le doute est un refus.
+ * dépôt versionné ? » ; `null` seulement si git a dit qu'il n'est dans aucun et que le disque n'en porte pas la
+ * marque : le doute est un refus.
  */
-export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande): string | null {
+export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande, disque: DisqueDuPoste): string | null {
   const emplacement = cheminPourUnMessage(dossier);
   if (reponse.introuvable === true) return `${messageDeCommandeIntrouvable('git')} L'inventaire n'a pas été écrit.`;
   if (reponse.code === 0 && reponse.stdout.trim() === 'true') {
-    return `L'emplacement « ${emplacement} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`;
+    return `L'emplacement « ${emplacement} » est dans un dépôt versionné : ${PAS_DANS_UN_DEPOT}`;
   }
   const erreur = reponse.stderr.trim();
   const entreeRefusee = erreur.includes('cannot change to ');
   // La raison est lue après le dernier « : » : le chemin, cité avant elle, peut porter n'importe quels mots.
   const constat = entreeRefusee ? ENTREES_REFUSEES.get(erreur.slice(erreur.lastIndexOf(': ') + 2)) : undefined;
   if (constat !== undefined) return `L'emplacement « ${emplacement} » ${constat} ; l'inventaire n'a pas été écrit.`;
-  if (!entreeRefusee && reponse.code !== 0 && /not a git repository/i.test(erreur)) return null;
   const raison = raisonDUneErreur(erreur) || 'réponse inattendue';
-  return `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${raison}) ; l'inventaire n'a pas été écrit.`;
+  if (!entreeRefusee && reponse.code !== 0 && /not a git repository/i.test(erreur)) {
+    return refusSelonLeDisque(dossier, emplacement, disque, raison);
+  }
+  return emplacementInverifiable(emplacement, `git : ${raison}`);
 }
 
 /** Une réponse JSON ; `undefined`, qu'aucun JSON ne rend, si le texte n'en est pas. */

@@ -3,6 +3,7 @@
  * hors de tout dépôt et pour un dépôt qu'il refuse ou ne sait pas lire (propriétaire douteux,
  * configuration abîmée), et son texte peut être traduit : « pas un dépôt versionné » n'est dit que si le
  * disque ne porte aucune marque d'un dépôt ; sinon la raison donnée par git est rendue telle quelle.
+ * La même recherche des marques juge l'emplacement où `inventaire` doit écrire.
  */
 import { cheminPourUnMessage, raisonDUneCommande, raisonDUneErreur } from './depot-du-client.ts';
 import type { Executeur, SortieDeCommande } from './plateforme-de-livraison.ts';
@@ -31,9 +32,11 @@ function porteUneMarque(cheminReel: string, disque: DisqueDuPoste): boolean {
   return true;
 }
 
-type ConstatDuDisque = 'absent' | 'sans-marque' | 'indecis';
+/** `indecis` : le disque n'a pas pu répondre. */
+type ConstatDuDisque = 'absent' | 'sans-marque' | 'marque' | 'indecis';
 
-function constaterSurLeDisque(depot: string, disque: DisqueDuPoste): ConstatDuDisque {
+/** Ce que le disque dit d'un chemin : absent, sans aucune marque d'un dépôt, ou marqué (lui ou l'un de ses parents). */
+export function constaterSurLeDisque(depot: string, disque: DisqueDuPoste): ConstatDuDisque {
   let cheminReel: string;
   try {
     cheminReel = disque.cheminReel(depot);
@@ -41,7 +44,7 @@ function constaterSurLeDisque(depot: string, disque: DisqueDuPoste): ConstatDuDi
     return estUneAbsence(erreur) ? 'absent' : 'indecis';
   }
   try {
-    return porteUneMarque(cheminReel, disque) ? 'indecis' : 'sans-marque';
+    return porteUneMarque(cheminReel, disque) ? 'marque' : 'sans-marque';
   } catch {
     return 'indecis';
   }

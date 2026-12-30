@@ -1424,6 +1424,12 @@ function jouerLesGestesAuPoste() {
   // La marque n'est visible qu'en suivant le lien : le chemin tapé, lui, n'en porte aucune.
   creer('git-perdu/sous-dossier');
   symlinkSync('git-perdu/sous-dossier', resolve(dossier, 'lien'));
+  // L'arbre de travail et le sous-module dont le dépôt a disparu : git les dit hors de tout dépôt.
+  depot('disparu');
+  git(resolve(dossier, 'disparu'), ['worktree', 'add', '--quiet', '-b', 'second', resolve(dossier, 'arbre-orphelin')]);
+  rmSync(resolve(dossier, 'disparu'), { recursive: true });
+  writeFileSync(resolve(creer('sous-module-orphelin'), '.git'), 'gitdir: ../.git/modules/disparu\n');
+  creer('sous-module-orphelin/sous-dossier');
   creer('ferme');
   depot('sain');
   depot('sans-instance');
@@ -1450,8 +1456,9 @@ function jouerLesGestesAuPoste() {
     base: consigner(sansInstanceLisible, (chemin) => jouer('base', chemin)),
     semer: consigner(sansInstanceLisible, (chemin) => jouer('semer', chemin, 'client@colibri.invalid')),
     // L'emplacement est jugé avant le dépôt, qui n'a pas d'`instance.json` : rien ne part vers la plateforme.
-    emplacementDeLInventaire: consigner(['vide', 'absent', 'fichier', 'sain', ...siUnDroitSeRefuse('ferme')], (chemin) =>
-      jouer('inventaire', 'sans-instance', 'client@colibri.invalid', '--sortie', chemin),
+    emplacementDeLInventaire: consigner(
+      ['vide', 'absent', 'fichier', 'sain', 'arbre-orphelin', 'sous-module-orphelin', 'sous-module-orphelin/sous-dossier', ...siUnDroitSeRefuse('ferme')],
+      (chemin) => jouer('inventaire', 'sans-instance', 'client@colibri.invalid', '--sortie', chemin),
     ),
   };
 }

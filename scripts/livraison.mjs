@@ -219,7 +219,8 @@ function lireLesOptionsDeLInventaire(argv, sortie) {
 
 /**
  * Geste `inventaire` en ligne de commande. L'emplacement est jugé avant toute lecture vers la plateforme : une
- * seule question à git, le dossier passé en argument distinct (jamais interpolé dans une commande de shell).
+ * seule question à git, le dossier passé en argument distinct (jamais interpolé dans une commande de shell). Si git ne
+ * voit aucun dépôt, le disque du poste (ou `acces.disque`) dit s'il en porte la marque.
  */
 async function jouerLInventaire(argv, acces, sortie) {
   const options = lireLesOptionsDeLInventaire(argv, sortie);
@@ -227,7 +228,7 @@ async function jouerLInventaire(argv, acces, sortie) {
   const { depot, adresse, dossier } = options;
   if (typeof acces.executer !== 'function') throw new TypeError('accès : « executer » requis');
   const question = await acces.executer('git', ['-C', dossier, 'rev-parse', '--is-inside-work-tree'], { LC_ALL: 'C' });
-  const refus = refusDeLEmplacement(dossier, question);
+  const refus = refusDeLEmplacement(dossier, question, acces.disque ?? DISQUE_DU_POSTE);
   if (refus !== null) {
     sortie.error(refus);
     return 1;
