@@ -3,7 +3,8 @@
  * des clés et liaisons que le produit lit, confrontée à ce que la plateforme
  * observe. Fonction pure (liste + observations -> texte). Aucun champ de
  * valeur : seuls des noms entrent ici, jamais ce que ces noms désignent.
- * L'emplacement où l'écrire est jugé ici aussi, sur la réponse de git.
+ * Les réponses de la plateforme et celle de git sur l'emplacement où écrire sont
+ * lues ici aussi, sur leur texte : une forme non reconnue n'est jamais devinée.
  */
 import { cheminPourUnMessage, raisonDUneErreur } from './depot-du-client.ts';
 import { messageDeCommandeIntrouvable, type SortieDeCommande } from './plateforme-de-livraison.ts';
@@ -164,4 +165,65 @@ export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande):
   if (reponse.code !== 0 && /not a git repository/i.test(reponse.stderr)) return null;
   const raison = raisonDUneErreur(reponse.stderr.trim()) || 'réponse inattendue';
   return `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${raison}) ; l'inventaire n'a pas été écrit.`;
+}
+
+/** Une réponse JSON ; `undefined`, qu'aucun JSON ne rend, si le texte n'en est pas. */
+function lireLeJson(texte: string): unknown {
+  try {
+    return JSON.parse(texte);
+  } catch {
+    return undefined;
+  }
+}
+
+function estUnObjet(valeur: unknown): valeur is Record<string, unknown> {
+  return typeof valeur === 'object' && valeur !== null;
+}
+
+/** La liste d'une réponse, nue ou sous `result` ; `null` si elle n'en porte pas ou si la plateforme dit un échec. */
+function listeDeLaReponse(brut: unknown): unknown[] | null {
+  if (Array.isArray(brut)) return brut as unknown[];
+  if (!estUnObjet(brut) || brut.success === false) return null;
+  return Array.isArray(brut.result) ? brut.result : null;
+}
+
+/** Le premier texte trouvé dans l'élément, clé après clé (`user.email` descend d'un niveau) ; `null` si aucune n'en porte. */
+function nomDeLElement(element: Record<string, unknown>, cles: readonly string[]): string | null {
+  for (const cle of cles) {
+    const valeur = cle.split('.').reduce<unknown>((objet, nom) => (estUnObjet(objet) ? objet[nom] : undefined), element);
+    if (typeof valeur === 'string') return valeur;
+  }
+  return null;
+}
+
+/**
+ * Les noms d'une réponse de la plateforme ; `null` si la réponse est illisible ou si un de ses objets n'a pas de
+ * nom sous les clés désignées.
+ */
+export function nomsDeLaReponse(texte: string, cles: readonly string[]): string[] | null {
+  const liste = listeDeLaReponse(lireLeJson(texte));
+  if (liste === null) return null;
+  const noms: string[] = [];
+  for (const element of liste) {
+    if (typeof element === 'string') noms.push(element);
+    if (!estUnObjet(element)) continue;
+    const nom = nomDeLElement(element, cles);
+    if (nom === null) return null;
+    noms.push(nom);
+  }
+  return noms;
+}
+
+/** Horaires (cron) d'une réponse de la plateforme ; `null` si la forme n'est pas reconnue. */
+export function horairesDeLaReponse(texte: string): string[] | null {
+  const brut = lireLeJson(texte);
+  if (!estUnObjet(brut) || brut.success !== true || !estUnObjet(brut.result)) return null;
+  const { schedules } = brut.result;
+  if (!Array.isArray(schedules)) return null;
+  const crons: string[] = [];
+  for (const horaire of schedules as unknown[]) {
+    if (!estUnObjet(horaire) || typeof horaire.cron !== 'string' || horaire.cron === '') return null;
+    crons.push(horaire.cron);
+  }
+  return crons;
 }

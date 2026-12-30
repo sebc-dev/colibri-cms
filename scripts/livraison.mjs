@@ -14,7 +14,7 @@ import { cheminPourUnMessage, raisonDUneErreur } from '../src/platform/instance/
 import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
-import { ENTREES_DECLAREES, composerLInventaire, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
+import { ENTREES_DECLAREES, composerLInventaire, horairesDeLaReponse, nomsDeLaReponse, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
 import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
@@ -71,55 +71,6 @@ export async function semer(depot, adresse, acces, sortie) {
   const r = await semerLaPremiereAdresse(depot, adresse, lire, executer);
   (r.code === 0 ? sortie?.log : sortie?.error)?.(r.message);
   return r;
-}
-
-/** Lit une sortie JSON de commande : liste de noms, ou `null` si la lecture est illisible. */
-function nomsDe(stdout, cles) {
-  let brut;
-  try {
-    brut = JSON.parse(stdout);
-  } catch {
-    return null;
-  }
-  if (brut && typeof brut === 'object' && !Array.isArray(brut) && brut.success === false) return null;
-  const liste = Array.isArray(brut) ? brut : Array.isArray(brut?.result) ? brut.result : null;
-  if (liste === null) return null;
-  const noms = [];
-  for (const item of liste) {
-    if (typeof item === 'string') noms.push(item);
-    else if (item && typeof item === 'object') {
-      let trouve = false;
-      for (const cle of cles) {
-        const v = cle.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), item);
-        if (typeof v === 'string') {
-          noms.push(v);
-          trouve = true;
-          break;
-        }
-      }
-      if (!trouve) return null;
-    }
-  }
-  return noms;
-}
-
-/** Horaires (cron) d'une réponse de la plateforme ; `null` si la forme n'est pas reconnue. */
-function horairesDe(resultat) {
-  let brut;
-  try {
-    brut = JSON.parse(resultat.stdout);
-  } catch {
-    return null;
-  }
-  if (typeof brut !== 'object' || brut === null || brut.success !== true) return null;
-  const horaires = brut.result?.schedules;
-  if (!Array.isArray(horaires)) return null;
-  const crons = [];
-  for (const h of horaires) {
-    if (typeof h !== 'object' || h === null || typeof h.cron !== 'string' || h.cron === '') return null;
-    crons.push(h.cron);
-  }
-  return crons;
 }
 
 /**
@@ -188,7 +139,7 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
   }
   const listes = [];
   for (const [nom, resultat, cles] of lectures) {
-    const liste = resultat.code !== 0 ? null : nomsDe(resultat.stdout, cles);
+    const liste = resultat.code !== 0 ? null : nomsDeLaReponse(resultat.stdout, cles);
     if (liste === null) {
       sortie?.error(
         `La lecture « ${nom} » a échoué ou est illisible ; vérifier la connexion ou la clé d'accès. L'inventaire n'a pas été écrit.`,
@@ -197,7 +148,7 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
     }
     listes.push(liste);
   }
-  const nomsHoraires = horairesDe(horaires);
+  const nomsHoraires = horairesDeLaReponse(horaires.stdout);
   if (horaires.code !== 0 || nomsHoraires === null) {
     sortie?.error(
       "La lecture « déclencheur hebdomadaire » a échoué ou est illisible ; vérifier la connexion ou la clé d'accès. L'inventaire n'a pas été écrit.",
