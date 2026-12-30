@@ -913,6 +913,11 @@ describe("un arrêt pendant l'écriture remet le vrai dépôt dans son état d'a
     readonly enregistrementPrepare: Arret;
     readonly enregistrementVide: Arret;
     readonly remise: Record<'reprise' | 'nettoyage' | 'vidage', RemiseEchouee>;
+    readonly verrou?: {
+      readonly geste: Geste;
+      readonly designees: Arret['designees'];
+      readonly remiseRejouee: { readonly code: number | null; readonly raison: string };
+    };
   }
   const VIDE: EtatReleve = { fichiers: null, dernierEnregistrement: '', index: '', statut: '', entreesALaRacine: [] };
   const arrets = (): Arrets => {
@@ -987,6 +992,22 @@ describe("un arrêt pendant l'écriture remet le vrai dépôt dans son état d'a
       expect(apresLeSecours).toEqual(avant);
     },
   );
+
+  it("SC-02a — vrai dépôt, la remise en état bute sur un index verrouillé : le message porte la raison de git en entier", () => {
+    const { verrou } = arrets();
+    if (verrou === undefined) throw new Error("essai de l'index verrouillé absent de resultat.json");
+    const { geste, designees, remiseRejouee } = verrou;
+    expect(designees.map((d) => d.commande), 'témoin : le faux git a refusé le seul enregistrement').toEqual(['commit']);
+    expect(remiseRejouee.code, 'témoin : le verrou arrête la remise en état').not.toBe(0);
+    expect(remiseRejouee.raison).toContain('index.lock');
+    expect(remiseRejouee.raison.length, 'témoin : la raison dépasse la borne des autres refus').toBeGreaterThan(64);
+
+    expect(geste.code).not.toBe(0);
+    expect(geste.sortie).toContain('git commit a échoué');
+    expect(geste.sortie).toContain('commande refusée par le banc');
+    expect(geste.sortie).toMatch(/resté modifié/i);
+    expect(geste.sortie).toContain(remiseRejouee.raison);
+  });
 });
 
 describe("un arrêt sur la branche des images dit que l'enregistrement principal est fait, sur un vrai dépôt (change 026, ticket 04)", () => {

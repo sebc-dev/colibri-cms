@@ -576,6 +576,79 @@ describe("un arrêt pendant l'écriture remet le dépôt dans son état d'avant"
   });
 });
 
+/** Chemin de dépôt de 244 caractères : la raison de l'index verrouillé y fait 300 caractères, la borne retenue. */
+const CHEMIN_LONG = `/home/client/${"a".repeat(231)}`;
+const RAISON_DE_L_INDEX = `fatal: Unable to create '${CHEMIN_LONG}/.git/index.lock': File exists.`;
+const VERROU = echouee(128, `${RAISON_DE_L_INDEX}\n\nAnother git process seems to be running in this repository.\n`);
+
+const SECOURS_DU_DEPOT_PREPARE = `git -C ${CIBLE} ${RESTAURATION} && git -C ${CIBLE} ${NETTOYAGE}`;
+const SECOURS_DU_DEPOT_VIDE = `git -C ${CIBLE} ${VIDAGE_DE_L_INDEX} && git -C ${CIBLE} clean -ffdx`;
+
+/** La raison de la remise en état se lit après l'état du dépôt et avant la commande de secours, qui ne change pas. */
+function attendreLaRaisonAvantLeSecours(message: string, raison: string, secours: string) {
+  const [avantLeSecours = ""] = message.split("lancez : ");
+  const apresLEtat = avantLeSecours.slice(avantLeSecours.search(RESTE_MODIFIE));
+  expect(avantLeSecours).toMatch(RESTE_MODIFIE);
+  expect(apresLEtat).toContain(raison);
+  expect(message.endsWith(`lancez : ${secours}`), message).toBe(true);
+}
+
+/** Les deux formes de la remise en état, et chacune des commandes qu'elles lancent. */
+const COMMANDES_DE_LA_REMISE: [string, string, Record<string, SortieDeCommande>, string][] = [
+  ["dépôt déjà préparé", RESTAURATION, { ...REJEU_A_ENREGISTRER, [REJEU]: ECHEC }, SECOURS_DU_DEPOT_PREPARE],
+  ["dépôt déjà préparé", NETTOYAGE, { ...REJEU_A_ENREGISTRER, [REJEU]: ECHEC }, SECOURS_DU_DEPOT_PREPARE],
+  ["dépôt vide", VIDAGE_DE_L_INDEX, { [PREMIER]: ECHEC }, SECOURS_DU_DEPOT_VIDE],
+];
+
+describe("une remise en état qui échoue dit pourquoi (change 027, ticket 02)", () => {
+  it.each(COMMANDES_DE_LA_REMISE)(
+    "SC-02a — %s, « git %s » échoue en donnant sa raison : les deux raisons, entières même sur un chemin long",
+    async (_etat, commande, reponses, secours) => {
+      const issue = await jouer({ reponses: { ...reponses, [commande]: VERROU } });
+
+      expect(RAISON_DE_L_INDEX, "témoin : la raison est à la borne").toHaveLength(300);
+      expect(issue.erreurs).toHaveLength(1);
+      expect(issue.erreurs[0]).toContain("git commit a échoué");
+      expect(issue.erreurs[0]).toContain("fatal: index verrouillé");
+      attendreLaRaisonAvantLeSecours(issue.erreurs[0] ?? "", RAISON_DE_L_INDEX, secours);
+      expect(issue.erreurs[0], "seule la première ligne de l'erreur est citée").not.toContain("Another git process");
+    },
+  );
+
+  it("SC-02a — la commande de la remise en état est introuvable : elle est dite comme telle, après l'échec de l'enregistrement", async () => {
+    const issue = await jouer({ reponses: { ...REJEU_A_ENREGISTRER, [REJEU]: ECHEC, [RESTAURATION]: absente } });
+
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toContain("fatal: index verrouillé");
+    attendreLaRaisonAvantLeSecours(issue.erreurs[0] ?? "", "introuvable", SECOURS_DU_DEPOT_PREPARE);
+  });
+
+  it("SC-02b — dépôt vide, le retrait d'un fichier écrit est refusé : resté modifié, avec la raison du refus et la commande", async () => {
+    const issue = await jouer({ reponses: { [PREMIER]: ECHEC }, saboter: retraitRefuseApresLaCopie });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toContain("git commit a échoué");
+    attendreLaRaisonAvantLeSecours(issue.erreurs[0] ?? "", "EACCES : retrait refusé", SECOURS_DU_DEPOT_VIDE);
+  });
+
+  const MUETTES: [string, string][] = [
+    ["aucune sortie d'erreur", ""],
+    ["une ligne vide", "\n"],
+  ];
+
+  it.each(COMMANDES_DE_LA_REMISE.flatMap((cas) => MUETTES.map((muette) => [...cas, ...muette] as const)))(
+    "SC-02c — %s, « git %s » échoue sans rien dire (%#) : resté modifié, la commande, aucune raison vide",
+    async (_etat, commande, reponses, secours, _sortie, stderr) => {
+      const issue = await jouer({ reponses: { ...reponses, [commande]: echouee(128, stderr) } });
+
+      expect(issue.erreurs).toEqual([
+        `git commit a échoué dans ${CIBLE} : fatal: index verrouillé. Le dépôt est resté modifié. Pour le remettre dans son état d'avant, lancez : ${secours}`,
+      ]);
+    },
+  );
+});
+
 const CREATION = `worktree add --quiet --orphan -b media ${ARBRE_DES_IMAGES}`;
 const RETRAIT_DE_L_ARBRE = `worktree remove --force ${ARBRE_DES_IMAGES}`;
 const RETRAIT_DE_LA_BRANCHE = "branch -D media";

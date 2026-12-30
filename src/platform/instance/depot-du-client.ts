@@ -117,14 +117,28 @@ export function lireLeNomDeVersion(texte: string): string | null {
 }
 
 /** Rend un contenu non maîtrisé sans danger dans un message : caractères de contrôle remplacés, longueur bornée. */
-export function neutraliserPourUnMessage(texte: string): string {
+export function neutraliserPourUnMessage(texte: string, borne = 64): string {
   let propre = '';
   for (const caractere of texte) {
     const code = caractere.codePointAt(0) ?? 0;
     const controle = code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
     propre += controle ? '?' : caractere;
   }
-  return propre.length > 64 ? `${propre.slice(0, 64)}…` : propre;
+  return propre.length > borne ? `${propre.slice(0, borne)}…` : propre;
+}
+
+/** Borne d'une raison d'échec : celle d'un index verrouillé reste entière jusqu'à un chemin de dépôt de 244 caractères. */
+const BORNE_D_UNE_RAISON = 300;
+
+/** La raison que porte le texte d'une erreur : sa première ligne, sans danger dans un message ; vide s'il ne dit rien. */
+export function raisonDUneErreur(texte: string): string {
+  return neutraliserPourUnMessage((texte.split('\n')[0] ?? '').trim(), BORNE_D_UNE_RAISON);
+}
+
+/** La raison de l'échec d'une commande ; une commande absente du poste est dite comme telle. */
+export function raisonDUneCommande(commande: string, sortie: { readonly stderr: string; readonly introuvable?: boolean }): string {
+  if (sortie.introuvable === true) return `la commande « ${commande} » est introuvable sur ce poste`;
+  return raisonDUneErreur(sortie.stderr);
 }
 
 export type TeteDeLOrigine =
@@ -151,7 +165,7 @@ export type EtatLaisse =
   | { readonly etat: 'non-modifie' }
   | { readonly etat: 'remis' }
   | { readonly etat: 'principal-pose' }
-  | { readonly etat: 'reste-modifie'; readonly cible: string; readonly aDejaUnCommit: boolean };
+  | { readonly etat: 'reste-modifie'; readonly cible: string; readonly aDejaUnCommit: boolean; readonly raison?: string };
 
 /** Un chemin tel qu'on peut le coller dans une commande : entre apostrophes dès qu'il n'est pas sans surprise. */
 function cheminPourUneCommande(chemin: string): string {
@@ -169,5 +183,6 @@ export function direLEtatDuDepot(laisse: EtatLaisse): string {
   const remede = laisse.aDejaUnCommit
     ? `lancez : git -C ${cible} reset --hard HEAD && git -C ${cible} clean -fd`
     : `lancez : git -C ${cible} read-tree --empty && git -C ${cible} clean -ffdx`;
-  return `Le dépôt est resté modifié. Pour le remettre dans son état d'avant, ${remede}`;
+  const raison = laisse.raison ? ` (${laisse.raison})` : '';
+  return `Le dépôt est resté modifié${raison}. Pour le remettre dans son état d'avant, ${remede}`;
 }

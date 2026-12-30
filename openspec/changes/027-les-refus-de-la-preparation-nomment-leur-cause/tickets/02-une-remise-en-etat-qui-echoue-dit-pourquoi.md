@@ -41,6 +41,6 @@ changent pas. La commande de secours. Les arrêts sur la branche des images (tic
 
 ## Critères
 
-- [ ] Quand l'enregistrement des fichiers écrits échoue, puis qu'une commande de la remise en état échoue en donnant sa raison, le message porte la raison de l'échec de l'enregistrement et celle de l'échec de la remise en état ; la raison reste lisible en entier quand elle nomme un fichier du dépôt dont le chemin est long   (SC-02a)
-- [ ] Quand l'enregistrement des fichiers écrits échoue sur un dépôt qui était vide, puis que le retrait d'un fichier écrit est refusé, le message dit que le dépôt est resté modifié, porte la raison du refus, et donne la commande qui remet le dépôt dans son état d'avant   (SC-02b)
-- [ ] Quand l'enregistrement des fichiers écrits échoue, puis qu'une commande de la remise en état échoue sans rien dire, le message dit que le dépôt est resté modifié et donne la commande qui le remet, sans annoncer de raison vide   (SC-02c)
+- [x] Quand l'enregistrement des fichiers écrits échoue, puis qu'une commande de la remise en état échoue en donnant sa raison, le message porte la raison de l'échec de l'enregistrement et celle de l'échec de la remise en état ; la raison reste lisible en entier quand elle nomme un fichier du dépôt dont le chemin est long   (SC-02a)
+- [x] Quand l'enregistrement des fichiers écrits échoue sur un dépôt qui était vide, puis que le retrait d'un fichier écrit est refusé, le message dit que le dépôt est resté modifié, porte la raison du refus, et donne la commande qui remet le dépôt dans son état d'avant   (SC-02b)
+- [x] Quand l'enregistrement des fichiers écrits échoue, puis qu'une commande de la remise en état échoue sans rien dire, le message dit que le dépôt est resté modifié et donne la commande qui le remet, sans annoncer de raison vide   (SC-02c)
