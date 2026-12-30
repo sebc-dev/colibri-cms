@@ -4,12 +4,13 @@
  * sous src/platform/instance/ ; ici, seuls les accès fichiers, reçus en
  * paramètre. Le geste `controler <dépôt>` ne fait aucune écriture.
  */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync as lireSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync as lireSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique, decouperLHistorique, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
+import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
@@ -17,8 +18,8 @@ import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-insta
 import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
- * Geste `controler <dépôt>` : juge le dépôt sans rien écrire. Une commande absente du poste arrête le
- * geste, qui la nomme : le dépôt n'est alors pas jugé.
+ * Geste `controler <dépôt>` : juge le dépôt sans rien écrire. Une commande absente du poste, ou un
+ * dossier qui n'est pas un dépôt lisible, arrête le geste, qui le dit : le dépôt n'est alors pas jugé.
  * @param {string} depot chemin du dépôt contrôlé
  * @param {Record<string, (...args: string[]) => unknown>} acces accès fichiers reçus en paramètre (seul « lire » est utilisé)
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
@@ -27,17 +28,30 @@ export async function controler(depot, acces, sortie, proscrits = []) {
   try {
     return await jugerLeDepot(depot, acces, sortie, proscrits);
   } catch (erreur) {
-    if (!(erreur instanceof CommandeIntrouvable)) throw erreur;
+    if (!(erreur instanceof CommandeIntrouvable || erreur instanceof DepotIllisible)) throw erreur;
     sortie?.error(`${erreur.message} Rien n'a été écrit.`);
     return { code: 1, refus: [] };
   }
 }
 
-/** Le jugement du dépôt ; lève `CommandeIntrouvable` quand une lecture n'a pas pu lancer sa commande. */
+/** Juge `instance.json` ; s'il ne se lit pas, le dossier désigné est mis en cause avant le fichier. */
+async function jugerLeFichierDInstance(depot, acces) {
+  try {
+    return await controlerLeDepot(depot, acces.lire);
+  } catch (erreur) {
+    await acces.exigerUnDepot?.(depot);
+    throw erreur;
+  }
+}
+
+/**
+ * Le jugement du dépôt ; lève `CommandeIntrouvable` quand une lecture n'a pas pu lancer sa commande, et
+ * `DepotIllisible` quand le dossier désigné n'est pas un dépôt lisible.
+ */
 async function jugerLeDepot(depot, acces, sortie, proscrits) {
   const lire = acces.lire;
   if (typeof lire !== 'function') throw new TypeError('accès fichiers : « lire » manquant');
-  const refus = await controlerLeDepot(depot, lire);
+  const refus = await jugerLeFichierDInstance(depot, acces);
   // Fichiers versionnés : listés par l'accès « lister » (git ls-files), lus un à un ; aucune écriture.
   const fichiersCourants = [];
   if (typeof acces.lister === 'function') {
@@ -417,25 +431,44 @@ export async function principal(argv, acces, sortie) {
   return (await controler(depot, acces, sortie, proscrits)).code;
 }
 
+/** Le disque du poste ; `existe` ne suit pas les liens et lève quand il ne peut pas répondre. */
+const DISQUE_DU_POSTE = {
+  cheminReel: (chemin) => realpathSync(chemin),
+  existe: (chemin) => {
+    try {
+      lstatSync(chemin);
+      return true;
+    } catch (erreur) {
+      if (estUneAbsence(erreur)) return false;
+      throw erreur;
+    }
+  },
+};
+
 /**
  * Lectures du dépôt contrôlé par le geste `controler` : fichiers suivis, historique, anciennes versions.
  * Les deux lanceurs sont reçus en paramètre ; `executerEnFlux` rend les octets de la sortie en morceaux.
- * Une commande absente du poste lève `CommandeIntrouvable`, quelle que soit la lecture.
+ * Une commande absente du poste lève `CommandeIntrouvable`, quelle que soit la lecture. Le disque n'est
+ * interrogé que pour expliquer un dossier que git ne lit pas.
  */
-export function lecturesDuDepot(executer, executerEnFlux) {
+export function lecturesDuDepot(executer, executerEnFlux, disque = DISQUE_DU_POSTE) {
   const lancer = signalerLesCommandesAbsentes(executer);
   const lancerLeFlux = signalerLesCommandesAbsentes(executerEnFlux);
   return {
-    lister: (depot) => listerLesVersionnes(depot, lancer),
+    exigerUnDepot: (depot) => exigerUnDepot(depot, lancer, disque),
+    lister: (depot) => listerLesVersionnes(depot, lancer, disque),
     historique: (depot) => lireLHistorique(depot, lancer),
     anciennesVersions: (depot) => lireLesAnciennesVersions(depot, lancer, lancerLeFlux),
   };
 }
 
 /** Fichiers versionnés du dépôt contrôlé (`git ls-files`), sans rien modifier. */
-async function listerLesVersionnes(depot, executer) {
+async function listerLesVersionnes(depot, executer, disque) {
   const r = await executer('git', ['-C', depot, 'ls-files', '-z'], {});
-  if (r.code !== 0) throw new Error('git ls-files a échoué dans le dépôt contrôlé');
+  if (r.code !== 0) {
+    await exigerUnDepot(depot, executer, disque);
+    throw depotNonLu(depot, r);
+  }
   return r.stdout.split('\0').filter((c) => c !== '');
 }
 
