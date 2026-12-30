@@ -480,24 +480,37 @@ async function ecrireDansLeDepot(poste: Poste, arbre: string, contenu: DecisionD
   return continuer(null);
 }
 
-/** 7. La branche des images, amorcée une seule fois. */
-async function amorcerLaBrancheDesImages(poste: Poste, temporaire: string, images: string | null): Promise<Etape<null>> {
-  if (images === null) return continuer(null);
-  const { cible, fichiers, dire } = poste;
-  const arbreDesImages = joindre(temporaire, 'branche-media');
+/** Crée la branche des images dans son arbre de travail, y copie les images, les ajoute et les enregistre. */
+async function poserLesImages(poste: Poste, arbreDesImages: string, images: string): Promise<Etape<null>> {
+  const { cible, fichiers } = poste;
   const ajoutee = await git(poste, cible, ['worktree', 'add', '--quiet', '--orphan', '-b', 'media', arbreDesImages]);
   if (ajoutee.code !== 0) return arreter(`La branche des images n'a pas pu être créée : ${ajoutee.stderr.trim()}`);
   const avecImages = fichiers.existe(joindre(images, 'medias'));
-  if (avecImages) fichiers.copier(joindre(images, 'medias'), joindre(arbreDesImages, 'medias'));
-  const ajoutImages = await git(poste, arbreDesImages, ['add', '--all']);
-  if (ajoutImages.code !== 0) {
-    await git(poste, cible, ['worktree', 'remove', '--force', arbreDesImages]);
-    await git(poste, cible, ['branch', '-D', 'media']);
-    return arreter(`Les images de départ n'ont pas pu être ajoutées à la branche des images : ${ajoutImages.stderr.trim()}. Le commit principal est fait ; rejouer la même commande amorcera la branche des images.`);
-  }
+  const copie = tenter('La copie des images de départ dans la branche des images', () => {
+    if (avecImages) fichiers.copier(joindre(images, 'medias'), joindre(arbreDesImages, 'medias'));
+  });
+  if (copie.suite === 'arreter') return copie;
+  const ajout = await git(poste, arbreDesImages, ['add', '--all']);
+  if (ajout.code !== 0) return arreter(`Les images de départ n'ont pas pu être ajoutées à la branche des images : ${ajout.stderr.trim()}`);
   const posee = await enregistrer(poste, arbreDesImages, 'livraison : images de départ', ...(avecImages ? [] : ['--allow-empty']));
-  await git(poste, cible, ['worktree', 'remove', '--force', arbreDesImages]);
   if (posee.code !== 0) return arreter(`git commit a échoué sur la branche des images : ${posee.stderr.trim()}`);
+  return continuer(null);
+}
+
+/**
+ * 7. La branche des images, amorcée une seule fois. L'enregistrement principal est déjà posé : un arrêt le dit et
+ * ne laisse rien qui empêche de rejouer.
+ */
+async function amorcerLaBrancheDesImages(poste: Poste, temporaire: string, images: string | null): Promise<Etape<null>> {
+  if (images === null) return continuer(null);
+  const { cible, dire } = poste;
+  const arbreDesImages = joindre(temporaire, 'branche-media');
+  const posees = await poserLesImages(poste, arbreDesImages, images);
+  await git(poste, cible, ['worktree', 'remove', '--force', arbreDesImages]);
+  if (posees.suite === 'arreter') {
+    await git(poste, cible, ['branch', '-D', 'media']);
+    return composerLArret(posees.message, { etat: 'principal-pose' });
+  }
   dire('Branche des images posée avec les images du contenu de départ.');
   return continuer(null);
 }

@@ -44,4 +44,4 @@ l'écriture (ticket 02).
 
 ## Critères
 
-- [ ] Une fois l'enregistrement principal posé, quand l'amorce de la branche des images échoue — à sa création, à la copie des images, à leur ajout ou à son enregistrement —, le message dit que l'enregistrement principal est fait et que rejouer la même commande amorcera la branche des images ; rejouer la même commande amorce la branche des images sans toucher à l'enregistrement principal   (SC-04a)
+- [x] Une fois l'enregistrement principal posé, quand l'amorce de la branche des images échoue — à sa création, à la copie des images, à leur ajout ou à son enregistrement —, le message dit que l'enregistrement principal est fait et que rejouer la même commande amorcera la branche des images ; rejouer la même commande amorce la branche des images sans toucher à l'enregistrement principal   (SC-04a)

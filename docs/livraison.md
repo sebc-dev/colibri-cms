@@ -254,12 +254,17 @@ git -C <dépôt> push -u origin HEAD:main
 
   Le clone de travail ne porte rien d'autre que ce que `depot` y a posé : le reprendre ne perd rien.
   Rejouer ensuite `controler`, puis l'envoi.
-- **`depot` s'arrête pendant qu'il écrit** (copie des fichiers préparés ou enregistrement en échec) :
+- **`depot` s'arrête pendant qu'il écrit** (copie ou enregistrement des fichiers préparés en échec) :
   il remet le dépôt dans son état d'avant (mêmes fichiers suivis, même dernier enregistrement, rien en
   attente ; un dépôt vide redevient vide) et le dit. Corriger la cause nommée, puis rejouer la même
   commande. Les fichiers que git ignore dans le clone ne sont pas rendus.
   Si la remise en état échoue elle aussi, le message dit que le dépôt est **resté modifié** et donne
   la commande qui le remet : la jouer avant de rejouer `depot`.
+- **`depot` s'arrête sur la branche des images** (création, copie des images, ajout ou enregistrement
+  en échec), ce qui n'arrive que si le dépôt n'a pas encore cette branche, donc surtout à la première
+  livraison : l'enregistrement principal est fait et n'est pas défait, la branche des images n'est pas
+  posée, et le message le dit. Ne rien envoyer : corriger la cause nommée, puis rejouer la même
+  commande, qui amorce la branche des images sans toucher à l'enregistrement principal.
 - **Version antérieure à celle que le dépôt porte** : `depot` la refuse et le dépôt est intact. Rien à
   faire : choisir une version qui suit celle du dépôt, ou ne pas passer, et aller directement à P5.
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige

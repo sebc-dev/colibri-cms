@@ -150,6 +150,7 @@ export function jugerLaTeteDeLOrigine(sortie: string, tete: string): TeteDeLOrig
 export type EtatLaisse =
   | { readonly etat: 'non-modifie' }
   | { readonly etat: 'remis' }
+  | { readonly etat: 'principal-pose' }
   | { readonly etat: 'reste-modifie'; readonly cible: string; readonly aDejaUnCommit: boolean };
 
 /** Un chemin tel qu'on peut le coller dans une commande : entre apostrophes dès qu'il n'est pas sans surprise. */
@@ -163,6 +164,7 @@ function cheminPourUneCommande(chemin: string): string {
 export function direLEtatDuDepot(laisse: EtatLaisse): string {
   if (laisse.etat === 'non-modifie') return "Le dépôt n'a pas été modifié.";
   if (laisse.etat === 'remis') return "Le dépôt a été remis dans son état d'avant.";
+  if (laisse.etat === 'principal-pose') return 'Le commit principal est fait ; rejouer la même commande amorcera la branche des images.';
   const cible = cheminPourUneCommande(laisse.cible);
   const remede = laisse.aDejaUnCommit
     ? `lancez : git -C ${cible} reset --hard HEAD && git -C ${cible} clean -fd`

@@ -1088,5 +1088,53 @@ function etatDesReferences(depot) {
   };
 }
 
+// Change 026, ticket 04 : l'amorce de la branche des images échoue une fois l'enregistrement principal posé, sur un
+// dépôt vide. Un faux `git`, en tête du PATH, refuse une commande propre à l'amorce et passe la main au vrai `git`
+// pour tout le reste ; la même commande est ensuite rejouée sans lui.
+{
+  const racine = resolve(DEPOT_DU_CLIENT, 'amorce');
+  const vraiGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  if (vraiGit === '') echouer('git est introuvable : le faux git du banc ne peut pas lui passer la main.');
+  // Condition du refus, sur les arguments `-C <dossier> <commande> …`.
+  const REFUS_DE_L_AMORCE = {
+    creation: '[ "$3" = worktree ] && [ "$4" = add ]',
+    ajout: '[ "$3" = add ] && [ "${2##*/}" = branche-media ]',
+    enregistrement: '[ "$3" = commit ] && [ "${2##*/}" = branche-media ]',
+  };
+  const releverLAmorce = (clone) => ({
+    dernierEnregistrement: git(clone, ['rev-parse', '--verify', '--quiet', 'HEAD'], { tolerer: true }).stdout.trim(),
+    statut: git(clone, ['status', '--porcelain']).stdout,
+    images: empreintes(clone, 'media'),
+    arbresDeTravail: git(clone, ['worktree', 'list', '--porcelain']).stdout.split('\n').filter((l) => l.startsWith('worktree ')).length,
+  });
+  consigne.amorce = {};
+  for (const [nom, condition] of Object.entries(REFUS_DE_L_AMORCE)) {
+    const clone = resolve(racine, `${nom}/depot`);
+    cloneVide(clone);
+    const dossierFaux = resolve(racine, `${nom}/faux-git`);
+    const releveFaux = resolve(racine, `${nom}/faux-git-releve.txt`);
+    mkdirSync(dossierFaux, { recursive: true });
+    writeFileSync(
+      resolve(dossierFaux, 'git'),
+      `#!/bin/sh\nif ${condition}; then printf '%s\\n' "$*" >> '${releveFaux}'; echo 'amorce refusée par le banc' >&2; exit 1; fi\nexec '${vraiGit}' "$@"\n`,
+      { mode: 0o755 },
+    );
+    const r = spawnSync(
+      globalThis.process.execPath,
+      [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', clone, '--version', ETIQUETTE, '--instance', resolve(INSTANCES, 'b.json')],
+      { cwd: PRODUIT_JETABLE, encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_AVEC_CLE, PATH: `${dossierFaux}:${ENVIRONNEMENT_AVEC_CLE.PATH ?? ''}` } },
+    );
+    const apresLArret = releverLAmorce(clone);
+    const rejeu = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    consigne.amorce[nom] = {
+      geste: { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` },
+      refus: existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean).length : 0,
+      apresLArret,
+      rejeu,
+      apresLeRejeu: releverLAmorce(clone),
+    };
+  }
+}
+
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
 globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${resolve(DEPOT_DU_CLIENT, 'resultat.json')}`);
