@@ -30,7 +30,7 @@ const NATURES_VALIDES: readonly NatureChamp[] = [
   'telephone',
 ];
 
-const NATURES_A_CHOIX: readonly NatureChamp[] = ['choix-unique', 'choix-multiple'];
+const NATURES_A_CHOIX: ReadonlySet<NatureChamp> = new Set<NatureChamp>(['choix-unique', 'choix-multiple']);
 
 /** Le prix maximal d'une option, en centimes. */
 export const PRIX_CENTIMES_MAX = 9_999_999;
@@ -126,7 +126,7 @@ function lireChamps(brut: unknown): ChampDeclare[] {
     if (id === undefined || libelle === undefined || vus.has(id)) continue;
     if (!estNatureValide(c.nature)) continue;
     const obligatoire = c.obligatoire === true;
-    if (NATURES_A_CHOIX.includes(c.nature)) {
+    if (NATURES_A_CHOIX.has(c.nature)) {
       const avecPrix = c.avecPrix === true;
       const options = lireOptions(c.options, avecPrix);
       if (options.length < OPTIONS_PAR_CHAMP_MIN) continue;
