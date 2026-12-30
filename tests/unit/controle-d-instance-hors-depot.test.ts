@@ -85,11 +85,11 @@ async function jouer(situation: Situation) {
 
 const refus = (message: string) => ({ code: 1, dit: [], erreurs: [message], ecritures: [] });
 
-const PAS_UN_DEPOT = "Le dossier « clients/depot » n'est pas un dépôt versionné. Rien n'a été écrit.";
+const PAS_UN_DEPOT = "Le chemin « clients/depot » n'est pas un dépôt versionné. Rien n'a été écrit.";
 const ABSENT = "Le dossier « clients/depot » n'existe pas. Rien n'a été écrit.";
 const SANS_COPIE =
-  "Le dossier « clients/depot » est un dépôt versionné sans copie de travail ; désigner un clone du dépôt. Rien n'a été écrit.";
-const illisible = (detail: string) => `Le dépôt « clients/depot » n'a pas pu être lu${detail}. Rien n'a été écrit.`;
+  "Le dossier « clients/depot » n'est pas la copie de travail d'un dépôt versionné ; désigner un clone du dépôt. Rien n'a été écrit.";
+const illisible = (detail: string) => `Le chemin « clients/depot » n'a pas pu être lu comme un dépôt versionné${detail}. Rien n'a été écrit.`;
 
 describe("le geste controler — le dossier désigné n'est pas un dépôt lisible", () => {
   it.each([

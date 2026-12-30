@@ -10,7 +10,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
 import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique, decouperLHistorique, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
-import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
+import { cheminPourUnMessage, raisonDUneErreur } from '../src/platform/instance/depot-du-client.ts';
+import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot, fichierDInstanceNonLu } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
@@ -18,8 +19,9 @@ import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-insta
 import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
- * Geste `controler <dépôt>` : juge le dépôt sans rien écrire. Une commande absente du poste, ou un
- * dossier qui n'est pas un dépôt lisible, arrête le geste, qui le dit : le dépôt n'est alors pas jugé.
+ * Geste `controler <dépôt>` : juge le dépôt sans rien écrire. Une commande absente du poste, un dossier
+ * qui n'est pas un dépôt lisible ou un `instance.json` qui ne se lit pas arrête le geste, qui le dit : le
+ * dépôt n'est alors pas jugé.
  * @param {string} depot chemin du dépôt contrôlé
  * @param {Record<string, (...args: string[]) => unknown>} acces accès fichiers reçus en paramètre (seul « lire » est utilisé)
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
@@ -40,13 +42,13 @@ async function jugerLeFichierDInstance(depot, acces) {
     return await controlerLeDepot(depot, acces.lire);
   } catch (erreur) {
     await acces.exigerUnDepot?.(depot);
-    throw erreur;
+    throw fichierDInstanceNonLu(depot, erreur) ?? erreur;
   }
 }
 
 /**
  * Le jugement du dépôt ; lève `CommandeIntrouvable` quand une lecture n'a pas pu lancer sa commande, et
- * `DepotIllisible` quand le dossier désigné n'est pas un dépôt lisible.
+ * `DepotIllisible` quand le dossier désigné n'est pas un dépôt lisible ou n'a pas d'`instance.json` lisible.
  */
 async function jugerLeDepot(depot, acces, sortie, proscrits) {
   const lire = acces.lire;
@@ -213,7 +215,7 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
   try {
     valeurs = lireLeFichierDInstance(String(await lire(`${depot}/instance.json`, 'utf8')));
   } catch (erreur) {
-    sortie?.error(erreur instanceof Error ? erreur.message : String(erreur));
+    sortie?.error(raisonDUneErreur(erreur instanceof Error ? erreur.message : String(erreur)));
     return { code: 1 };
   }
   const { compteCloudflare, depotDePublication } = valeurs;
@@ -287,9 +289,10 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
     },
     jour,
   );
-  const chemin = `${dossierDeSortie}/inventaire-${jour}.md`;
+  const nomDuFichier = `inventaire-${jour}.md`;
+  const chemin = `${dossierDeSortie}/${nomDuFichier}`;
   await ecrire(chemin, texte);
-  sortie?.log(`Inventaire écrit : ${chemin}`);
+  sortie?.log(`Inventaire écrit : ${cheminPourUnMessage(dossierDeSortie)}/${nomDuFichier}`);
   return { code: 0, chemin };
 }
 
@@ -391,6 +394,7 @@ export async function principal(argv, acces, sortie) {
     if (typeof acces.executer !== 'function') {
       throw new TypeError('accès : « executer » requis');
     }
+    const emplacement = cheminPourUnMessage(dossier);
     const question = await acces.executer('git', ['-C', dossier, 'rev-parse', '--is-inside-work-tree'], { LC_ALL: 'C' });
     if (question.introuvable === true) {
       sortie.error(`${messageDeCommandeIntrouvable('git')} L'inventaire n'a pas été écrit.`);
@@ -398,19 +402,19 @@ export async function principal(argv, acces, sortie) {
     }
     if (question.code === 0 && String(question.stdout).trim() === 'true') {
       sortie.error(
-        `L'emplacement « ${dossier} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`,
+        `L'emplacement « ${emplacement} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`,
       );
       return 1;
     }
     if (/No such file or directory|not a directory|cannot change to/i.test(String(question.stderr ?? ''))) {
-      sortie.error(`L'emplacement « ${dossier} » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.`);
+      sortie.error(`L'emplacement « ${emplacement} » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.`);
       return 1;
     }
     const erreurDeGit = String(question.stderr ?? '');
     if (question.code === 0 || !/not a git repository/i.test(erreurDeGit)) {
-      const premièreLigneDuStderr = erreurDeGit.trim().split('\n')[0];
+      const premièreLigneDuStderr = raisonDUneErreur(erreurDeGit.trim());
       sortie.error(
-        `Impossible de vérifier que l'emplacement « ${dossier} » est hors de tout dépôt versionné (git : ${premièreLigneDuStderr || 'réponse inattendue'}) ; l'inventaire n'a pas été écrit.`,
+        `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${premièreLigneDuStderr || 'réponse inattendue'}) ; l'inventaire n'a pas été écrit.`,
       );
       return 1;
     }
