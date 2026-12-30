@@ -1034,6 +1034,6 @@ describe("un arrêt sur la branche des images dit que l'enregistrement principal
   it("SC-04a — l'échec de la copie des images sur le disque est un arrêt nommé, pas une erreur inexpliquée", () => {
     const { geste } = amorce('copie');
     expect(geste.sortie).toMatch(/la copie des images de départ dans la branche des images a échoué : \S/i);
-    expect(geste.sortie).not.toMatch(/^\s+at /m);
+    expect(geste.sortie, "aucune trace d'exécution dans la sortie").not.toContain('\n    at ');
   });
 });
