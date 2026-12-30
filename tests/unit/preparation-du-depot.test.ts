@@ -383,6 +383,7 @@ describe("une lecture échouée est rapportée sous sa cause", () => {
 const AJOUT = "add --all";
 const RESTAURATION = "reset --hard HEAD";
 const NETTOYAGE = "clean -fd";
+const VIDAGE_DE_L_INDEX = "read-tree --empty";
 const enregistrement = (contenu: string) =>
   `commit --no-gpg-sign --quiet -m livraison : ColibriCMS ${VERSION}, ${contenu}`;
 const REJEU = enregistrement("contenu du site gardé");
@@ -467,6 +468,8 @@ describe("un arrêt pendant l'écriture remet le dépôt dans son état d'avant"
 
     expect(issue.code).toBe(1);
     expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toContain("la commande « git » est introuvable sur ce poste");
+    expect(issue.erreurs[0]).not.toMatch(/rien n['’]a été écrit/i);
     expect(issue.erreurs[0]).toMatch(REMIS);
     expect(issue.commandes.slice(-2)).toEqual([RESTAURATION, NETTOYAGE]);
   });
@@ -481,6 +484,7 @@ describe("un arrêt pendant l'écriture remet le dépôt dans son état d'avant"
     expect(issue.erreurs[0]).toMatch(REMIS);
     expect(Object.keys(issue.apres)).toEqual([`${CIBLE}/.git/HEAD`]);
     expect(issue.commandes).not.toContain(RESTAURATION);
+    expect(issue.commandes.at(-1)).toBe(VIDAGE_DE_L_INDEX);
   });
 
   it("SC-03c — la copie échoue après avoir commencé : l'arrêt le dit et le dépôt est remis", async () => {
@@ -530,7 +534,20 @@ describe("un arrêt pendant l'écriture remet le dépôt dans son état d'avant"
     expect(issue.erreurs).toHaveLength(1);
     expect(issue.erreurs[0]).toMatch(RESTE_MODIFIE);
     expect(issue.erreurs[0]).toContain(CIBLE);
+    expect(issue.erreurs[0]).toContain(`git -C ${CIBLE} read-tree --empty && git -C ${CIBLE} clean -ffdx`);
     expect(issue.erreurs[0]).not.toContain(RESTAURATION);
     expect(issue.erreurs[0]).not.toMatch(DIT_INTACT);
+  });
+
+  it("SC-03d — dépôt vide, l'enregistrement puis le vidage de l'index échouent : resté modifié", async () => {
+    const issue = await jouer({
+      reponses: { [PREMIER]: ECHEC, [VIDAGE_DE_L_INDEX]: echouee(128, "fatal: accès refusé\n") },
+    });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(RESTE_MODIFIE);
+    expect(issue.erreurs[0]).not.toMatch(DIT_INTACT);
+    expect(issue.erreurs[0]).not.toMatch(/remis dans son état d['’]avant/i);
   });
 });
