@@ -264,9 +264,13 @@ git -C <dépôt> push -u origin HEAD:main
   la commande qui le remet : la jouer avant de rejouer `depot`.
 - **`depot` s'arrête sur la branche des images** (création, copie des images, ajout ou enregistrement
   en échec), ce qui n'arrive que si le dépôt n'a pas encore cette branche, donc surtout à la première
-  livraison : l'enregistrement principal est fait et n'est pas défait, la branche des images n'est pas
-  posée, et le message le dit. Ne rien envoyer : corriger la cause nommée, puis rejouer la même
-  commande, qui amorce la branche des images sans toucher à l'enregistrement principal.
+  livraison : l'enregistrement principal est fait et n'est pas défait, et le message le dit. Ne rien
+  envoyer. `depot` retire ce que l'amorce a commencé, puis vérifie ce qui en reste.
+  Si rien ne reste, corriger la cause nommée, puis rejouer la même commande, qui amorce la branche des
+  images sans toucher à l'enregistrement principal.
+  Si la branche des images ou son arbre de travail temporaire est resté (ou si cela n'a pas pu être
+  vérifié), le message le dit, avec la raison, et finit par la commande qui le retire : la lancer
+  **avant** de rejouer `depot`. Sans elle, le rejeu peut tenir une branche restée pour déjà posée.
 - **Version antérieure à celle que le dépôt porte** : `depot` la refuse et le dépôt est intact. Rien à
   faire : choisir une version qui suit celle du dépôt, ou ne pas passer, et aller directement à P5.
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige

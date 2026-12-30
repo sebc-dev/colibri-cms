@@ -160,11 +160,29 @@ export function jugerLaTeteDeLOrigine(sortie: string, tete: string): TeteDeLOrig
   return enregistrement === tete ? { etat: 'identique' } : { etat: 'en-retard', enregistrement };
 }
 
+/**
+ * Ce qui reste, ou peut-être reste, de l'amorce après son ménage, avec la raison de l'échec du retrait (vide quand rien
+ * ne l'a dite). `verifie` : vrai quand le reste a été constaté, faux quand la lecture qui devait le constater a échoué.
+ */
+export interface Reste {
+  readonly raison: string;
+  readonly verifie: boolean;
+}
+
+/** L'enregistrement principal est posé, mais l'arbre de travail des images, ou leur branche, est resté. */
+export interface MenageAFinir {
+  readonly etat: 'menage-a-finir';
+  readonly cible: string;
+  readonly arbre?: Reste & { readonly chemin: string };
+  readonly branche?: Reste;
+}
+
 /** Ce qu'un arrêt laisse du dépôt du client. */
 export type EtatLaisse =
   | { readonly etat: 'non-modifie' }
   | { readonly etat: 'remis' }
   | { readonly etat: 'principal-pose' }
+  | MenageAFinir
   | { readonly etat: 'reste-modifie'; readonly cible: string; readonly aDejaUnCommit: boolean; readonly raison?: string };
 
 /** Un chemin tel qu'on peut le coller dans une commande : entre apostrophes dès qu'il n'est pas sans surprise. */
@@ -174,15 +192,42 @@ function cheminPourUneCommande(chemin: string): string {
   return `'${protege}'`;
 }
 
+function entreParentheses(raison: string | undefined): string {
+  return raison ? ` (${raison})` : '';
+}
+
+/** Un reste constaté est dit resté ; sans lecture, il est seulement dit peut-être resté. */
+function direLeReste({ verifie, raison }: Reste, constate: string, suppose: string): string {
+  const dit = verifie ? constate : `${suppose}, cela n'a pas pu être vérifié`;
+  return `${dit}${entreParentheses(raison)}`;
+}
+
+/** Ce qui est resté de l'amorce, puis la commande qui le retire : elle finit le message pour être collée telle quelle. */
+function direLeMenageAFinir({ cible, arbre, branche }: MenageAFinir): string {
+  const depot = `git -C ${cheminPourUneCommande(cible)}`;
+  const restes: string[] = [];
+  const retraits: string[] = [];
+  // L'arbre d'abord : git refuse de retirer une branche qu'un arbre de travail porte encore.
+  if (arbre) {
+    restes.push(direLeReste(arbre, "l'arbre de travail temporaire est resté", "l'arbre de travail temporaire est peut-être resté"));
+    retraits.push(`${depot} worktree remove --force ${cheminPourUneCommande(arbre.chemin)}`);
+  }
+  if (branche) {
+    restes.push(direLeReste(branche, 'la branche des images est restée', 'la branche des images est peut-être restée'));
+    retraits.push(`${depot} branch -D media`);
+  }
+  return `Le commit principal est fait, mais ${restes.join(' et ')}. Rejouer ensuite la même commande amorcera la branche des images ; avant de rejouer, lancez : ${retraits.join(' ; ')}`;
+}
+
 /** La fin du message d'un arrêt : l'état du dépôt, et de quoi le remettre quand il est resté modifié. */
 export function direLEtatDuDepot(laisse: EtatLaisse): string {
   if (laisse.etat === 'non-modifie') return "Le dépôt n'a pas été modifié.";
   if (laisse.etat === 'remis') return "Le dépôt a été remis dans son état d'avant.";
   if (laisse.etat === 'principal-pose') return 'Le commit principal est fait ; rejouer la même commande amorcera la branche des images.';
+  if (laisse.etat === 'menage-a-finir') return direLeMenageAFinir(laisse);
   const cible = cheminPourUneCommande(laisse.cible);
   const remede = laisse.aDejaUnCommit
     ? `lancez : git -C ${cible} reset --hard HEAD && git -C ${cible} clean -fd`
     : `lancez : git -C ${cible} read-tree --empty && git -C ${cible} clean -ffdx`;
-  const raison = laisse.raison ? ` (${laisse.raison})` : '';
-  return `Le dépôt est resté modifié${raison}. Pour le remettre dans son état d'avant, ${remede}`;
+  return `Le dépôt est resté modifié${entreParentheses(laisse.raison)}. Pour le remettre dans son état d'avant, ${remede}`;
 }

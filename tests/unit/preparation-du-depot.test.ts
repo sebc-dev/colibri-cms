@@ -77,6 +77,8 @@ interface Scenario {
   readonly disque?: Record<string, string>;
   /** Remplace des accès au disque pour y faire échouer une écriture. */
   readonly saboter?: (acces: FichiersDuPoste) => FichiersDuPoste;
+  /** Réponses qui ne valent qu'à partir du retrait de l'arbre des images : ce que le ménage rend, puis ce qui en reste. */
+  readonly auMenage?: Record<string, SortieDeCommande>;
 }
 
 const FICHE = (id: string) => JSON.stringify({ id });
@@ -103,7 +105,7 @@ const DEJA_PREPARE: Record<string, SortieDeCommande> = {
 };
 
 /** Joue la préparation ; rend le code, les messages, les commandes et le dépôt avant et après. */
-async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {}, saboter = (a) => a }: Scenario) {
+async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {}, saboter = (a) => a, auMenage = {} }: Scenario) {
   const { acces, depot } = disqueEnMemoire({
     [`${CIBLE}/.git/HEAD`]: "ref: refs/heads/main\n",
     [`${CIBLE}/LISEZMOI.md`]: "à moi",
@@ -115,6 +117,8 @@ async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {}, 
   const executer: Executeur = async (commande, args) => {
     const cle = nomDeLAppel(commande, args);
     commandes.push(cle);
+    const duMenage = commandes.includes(`worktree remove --force ${ARBRE_DES_IMAGES}`) ? auMenage[cle] : undefined;
+    if (duMenage !== undefined) return duMenage;
     // Une réponse « images: … » ne vaut que pour la commande jouée dans l'arbre de la branche des images.
     const propre = `images: ${cle}`;
     const reponse = table[args[1] === ARBRE_DES_IMAGES && propre in table ? propre : cle] ?? reussie();
@@ -822,4 +826,205 @@ describe("la commande d'extraction absente du poste est nommée (change 027, tic
       expect(ecritures(issue.commandes)).toEqual([]);
     },
   );
+});
+
+const LECTURE_DES_ARBRES = "worktree list --porcelain";
+const LECTURE_DE_LA_BRANCHE = "rev-parse --verify --quiet refs/heads/media";
+
+/** La liste des arbres de travail que git connaît : le dépôt, puis ceux donnés. */
+const arbresConnus = (...chemins: string[]) =>
+  reussie([CIBLE, ...chemins].map((chemin) => `worktree ${chemin}\nHEAD ${"a".repeat(40)}\n`).join("\n"));
+
+const ARBRE_REFUSE = echouee(128, "fatal: arbre de travail verrouillé\n");
+const BRANCHE_REFUSEE = echouee(1, "error: cannot lock ref 'refs/heads/media'\n");
+const BRANCHE_INCONNUE = echouee(1, "error: branch 'media' not found\n");
+
+const COMMANDE_DE_L_ARBRE = `git -C ${CIBLE} ${RETRAIT_DE_L_ARBRE}`;
+const COMMANDE_DE_LA_BRANCHE = `git -C ${CIBLE} ${RETRAIT_DE_LA_BRANCHE}`;
+
+const PRINCIPAL_DIT_FAIT = /(le commit|l['’]enregistrement) principal est fait/i;
+const REJEU_APRES_LE_MENAGE = /avant de rejouer|rejouer ensuite la même commande/i;
+const ARBRE_DIT_RESTE = /arbre de travail[^.]*rest/i;
+const BRANCHE_DITE_RESTEE = /branche des images[^.]*rest/i;
+
+const ECHEC_DE_LA_POSE: Record<string, SortieDeCommande> = { [POSE_DES_IMAGES]: ECHEC };
+const CAUSE_ET_REJEU_PROMIS =
+  "git commit a échoué sur la branche des images : fatal: index verrouillé. Le commit principal est fait ; rejouer la même commande amorcera la branche des images.";
+
+/** Vrai si la lecture a été lancée après le retrait désigné. */
+const lueApres = (commandes: string[], retrait: string, lecture: string) =>
+  commandes.includes(retrait) && commandes.lastIndexOf(lecture) > commandes.indexOf(retrait);
+
+/** Un message qui suspend le rejeu à un ménage : principal fait, commande donnée, rejeu seulement après elle. */
+function attendreUnMenageAFinir(erreurs: string[], commande: string): string {
+  expect(erreurs).toHaveLength(1);
+  const message = erreurs[0] ?? "";
+  expect(message).toContain("git commit a échoué sur la branche des images");
+  expect(message).toMatch(PRINCIPAL_DIT_FAIT);
+  expect(message, "le rejeu seul n'est pas promis").not.toMatch(PRINCIPAL_FAIT);
+  expect(message).toContain(commande);
+  expect(message).toMatch(REJEU_APRES_LE_MENAGE);
+  expect(message).not.toContain("..");
+  expect(message).not.toContain("()");
+  expect(message).not.toMatch(DIT_INTACT);
+  return message;
+}
+
+describe("le rejeu n'est promis que si le ménage de la branche des images est fait (change 027, ticket 04)", () => {
+  it.each(ARRETS_DE_L_AMORCE)(
+    "SC-04a — l'amorce échoue %s, les retraits rendent un échec mais rien ne reste : constaté, le rejeu est promis",
+    async (_cas, scenario) => {
+      const issue = await jouer({
+        ...scenario,
+        auMenage: {
+          [RETRAIT_DE_L_ARBRE]: ARBRE_REFUSE,
+          [RETRAIT_DE_LA_BRANCHE]: BRANCHE_INCONNUE,
+          [LECTURE_DES_ARBRES]: arbresConnus("/ailleurs/branche-media"),
+          [LECTURE_DE_LA_BRANCHE]: echouee(1),
+        },
+      });
+
+      expect(lueApres(issue.commandes, RETRAIT_DE_L_ARBRE, LECTURE_DES_ARBRES), "les arbres restants sont lus").toBe(true);
+      expect(lueApres(issue.commandes, RETRAIT_DE_LA_BRANCHE, LECTURE_DE_LA_BRANCHE), "la branche restante est lue").toBe(true);
+      expect(issue.code).toBe(1);
+      expect(issue.erreurs).toHaveLength(1);
+      expect(issue.erreurs[0]).toMatch(PRINCIPAL_FAIT);
+      expect(issue.erreurs[0]).not.toContain("worktree remove");
+      expect(issue.erreurs[0]).not.toContain(RETRAIT_DE_LA_BRANCHE);
+    },
+  );
+
+  it("SC-04b — la branche sans enregistrement est dite inexistante par son retrait : le rejeu est promis, aucun ménage annoncé", async () => {
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_INCONNUE, [LECTURE_DE_LA_BRANCHE]: echouee(1) },
+    });
+
+    expect(lueApres(issue.commandes, RETRAIT_DE_LA_BRANCHE, LECTURE_DE_LA_BRANCHE), "la branche restante est lue").toBe(true);
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toEqual([CAUSE_ET_REJEU_PROMIS]);
+  });
+
+  it("SC-04c — la branche reste, son retrait refusé : dite restée avec la raison, et la commande qui la retire seule", async () => {
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE, [LECTURE_DE_LA_BRANCHE]: reussie(`${"c".repeat(40)}\n`) },
+    });
+
+    expect(issue.code).toBe(1);
+    const message = attendreUnMenageAFinir(issue.erreurs, COMMANDE_DE_LA_BRANCHE);
+    expect(message).toMatch(BRANCHE_DITE_RESTEE);
+    expect(message).toContain("cannot lock ref 'refs/heads/media'");
+    expect(message).not.toContain("worktree remove");
+  });
+
+  it("SC-04c — la commande de retrait de la branche est introuvable : la branche est dite restée, la raison comme telle", async () => {
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_LA_BRANCHE]: absente, [LECTURE_DE_LA_BRANCHE]: absente },
+    });
+
+    const message = attendreUnMenageAFinir(issue.erreurs, COMMANDE_DE_LA_BRANCHE);
+    expect(message).toContain("introuvable");
+  });
+
+  it.each([
+    ["sous le chemin demandé", ARBRE_DES_IMAGES],
+    ["sous un chemin résolu autrement", `/private${ARBRE_DES_IMAGES}`],
+  ])("SC-04d — l'arbre de travail reste connu du dépôt %s : dit resté, avec la commande qui le retire seul", async (_cas, chemin) => {
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_L_ARBRE]: ARBRE_REFUSE, [LECTURE_DES_ARBRES]: arbresConnus(chemin) },
+    });
+
+    expect(issue.code).toBe(1);
+    // Le chemin rendu par git est celui qu'il accepte de retirer une fois le dossier temporaire supprimé.
+    const message = attendreUnMenageAFinir(issue.erreurs, `git -C ${CIBLE} worktree remove --force ${chemin}`);
+    expect(message).toMatch(ARBRE_DIT_RESTE);
+    expect(message).toContain("fatal: arbre de travail verrouillé");
+    expect(message).not.toContain(RETRAIT_DE_LA_BRANCHE);
+  });
+
+  it("SC-04d — l'arbre et la branche restent : les deux commandes, l'arbre d'abord, séparées par « ; »", async () => {
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: {
+        [RETRAIT_DE_L_ARBRE]: ARBRE_REFUSE,
+        [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE,
+        [LECTURE_DES_ARBRES]: arbresConnus(ARBRE_DES_IMAGES),
+        [LECTURE_DE_LA_BRANCHE]: reussie(),
+      },
+    });
+
+    const message = attendreUnMenageAFinir(issue.erreurs, COMMANDE_DE_L_ARBRE);
+    expect(message).toMatch(new RegExp(`${COMMANDE_DE_L_ARBRE} ?; ${COMMANDE_DE_LA_BRANCHE}`));
+  });
+
+  it.each([
+    [
+      "les arbres de travail",
+      { [RETRAIT_DE_L_ARBRE]: ARBRE_REFUSE, [LECTURE_DES_ARBRES]: echouee(128, "fatal: liste illisible\n") },
+      COMMANDE_DE_L_ARBRE,
+    ],
+    [
+      "la branche",
+      { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE, [LECTURE_DE_LA_BRANCHE]: echouee(128, "fatal: référence illisible\n") },
+      COMMANDE_DE_LA_BRANCHE,
+    ],
+  ])("SC-04e — le retrait échoue et la lecture de ce qui reste aussi (%s) : pas de rejeu seul, la commande est donnée", async (_cas, auMenage, commande) => {
+    const issue = await jouer({ reponses: ECHEC_DE_LA_POSE, auMenage });
+
+    expect(issue.code).toBe(1);
+    attendreUnMenageAFinir(issue.erreurs, commande);
+  });
+  it.each([
+    [
+      "les arbres de travail",
+      { [RETRAIT_DE_L_ARBRE]: ARBRE_REFUSE, [LECTURE_DES_ARBRES]: echouee(128, "fatal: liste illisible\n") },
+      /arbre de travail temporaire est peut-être resté, cela n'a pas pu être vérifié/,
+    ],
+    [
+      "la branche",
+      { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE, [LECTURE_DE_LA_BRANCHE]: echouee(128, "fatal: référence illisible\n") },
+      /branche des images est peut-être restée, cela n'a pas pu être vérifié/,
+    ],
+  ])("SC-04e — ce qui n'a pas pu être lu (%s) est dit peut-être resté, jamais resté pour sûr", async (_cas, auMenage, formule) => {
+    const issue = await jouer({ reponses: ECHEC_DE_LA_POSE, auMenage });
+
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(formule);
+  });
+
+  it("SC-04c — une branche constatée restée n'est pas dite « peut-être » restée", async () => {
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE, [LECTURE_DE_LA_BRANCHE]: reussie(`${"c".repeat(40)}\n`) },
+    });
+
+    expect(issue.erreurs[0]).toMatch(BRANCHE_DITE_RESTEE);
+    expect(issue.erreurs[0]).not.toContain("peut-être");
+  });
+
+  it("SC-04d — l'arbre resté est reconnu quand git rend son dossier temporaire sous un autre dossier parent", async () => {
+    const ailleurs = `/autre/racine/${ARBRE_DES_IMAGES.split("/").slice(-2).join("/")}`;
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_L_ARBRE]: ARBRE_REFUSE, [LECTURE_DES_ARBRES]: arbresConnus(ailleurs) },
+    });
+
+    expect(ailleurs.endsWith(ARBRE_DES_IMAGES), "témoin : le dossier parent est bien remplacé").toBe(false);
+    const message = attendreUnMenageAFinir(issue.erreurs, `git -C ${CIBLE} worktree remove --force ${ailleurs}`);
+    expect(message).toMatch(ARBRE_DIT_RESTE);
+  });
+
+  it("SC-04e — la lecture de la branche est introuvable avec le code 1 du lanceur : la branche n'est pas tenue pour absente", async () => {
+    const introuvableAuCodeUn: SortieDeCommande = { code: 1, stdout: "", stderr: "", introuvable: true };
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE, [LECTURE_DE_LA_BRANCHE]: introuvableAuCodeUn },
+    });
+
+    const message = attendreUnMenageAFinir(issue.erreurs, COMMANDE_DE_LA_BRANCHE);
+    expect(message).toMatch(/branche des images est peut-être restée/);
+  });
 });

@@ -1204,6 +1204,54 @@ exec "$vrai" "$@"
     const rejeu = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
     consigne.amorce[nom] = { geste, refus: designees.length, apresLArret, rejeu, apresLeRejeu: releverLAmorce(clone) };
   }
+
+  // Change 027, ticket 04 : le ménage de l'amorce échoue à son tour, et la branche des images ou son arbre de travail
+  // restent. La commande est lue dans le message et lancée telle quelle avec le vrai `git`, puis la préparation rejouée.
+  const POSE = `[ "$commande" = commit ] && ${DANS_LA_BRANCHE}`;
+  const RETRAIT_DE_L_ARBRE = '[ "$commande" = worktree ] && [ "$suite" = remove ]';
+  const RETRAIT_DE_LA_BRANCHE = '[ "$commande" = branch ]';
+  // Enregistre pour de vrai sur la branche des images, puis rend un échec.
+  const POSER_PUIS_REFUSER = `if [ "$commande" = commit ]; then "$vrai" "$@" || exit $?; fi
+  ${REFUSER}`;
+  const MENAGES_EN_ECHEC = {
+    branche: { condition: `{ ${POSE}; } || ${RETRAIT_DE_LA_BRANCHE}`, action: POSER_PUIS_REFUSER },
+    arbre: { condition: `{ ${POSE}; } || { ${RETRAIT_DE_L_ARBRE}; }` },
+    'les-deux': { condition: `{ ${POSE}; } || { ${RETRAIT_DE_L_ARBRE}; }`, action: POSER_PUIS_REFUSER },
+  };
+  // Un mot d'une commande `sh` : nu, entre apostrophes, ou apostrophe échappée.
+  const MOT = String.raw`(?:'[^']*'|\\'|[^\s';])+`;
+  const RETRAIT = `git -C ${MOT} (?:worktree remove --force ${MOT}|branch -D media)`;
+  const COMMANDE_DU_MENAGE = new RegExp(`${RETRAIT}(?: ?; ${RETRAIT})*`);
+  const identitesDesignees = (clone) =>
+    git(clone, ['ls-tree', '--name-only', 'HEAD', 'content/medias/'])
+      .stdout.split('\n')
+      .filter((chemin) => chemin.endsWith('.json'))
+      .map((chemin) => JSON.parse(git(clone, ['show', `HEAD:${chemin}`]).stdout).id);
+  consigne.amorceRestee = {};
+  for (const [nom, arret] of Object.entries(MENAGES_EN_ECHEC)) {
+    const dossier = resolve(racine, `restee-${nom}`);
+    // Chemin à espaces et apostrophe : la commande donnée doit se coller telle quelle.
+    const clone = resolve(dossier, "dépôt de l'atelier");
+    cloneVide(clone);
+    const { geste, designees } = jouerAvecUnFauxGit(dossier, clone, arret, resolve(INSTANCES, 'b.json'), ETIQUETTE);
+    const apresLArret = releverLAmorce(clone);
+    const commande = COMMANDE_DU_MENAGE.exec(geste.sortie)?.[0] ?? null;
+    const r = commande === null ? null : spawnSync('sh', ['-c', commande], { cwd: dossier, encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_DU_POSTE, GIT_CEILING_DIRECTORIES: DEPOT_DU_CLIENT } });
+    const issueDeLaCommande = r === null ? null : { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+    const apresLaCommande = releverLAmorce(clone);
+    const rejeu = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    consigne.amorceRestee[nom] = {
+      geste,
+      refusees: designees.map((d) => d.commande),
+      apresLArret,
+      commande,
+      issueDeLaCommande,
+      apresLaCommande,
+      rejeu,
+      apresLeRejeu: releverLAmorce(clone),
+      identites: identitesDesignees(clone),
+    };
+  }
 }
 
 // Change 027, ticket 03 : un poste sans `tar`. Le PATH ne porte que `git` et `sh` ; la préparation d'un dépôt vide
