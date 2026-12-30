@@ -562,7 +562,7 @@ async function lancerCommande(commande, args, env) {
 }
 
 /** Exécute une commande nourrie par `entree`, sa sortie gardée en octets (jamais décodée ici). */
-async function lancerEnFlux(commande, args, env, entree) {
+export async function lancerEnFlux(commande, args, env, entree) {
   const { spawn } = await import('node:child_process');
   return new Promise((resolve) => {
     const enfant = spawn(commande, args, { env: environnementDeLaCommande(globalThis.process.env, env) });
