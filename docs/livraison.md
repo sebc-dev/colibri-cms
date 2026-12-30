@@ -33,6 +33,8 @@ propres comptes, **en sa présence** ; il n'emploie jamais la sienne pour ces qu
 - La présence de l'éditrice, au geste 5.
 - Un clone du produit sur le poste de l'intégrateur, `npm ci` joué, et `gh` connecté au compte GitHub de
   l'intégrateur.
+- `git`, `sh` et `tar` sur ce poste : `depot` les lance. Celle qui manque est nommée, avec l'invitation à
+  l'installer.
 - Une **version étiquetée** du produit : `git tag` doit lister l'étiquette que `depot` recevra
   (`--version`). Sans étiquette, `depot` refuse.
 - La liste des identifiants à proscrire : tout ce qui appartient à l'intégrateur. Son nom, ses domaines,

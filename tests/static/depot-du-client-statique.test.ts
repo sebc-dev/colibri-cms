@@ -1058,3 +1058,31 @@ describe("un arrêt sur la branche des images dit que l'enregistrement principal
     expect(geste.sortie, "aucune trace d'exécution dans la sortie").not.toContain('\n    at ');
   });
 });
+
+describe("la commande d'extraction absente du poste est nommée, sur un vrai dépôt (change 027, ticket 03)", () => {
+  interface SansTar {
+    readonly tarTrouve: boolean;
+    readonly geste: Geste;
+    readonly aUnCommit: boolean;
+    readonly aUneBrancheMedia: boolean;
+    readonly entreesALaRacine: string[];
+  }
+  const sansTar = (): SansTar => {
+    const consigne = lire() as Resultat & { sansTar?: SansTar };
+    if (consigne.sansTar === undefined) throw new Error('scénario sans tar absent de resultat.json');
+    return consigne.sansTar;
+  };
+
+  it("SC-03a — avec un PATH réduit à git et sh, la préparation d'un dépôt vide nomme tar, invite à l'installer et ne modifie rien", () => {
+    const { tarTrouve, geste, aUnCommit, aUneBrancheMedia, entreesALaRacine } = sansTar();
+
+    expect(tarTrouve, 'témoin : le poste simulé ne trouve pas tar').toBe(false);
+    expect(geste.code).not.toBe(0);
+    expect(geste.sortie).toContain("La commande « tar » est introuvable sur ce poste ; l'installer, puis relancer.");
+    expect(geste.sortie).toContain("Le dépôt n'a pas été modifié.");
+    expect(geste.sortie).not.toMatch(/a échoué/);
+    expect(aUnCommit).toBe(false);
+    expect(aUneBrancheMedia).toBe(false);
+    expect(entreesALaRacine).toEqual([]);
+  });
+});

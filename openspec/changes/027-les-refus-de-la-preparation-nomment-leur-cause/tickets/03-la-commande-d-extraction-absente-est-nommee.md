@@ -42,5 +42,5 @@ un poste où l'extraction aboutit. Reconnaître l'absence dans le texte du `sh`.
 
 ## Critères
 
-- [ ] Quand la commande `tar` est introuvable sur le poste et que la préparation en a besoin pour extraire la version, reprendre le contenu du dépôt ou reprendre les images, la préparation s'arrête en nommant `tar` et en invitant à l'installer, comme pour toute autre commande introuvable ; le message ne dit pas que l'étape a échoué sans autre explication ; le dépôt n'est pas modifié   (SC-03a)
-- [ ] Quand l'extraction de la version, la reprise du contenu ou la reprise des images échoue et que la commande en cause a donné sa raison, la préparation s'arrête en nommant l'étape et en portant cette raison ; le message ne dit pas qu'une commande est introuvable ; le dépôt n'est pas modifié   (SC-03b)
+- [x] Quand la commande `tar` est introuvable sur le poste et que la préparation en a besoin pour extraire la version, reprendre le contenu du dépôt ou reprendre les images, la préparation s'arrête en nommant `tar` et en invitant à l'installer, comme pour toute autre commande introuvable ; le message ne dit pas que l'étape a échoué sans autre explication ; le dépôt n'est pas modifié   (SC-03a)
+- [x] Quand l'extraction de la version, la reprise du contenu ou la reprise des images échoue et que la commande en cause a donné sa raison, la préparation s'arrête en nommant l'étape et en portant cette raison ; le message ne dit pas qu'une commande est introuvable ; le dépôt n'est pas modifié   (SC-03b)
