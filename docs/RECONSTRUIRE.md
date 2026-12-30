@@ -7,7 +7,7 @@ et trois outils : git, Node et npm.
 ## Outils nécessaires
 
 - git ;
-- Node, en version `>=22.12.0` (c'est la version que déclare le fichier `package.json`) ;
+- Node, en version `>=22.23.4` (c'est la version que déclare le fichier `package.json`) ;
 - npm, livré avec Node. Il lit le registre public des paquets et installe les versions fixées par le verrou du dépôt. Il récupère aussi, pour le geste 4, le paquet `serve` en version fixée : ce n'est pas un outil de plus à installer.
 
 ## Les gestes
