@@ -279,9 +279,13 @@ git -C <dépôt> push -u origin HEAD:main
   faire : choisir une version qui suit celle du dépôt, ou ne pas passer, et aller directement à P5.
 - **`controler` dit que la commande « git » est introuvable** : le dépôt n'a pas été contrôlé et rien
   n'a été écrit. Installer git sur le poste, puis rejouer la même commande ; on ne pousse pas avant.
-- **`controler` dit que le dossier n'existe pas, n'est pas un dépôt versionné ou n'a pas de copie de
-  travail** : rien n'a été contrôlé ni écrit. Rejouer la commande en désignant le clone du dépôt du
-  client. S'il dit que le dépôt n'a pas pu être lu, lever d'abord la raison donnée entre parenthèses.
+- **`controler` dit que le chemin n'existe pas, n'est pas un dépôt versionné ou n'est pas la copie de
+  travail d'un dépôt** : rien n'a été contrôlé ni écrit. Rejouer la commande en désignant le clone du
+  dépôt du client. S'il dit que le chemin n'a pas pu être lu comme un dépôt versionné, lever d'abord la
+  raison donnée entre parenthèses.
+- **`controler` dit que le fichier « instance.json » n'a pas pu être lu** : rien n'a été contrôlé ni
+  écrit. Fichier introuvable : désigner la racine du clone, ou jouer d'abord `depot` si le dépôt du client
+  est encore vide. Sinon, lever la raison donnée entre parenthèses, puis rejouer la même commande.
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige
   dans le produit, par une nouvelle version étiquetée ; `depot` est rejoué sur un clone neuf avec cette
   version.

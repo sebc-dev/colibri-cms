@@ -135,6 +135,11 @@ export function raisonDUneErreur(texte: string): string {
   return neutraliserPourUnMessage((texte.split('\n')[0] ?? '').trim(), BORNE_D_UNE_RAISON);
 }
 
+/** Un chemin tapé sur le poste, sans danger dans un message ; la même borne le laisse entier dans l'usage courant. */
+export function cheminPourUnMessage(chemin: string): string {
+  return neutraliserPourUnMessage(chemin, BORNE_D_UNE_RAISON);
+}
+
 /** La raison de l'échec d'une commande ; une commande absente du poste est dite comme telle. */
 export function raisonDUneCommande(commande: string, sortie: { readonly stderr: string; readonly introuvable?: boolean }): string {
   if (sortie.introuvable === true) return `la commande « ${commande} » est introuvable sur ce poste`;

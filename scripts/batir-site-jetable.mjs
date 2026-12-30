@@ -46,6 +46,11 @@
  * vides ou déjà préparés ; une construction réelle suit chaque dépôt préparé.
  * Tout est consigné dans `depot-du-client/resultat.json`, que le test juge.
  *
+ * Et `livraison-au-poste/` (issue #496) : ce que `scripts/livraison.mjs` branche
+ * sur le vrai poste, le disque interrogé par `controler` et le lanceur en flux,
+ * joué sur un dossier temporaire hors de tout dépôt ; tout est consigné dans
+ * `livraison-au-poste/resultat.json`, que le test juge.
+ *
  * Une construction attendue en échec ne fait jamais échouer le script : le
  * code, la sortie et les pages produites vont dans `resultat.json`, que le
  * test juge.
@@ -55,9 +60,11 @@
  * (même raison que `scripts/preparer-worker-de-test.mjs`).
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, symlinkSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
+import { lancerEnFlux } from './livraison.mjs';
 
 const RACINE = globalThis.process.cwd();
 
@@ -1336,3 +1343,81 @@ exec "$vrai" "$@"
 
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));
 globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${resolve(DEPOT_DU_CLIENT, 'resultat.json')}`);
+
+// --- Issue #496 : ce que l'outil de livraison branche sur le vrai poste, disque et lanceur en flux. ---
+
+/**
+ * Joue `controler` sur des chemins d'un dossier temporaire, hors de tout dépôt : un dossier du projet serait
+ * dans le sien. Les chemins sont relatifs, pour que les messages ne portent aucun chemin de la machine.
+ */
+function controlerAuPoste() {
+  const dossier = mkdtempSync(resolve(tmpdir(), 'colibri-controler-'));
+  const creer = (nom) => {
+    mkdirSync(resolve(dossier, nom), { recursive: true });
+    return resolve(dossier, nom);
+  };
+  const depot = (nom) => {
+    git(creer(nom), ['init', '--quiet', '--initial-branch=main']);
+    cpSync(resolve(INSTANCES, 'b.json'), resolve(dossier, nom, 'instance.json'));
+    git(resolve(dossier, nom), ['add', '--all']);
+    git(resolve(dossier, nom), [...IDENTITE, 'commit', '--quiet', '-m', 'dépôt du banc']);
+  };
+  creer('vide');
+  writeFileSync(resolve(dossier, 'fichier'), 'un fichier\n');
+  writeFileSync(resolve(creer('porte-head'), 'HEAD'), 'un fichier ordinaire\n');
+  // `.git` est là, mais c'est un lien qui ne mène nulle part : la marque d'un dépôt abîmé.
+  symlinkSync('nulle-part', resolve(creer('git-perdu'), '.git'));
+  // La marque n'est visible qu'en suivant le lien : le chemin tapé, lui, n'en porte aucune.
+  creer('git-perdu/sous-dossier');
+  symlinkSync('git-perdu/sous-dossier', resolve(dossier, 'lien'));
+  creer('ferme');
+  depot('sain');
+  depot('sans-instance');
+  rmSync(resolve(dossier, 'sans-instance/instance.json'));
+  depot('instance-fermee');
+  const fermes = [resolve(dossier, 'ferme'), resolve(dossier, 'instance-fermee/instance.json')];
+  for (const chemin of fermes) chmodSync(chemin, 0o000);
+  const issues = {};
+  for (const chemin of ['vide', 'absent', 'fichier', 'porte-head', 'git-perdu', 'lien', 'ferme', 'sain', 'sain/.git', 'sans-instance', 'instance-fermee']) {
+    const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', chemin], {
+      cwd: dossier,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: { ...ENVIRONNEMENT_AVEC_CLE, LC_ALL: 'C' },
+    });
+    issues[chemin] = { code: r.status, stdout: r.stdout, stderr: r.stderr };
+  }
+  for (const chemin of fermes) chmodSync(chemin, 0o700);
+  rmSync(dossier, { recursive: true, force: true });
+  return issues;
+}
+
+/** Lance de vraies commandes par le lanceur en flux ; les octets de sortie sont consignés un à un. */
+async function lancerEnFluxAuPoste() {
+  const node = globalThis.process.execPath;
+  // Rend l'entrée reçue entre deux octets qui ne sont pas du texte, puis ce que l'environnement porte.
+  const echo = `const lu = require('node:fs').readFileSync(0);
+    const env = [process.env.POSEE_PAR_L_APPELANT, 'CLOUDFLARE_API_TOKEN' in process.env].join();
+    process.stdout.write(Buffer.concat([Buffer.from([0xff, 0x00]), lu, Buffer.from([0xfe]), Buffer.from(env)]));`;
+  const consigner = ({ morceaux, ...issue }) => ({ ...issue, octets: morceaux.flatMap((m) => [...m]) });
+  return {
+    octets: consigner(await lancerEnFlux(node, ['-e', echo], { POSEE_PAR_L_APPELANT: 'oui', CLOUDFLARE_API_TOKEN: CLE_FACTICE }, 'é\n')),
+    echec: consigner(await lancerEnFlux(node, ['-e', 'process.exit(3)'], {}, '')),
+    // Plus d'octets que le tuyau n'en garde, jamais lus : l'écriture échoue, la commande a pourtant abouti.
+    entreeNonLue: consigner(await lancerEnFlux(node, ['-e', 'process.exit(0)'], {}, 'x'.repeat(1024 * 1024))),
+    introuvable: consigner(await lancerEnFlux('colibri-commande-absente', [], {}, 'entrée')),
+  };
+}
+
+const AU_POSTE = resolve(RACINE, '.wrangler/livraison-au-poste');
+rmSync(AU_POSTE, { recursive: true, force: true });
+mkdirSync(AU_POSTE, { recursive: true });
+writeFileSync(
+  resolve(AU_POSTE, 'resultat.json'),
+  JSON.stringify({
+    superUtilisateur: globalThis.process.getuid?.() === 0,
+    controler: controlerAuPoste(),
+    lanceurEnFlux: await lancerEnFluxAuPoste(),
+  }),
+);
+globalThis.console.log(`✔ accès de l'outil de livraison au poste consignés dans ${resolve(AU_POSTE, 'resultat.json')}`);

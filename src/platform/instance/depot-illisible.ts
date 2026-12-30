@@ -4,7 +4,7 @@
  * configuration abîmée), et son texte peut être traduit : « pas un dépôt versionné » n'est dit que si le
  * disque ne porte aucune marque d'un dépôt ; sinon la raison donnée par git est rendue telle quelle.
  */
-import { raisonDUneCommande } from './depot-du-client.ts';
+import { cheminPourUnMessage, raisonDUneCommande, raisonDUneErreur } from './depot-du-client.ts';
 import type { Executeur, SortieDeCommande } from './plateforme-de-livraison.ts';
 
 /** L'arrêt du contrôle quand le dépôt désigné ne peut pas être lu ; la phrase propre au geste s'y ajoute. */
@@ -53,22 +53,42 @@ export function estUneAbsence(erreur: unknown): boolean {
   return code === 'ENOENT' || code === 'ENOTDIR';
 }
 
-/** L'échec d'une lecture dont la cause n'est pas reconnue : la raison donnée par git, quand il l'a dite. */
+/** Les raisons du disque dites en français ; toute autre est rendue telle que le disque l'a donnée. */
+const RAISONS_DU_DISQUE = new Map([
+  ['ENOENT', 'fichier introuvable'],
+  ['EACCES', 'droit de lecture refusé'],
+  ['EPERM', 'droit de lecture refusé'],
+  ['EISDIR', "c'est un dossier"],
+]);
+
+/** Le refus d'`instance.json` par le disque, expliqué ; `null` si l'erreur ne vient pas du disque. */
+export function fichierDInstanceNonLu(depot: string, erreur: unknown): DepotIllisible | null {
+  const code = (erreur as { code?: unknown } | null)?.code;
+  if (!(erreur instanceof Error) || typeof code !== 'string') return null;
+  const raison = RAISONS_DU_DISQUE.get(code) ?? raisonDUneErreur(erreur.message);
+  return new DepotIllisible(`Le fichier « instance.json » attendu dans « ${cheminPourUnMessage(depot)} » n'a pas pu être lu (${raison}).`);
+}
+
+/**
+ * L'échec d'une lecture dont la cause n'est pas reconnue : la raison donnée par git, quand il l'a dite. Le
+ * chemin peut être un fichier ou un dossier ordinaire : il n'est appelé ni « dossier » ni « dépôt ».
+ */
 export function depotNonLu(depot: string, sortie: SortieDeCommande): DepotIllisible {
   const raison = raisonDUneCommande('git', sortie);
   const detail = raison === '' ? '' : ` (${raison})`;
-  return new DepotIllisible(`Le dépôt « ${depot} » n'a pas pu être lu${detail}.`);
+  return new DepotIllisible(`Le chemin « ${cheminPourUnMessage(depot)} » n'a pas pu être lu comme un dépôt versionné${detail}.`);
 }
 
 /** Lève `DepotIllisible`, avec la cause, si le dossier désigné n'est pas la copie de travail d'un dépôt. */
 export async function exigerUnDepot(depot: string, executer: Executeur, disque: DisqueDuPoste): Promise<void> {
+  const chemin = cheminPourUnMessage(depot);
   const question = await executer('git', ['-C', depot, 'rev-parse', '--is-inside-work-tree'], {});
   if (question.code === 0) {
     if (question.stdout.trim() === 'true') return;
-    throw new DepotIllisible(`Le dossier « ${depot} » est un dépôt versionné sans copie de travail ; désigner un clone du dépôt.`);
+    throw new DepotIllisible(`Le dossier « ${chemin} » n'est pas la copie de travail d'un dépôt versionné ; désigner un clone du dépôt.`);
   }
   const constat = constaterSurLeDisque(depot, disque);
-  if (constat === 'absent') throw new DepotIllisible(`Le dossier « ${depot} » n'existe pas.`);
-  if (constat === 'sans-marque') throw new DepotIllisible(`Le dossier « ${depot} » n'est pas un dépôt versionné.`);
+  if (constat === 'absent') throw new DepotIllisible(`Le dossier « ${chemin} » n'existe pas.`);
+  if (constat === 'sans-marque') throw new DepotIllisible(`Le chemin « ${chemin} » n'est pas un dépôt versionné.`);
   throw depotNonLu(depot, question);
 }
