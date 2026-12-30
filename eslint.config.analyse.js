@@ -14,9 +14,10 @@
 // agent code, ne la jouer QUE sur les fichiers touchés :
 //   npx eslint --config eslint.config.analyse.js src/le/fichier.ts
 //
-// PORTÉE — fichiers `.ts` seulement. Le type-aware n'atteint ni `.astro` ni
-// `.svelte` : leurs parsers tiers ne rendent pas le programme TypeScript que
-// les règles à types exigent. Les îlots restent donc couverts par
+// PORTÉE — les `.ts`, avec la grille entière, et les `.mjs` de `scripts/`, avec
+// la seule complexité cognitive (bloc à part ci-dessous). Le type-aware
+// n'atteint ni `.astro` ni `.svelte` : leurs parsers tiers ne rendent pas le
+// programme TypeScript que les règles à types exigent. Les îlots restent donc couverts par
 // `lint:boundaries` (frontières) et par `tsc`, pas par cette passe.
 import tseslint from 'typescript-eslint';
 import sonarjs from 'eslint-plugin-sonarjs';
@@ -53,6 +54,18 @@ export default defineConfig(
         tsconfigRootDir: import.meta.dirname,
       },
     },
+  },
+  {
+    // Les scripts de la racine : l'outil de livraison, ceux que reçoit le client
+    // et l'outillage du dépôt. Une seule règle, celle qui garde les fonctions
+    // lisibles, au même plafond que les `.ts` (15, valeur par défaut de la
+    // règle). Elle est purement syntaxique : ni parseur TypeScript ni types ici.
+    // Limite de la règle : elle mesure les fonctions, pas le code écrit au
+    // niveau du module. Aucun script n'est exclu : au relevé du 2026-12-30, la
+    // fonction la plus complexe de `scripts/` est à 10.
+    files: ['scripts/**/*.mjs'],
+    plugins: { sonarjs },
+    rules: { 'sonarjs/cognitive-complexity': 'error' },
   },
   {
     // Les tests d'intégration parlent à un worker par HTTP : `res.json()` rend

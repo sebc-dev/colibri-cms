@@ -23,7 +23,7 @@ Source unique — `CLAUDE.md` y renvoie, il ne les recopie pas.
 | Couverture | `npm run coverage` | `coverage/lcov.info` — informatif |
 | Lint / format | `npm run lint` | `eslint .` — source de vérité du style |
 | Frontières de zones | `npm run lint:boundaries` | `eslint --config eslint.config.boundaries.js .` — le porteur falsifiable de l'invariant `I1`, joué en **bloquant** par la quality gate du cycle `run` (`.claude/quality.json`) ; aucun workflow de CI ne le joue |
-| Analyse type-aware | `npm run analyse` | `eslint --config eslint.config.analyse.js .` — typescript-eslint `strictTypeChecked` + `stylisticTypeChecked` + `eslint-plugin-sonarjs`, sur les `.ts` seuls. Ce que le graphe de types rend visible et qu'aucune passe syntaxique ne voit. **Bloquant** dans la quality gate depuis le 2026-09-12 ; job `analyse` de `ci.yml` en annotation depuis le 2026-09-18 |
+| Analyse type-aware | `npm run analyse` | `eslint --config eslint.config.analyse.js .` — typescript-eslint `strictTypeChecked` + `stylisticTypeChecked` + `eslint-plugin-sonarjs`, sur les `.ts` ; sur les `.mjs` de `scripts/`, la seule complexité cognitive (`sonarjs/cognitive-complexity`, même plafond de 15). Ce que le graphe de types rend visible et qu'aucune passe syntaxique ne voit. **Bloquant** dans la quality gate depuis le 2026-09-12 ; job `analyse` de `ci.yml` en annotation depuis le 2026-09-18 |
 | Duplication | `npm run dup` | `jscpd src` — seuil 5 % (`.jscpd.json`), 4,00 % au relevé du 2026-09-11 |
 | Duplication neuve | `npm run dup:nouveau` | `jscpd src --baseline-from-ref origin/main --fail-on-new-clones` — n'échoue que sur un clone **absent de `origin/main`**. C'est la forme jouée par la quality gate |
 | Boucle complète | `npm run check` | `lint` → `lint:boundaries` → `analyse` → `dup` → `knip`, en console, à l'arrêt sur le premier rouge |
@@ -55,6 +55,10 @@ veut pouvoir jouer et faire échouer séparément.
 **Ce que la passe `analyse` ne couvre pas** : les fichiers `.astro` et `.svelte`. Le lint à types
 exige le programme TypeScript que leurs parsers tiers ne rendent pas. Les îlots restent donc tenus
 par `tsc`, par `lint:boundaries` — qui, lui, les parse — et par la review, pas par cette passe.
+
+**Les scripts, une seule règle.** Les `.mjs` de `scripts/` ne sont tenus qu'au plafond de complexité
+cognitive, sans analyse à types ni le reste de la grille. La règle mesure les fonctions : le code
+écrit au niveau du module (le corps du banc, celui de `rapports-analyse.mjs`) ne compte pas.
 
 **Résorbée, et le check est bloquant depuis le 2026-09-12.** `npm run analyse` sortait **rouge** au
 montage, à 119 remontées dont **29 dans `src/`** ; il sort **vert** sur tout le dépôt depuis que la
