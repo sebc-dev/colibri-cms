@@ -117,9 +117,9 @@ function identifiantsTrouves(texte: string, cherches: readonly string[]): string
 /** Chemin affiché : chaque caractère de contrôle devient son échappement visible \xHH. */
 function cheminAffichable(chemin: string): string {
   return Array.from(chemin, (c) => {
-    const code = c.charCodeAt(0);
+    const code = c.codePointAt(0) ?? 0;
     const controle = code <= 0x1f || (code >= 0x7f && code <= 0x9f);
-    return controle ? `\\x${code.toString(16).padStart(2, '0')}` : c;
+    return controle ? String.raw`\x${code.toString(16).padStart(2, '0')}` : c;
   }).join('');
 }
 
@@ -226,7 +226,7 @@ export function decouperLHistorique(sortie: string): {
 } {
   if (sortie === '') return { enregistrements: [], refus: [] };
   const champs = sortie.split('\0');
-  if (champs[champs.length - 1] === '') champs.pop();
+  if (champs.at(-1) === '') champs.pop();
   if (champs.length % 6 !== 0) return { enregistrements: [], refus: [HISTORIQUE_ILLISIBLE] };
   const enregistrements: EnregistrementDHistorique[] = [];
   for (let i = 0; i < champs.length; i += 6) {
