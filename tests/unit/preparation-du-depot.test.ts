@@ -113,8 +113,7 @@ async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {}, 
   const commandes: string[] = [];
   const table = { ...PREMIER_REMPLISSAGE, ...reponses };
   const executer: Executeur = async (commande, args) => {
-    const script = commande === "sh" ? (args[1] ?? "") : "";
-    const cle = commande === "sh" ? nomDuScript(script, args) : nomDeLaCommande(args);
+    const cle = nomDeLAppel(commande, args);
     commandes.push(cle);
     // Une réponse « images: … » ne vaut que pour la commande jouée dans l'arbre de la branche des images.
     const propre = `images: ${cle}`;
@@ -138,6 +137,12 @@ async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {}, 
     } },
   );
   return { code, erreurs, messages, commandes, avant, apres: depot() };
+}
+
+/** La clé d'un lancement dans la table des réponses : un script `sh`, la question posée à `tar`, ou une commande git. */
+function nomDeLAppel(commande: string, args: string[]): string {
+  if (commande === "sh") return nomDuScript(args[1] ?? "", args);
+  return commande === "tar" ? `tar ${args.join(" ")}` : nomDeLaCommande(args);
 }
 
 function nomDuScript(script: string, args: string[]): string {
@@ -739,4 +744,82 @@ describe("une préparation qui aboutit dit ce qu'elle a fait et ce qu'il reste �
     expect(issue.erreurs).toEqual([]);
     expect(issue.messages).toEqual(messages);
   });
+});
+
+/** Les trois étapes qui lancent `tar` par le `sh` du poste, chacune avec le scénario qui y mène et le refus qui la nomme. */
+const ETAPES_AVEC_TAR: [string, string, Scenario, string][] = [
+  ["l'extraction de la version", "extraire la version", {}, `L'extraction de la version « ${VERSION} » a échoué`],
+  ["la reprise du contenu", "reprendre le contenu", { reponses: DEJA_PREPARE }, "Le contenu du dépôt n’a pas pu être repris"],
+  [
+    "la reprise des images",
+    "reprendre les images",
+    { extraits: { "content/medias/a.json": FICHE("a") } },
+    "Les images de départ n’ont pas pu être reprises",
+  ],
+];
+
+/** Joue le scénario d'une étape avec l'issue voulue de son script, et au besoin celle de `tar --version`. */
+function jouerLEtape(scenario: Scenario, script: string, issue: SortieDeCommande, tar: Record<string, SortieDeCommande> = {}) {
+  return jouer({ ...scenario, reponses: { ...scenario.reponses, [script]: issue, ...tar } });
+}
+
+const SH_SANS_TAR = echouee(127, "sh: 1: tar: not found\n");
+const COMMANDE_DITE_INTROUVABLE = /est introuvable sur ce poste/i;
+const DEPOT_DIT_INTACT = /le dépôt n['’]a pas été modifié/i;
+
+/** Une raison par étape, plus longue que l’ancienne borne de 64 et tenant dans celle d’une raison : elle doit se lire en entier. */
+const RAISONS: Record<string, string> = {
+  "extraire la version": `tar: ${CHEMIN_LONG}/a.json: Cannot write: No space left on device`,
+  "reprendre le contenu": "fatal: pathspec 'content' did not match any files in the current repository HEAD",
+  "reprendre les images": "fatal: unable to read 9f2c41d07a6b3e58c1f0a4d2b7e9c6815d3fa024 from the object database",
+};
+
+describe("la commande d'extraction absente du poste est nommée (change 027, ticket 03)", () => {
+  it.each(ETAPES_AVEC_TAR)(
+    "SC-03a — tar introuvable à %s : la commande est nommée avec l'invitation à l'installer, sans refus d'étape",
+    async (_cas, script, scenario) => {
+      const issue = await jouerLEtape(scenario, script, SH_SANS_TAR, { "tar --version": absente });
+
+      expect(issue.commandes, "témoin : l'étape a été jouée").toContain(script);
+      expect(issue.code).toBe(1);
+      expect(issue.erreurs).toEqual([`${messageDeCommandeIntrouvable("tar")} Le dépôt n'a pas été modifié.`]);
+      expect(issue.apres).toEqual(issue.avant);
+      expect(ecritures(issue.commandes)).toEqual([]);
+    },
+  );
+
+  it.each(ETAPES_AVEC_TAR)(
+    "SC-03b — %s échoue et la commande donne sa raison : l'étape est nommée et la raison portée en entier",
+    async (_cas, script, scenario, etape) => {
+      const raison = RAISONS[script] ?? "";
+      const issue = await jouerLEtape(scenario, script, echouee(2, `${raison}\nseconde ligne\n`));
+
+      expect(RAISONS["extraire la version"], "témoin : la plus longue raison tient dans la borne").toHaveLength(295);
+      expect(issue.code).toBe(1);
+      expect(issue.erreurs).toHaveLength(1);
+      expect(issue.erreurs[0]).toContain(etape);
+      expect(issue.erreurs[0]).toContain(raison);
+      expect(issue.erreurs[0]).not.toContain("seconde ligne");
+      expect(issue.erreurs[0]).not.toContain("..");
+      expect(issue.erreurs[0]).not.toMatch(COMMANDE_DITE_INTROUVABLE);
+      expect(issue.erreurs[0]).toMatch(DEPOT_DIT_INTACT);
+      expect(issue.apres).toEqual(issue.avant);
+      expect(ecritures(issue.commandes)).toEqual([]);
+    },
+  );
+
+  it.each(ETAPES_AVEC_TAR)(
+    "SC-03b — %s rend 127 alors que tar répond : l'étape est refusée, aucune commande n'est dite introuvable",
+    async (_cas, script, scenario, etape) => {
+      const issue = await jouerLEtape(scenario, script, echouee(127, "sh: 1: git: Permission denied\n"));
+
+      expect(issue.code).toBe(1);
+      expect(issue.erreurs).toHaveLength(1);
+      expect(issue.erreurs[0]).toContain(etape);
+      expect(issue.erreurs[0]).not.toMatch(COMMANDE_DITE_INTROUVABLE);
+      expect(issue.erreurs[0]).toMatch(DEPOT_DIT_INTACT);
+      expect(issue.apres).toEqual(issue.avant);
+      expect(ecritures(issue.commandes)).toEqual([]);
+    },
+  );
 });

@@ -55,7 +55,7 @@
  * (même raison que `scripts/preparer-worker-de-test.mjs`).
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 
@@ -1204,6 +1204,35 @@ exec "$vrai" "$@"
     const rejeu = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
     consigne.amorce[nom] = { geste, refus: designees.length, apresLArret, rejeu, apresLeRejeu: releverLAmorce(clone) };
   }
+}
+
+// Change 027, ticket 03 : un poste sans `tar`. Le PATH ne porte que `git` et `sh` ; la préparation d'un dépôt vide
+// bute sur l'extraction de la version.
+{
+  const dossier = resolve(DEPOT_DU_CLIENT, 'sans-tar');
+  const clone = resolve(dossier, 'depot');
+  const commandes = resolve(dossier, 'commandes');
+  cloneVide(clone);
+  mkdirSync(commandes, { recursive: true });
+  for (const nom of ['git', 'sh']) {
+    const vraie = spawnSync('sh', ['-c', `command -v ${nom}`], { encoding: 'utf8' }).stdout.trim();
+    if (vraie === '') echouer(`${nom} est introuvable : le banc ne peut pas composer un poste sans tar.`);
+    symlinkSync(vraie, resolve(commandes, nom));
+  }
+  const env = { ...ENVIRONNEMENT_AVEC_CLE, PATH: commandes };
+  const tarTrouve = spawnSync(resolve(commandes, 'sh'), ['-c', 'command -v tar'], { stdio: 'pipe', env }).status === 0;
+  const r = spawnSync(
+    globalThis.process.execPath,
+    [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', clone, '--version', ETIQUETTE, '--instance', resolve(INSTANCES, 'b.json')],
+    { cwd: PRODUIT_JETABLE, encoding: 'utf8', stdio: 'pipe', env },
+  );
+  consigne.sansTar = {
+    tarTrouve,
+    geste: { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` },
+    aUnCommit: git(clone, ['rev-parse', '--verify', '--quiet', 'HEAD'], { tolerer: true }).status === 0,
+    aUneBrancheMedia: git(clone, ['rev-parse', '--verify', '--quiet', 'refs/heads/media'], { tolerer: true }).status === 0,
+    entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git'),
+  };
 }
 
 writeFileSync(resolve(DEPOT_DU_CLIENT, 'resultat.json'), JSON.stringify(consigne));

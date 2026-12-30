@@ -261,17 +261,36 @@ async function verifierLaSuiteDesVersions(poste: Poste, aDejaUnCommit: boolean):
   return continuer({ avertissement: null });
 }
 
+/**
+ * Joue un script du `sh` du poste qui extrait avec `tar` ; son échec arrête sur la phrase de
+ * `refus`, qui reçoit la raison à y placer (vide quand le script n'a rien dit). Le code 127 ne dit pas
+ * quelle commande manque : il fait seulement poser la question à `tar`, et c'est le lanceur qui constate son absence.
+ */
+async function jouerUnScriptAvecTar(
+  poste: Poste,
+  script: string,
+  args: string[],
+  refus: (detail: string) => string,
+): Promise<Etape<null>> {
+  const sortie = await poste.executer('sh', ['-c', script, 'sh', ...args], {});
+  if (sortie.code === 0) return continuer(null);
+  if (sortie.code === 127) await poste.executer('tar', ['--version'], {});
+  const raison = raisonDUneErreur(sortie.stderr);
+  return arreter(refus(raison === '' ? '' : ` (${raison})`));
+}
+
 /** 3. La version, extraite à l'écart, sans les exclusions. */
 async function extraireLaVersion(poste: Poste, temporaire: string): Promise<Etape<{ arbre: string }>> {
   const { options, fichiers } = poste;
   const arbre = joindre(temporaire, 'arbre');
   fichiers.creerUnDossier(arbre);
-  const extraction = await poste.executer(
-    'sh',
-    ['-c', 'p="$1"; v="$2"; d="$3"; shift 3; git -C "$p" archive --format=tar -o "$d.tar" "$v" -- . "$@" && tar -x -f "$d.tar" -C "$d"', 'sh', options.produit, options.version, arbre, ...specificationsDExclusion()],
-    {},
+  const extraction = await jouerUnScriptAvecTar(
+    poste,
+    'p="$1"; v="$2"; d="$3"; shift 3; git -C "$p" archive --format=tar -o "$d.tar" "$v" -- . "$@" && tar -x -f "$d.tar" -C "$d"',
+    [options.produit, options.version, arbre, ...specificationsDExclusion()],
+    (detail) => `L'extraction de la version « ${options.version} » a échoué${detail} ; le dépôt n'a pas été modifié.`,
   );
-  if (extraction.code !== 0) return arreter(`L'extraction de la version « ${options.version} » a échoué ; le dépôt n'a pas été modifié.`);
+  if (extraction.suite === 'arreter') return extraction;
   return continuer({ arbre });
 }
 
@@ -285,12 +304,13 @@ async function composerLeContenu(
   const { cible, options, fichiers } = poste;
   if (contenu === 'garder') {
     fichiers.retirer(joindre(arbre, 'content'));
-    const reprise = await poste.executer(
-      'sh',
-      ['-c', 'git -C "$1" archive --format=tar -o "$2.reprise.tar" HEAD content && tar -x -f "$2.reprise.tar" -C "$2"', 'sh', cible, arbre],
-      {},
+    const reprise = await jouerUnScriptAvecTar(
+      poste,
+      'git -C "$1" archive --format=tar -o "$2.reprise.tar" HEAD content && tar -x -f "$2.reprise.tar" -C "$2"',
+      [cible, arbre],
+      (detail) => `Le contenu du dépôt n’a pas pu être repris${detail} ; le dépôt n’a pas été modifié.`,
     );
-    if (reprise.code !== 0) return arreter('Le contenu du dépôt n’a pas pu être repris ; le dépôt n’a pas été modifié.');
+    if (reprise.suite === 'arreter') return reprise;
   } else if (options.pagesDeDepart) {
     fichiers.retirer(joindre(arbre, 'content/pages'));
     fichiers.copier(options.pagesDeDepart, joindre(arbre, 'content/pages'));
@@ -343,12 +363,13 @@ async function reprendreLesOctets(poste: Poste, temporaire: string, identites: s
   const octets = joindre(temporaire, 'octets');
   poste.fichiers.creerUnDossier(octets);
   if (source !== null && retenues.length > 0) {
-    const tire = await poste.executer(
-      'sh',
-      ['-c', 'p="$1"; r="$2"; d="$3"; shift 3; git -C "$p" archive --format=tar -o "$d.tar" "$r" -- "$@" && tar -x -f "$d.tar" -C "$d"', 'sh', produit, source, octets, ...retenues],
-      {},
+    const tire = await jouerUnScriptAvecTar(
+      poste,
+      'p="$1"; r="$2"; d="$3"; shift 3; git -C "$p" archive --format=tar -o "$d.tar" "$r" -- "$@" && tar -x -f "$d.tar" -C "$d"',
+      [produit, source, octets, ...retenues],
+      (detail) => `Les images de départ n’ont pas pu être reprises${detail} ; le dépôt n’a pas été modifié.`,
     );
-    if (tire.code !== 0) return arreter('Les images de départ n’ont pas pu être reprises ; le dépôt n’a pas été modifié.');
+    if (tire.suite === 'arreter') return tire;
   }
   return continuer({ images: octets });
 }
