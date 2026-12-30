@@ -926,3 +926,46 @@ describe("un arrêt pendant l'écriture remet le vrai dépôt dans son état d'a
     expect(geste.sortie).toMatch(/remis dans son état d['’]avant/i);
   });
 });
+
+describe("un arrêt sur la branche des images dit que l'enregistrement principal est fait, sur un vrai dépôt (change 026, ticket 04)", () => {
+  interface AmorceRelevee {
+    readonly dernierEnregistrement: string;
+    readonly statut: string;
+    readonly images: Record<string, string> | null;
+    readonly arbresDeTravail: number;
+  }
+  interface Amorce {
+    readonly geste: Geste;
+    readonly refus: number;
+    readonly apresLArret: AmorceRelevee;
+    readonly rejeu: Geste;
+    readonly apresLeRejeu: AmorceRelevee;
+  }
+  const amorce = (nom: string): Amorce => {
+    const consigne = lire() as Resultat & { amorce?: Record<string, Amorce> };
+    const releve = consigne.amorce?.[nom];
+    if (releve === undefined) throw new Error(`scénario d'amorce « ${nom} » absent de resultat.json`);
+    return releve;
+  };
+
+  it.each(['creation', 'ajout', 'enregistrement'])(
+    "SC-04a — dépôt vide, l'amorce échoue (%s) : le message dit l'enregistrement principal fait, et le rejeu amorce la branche des images",
+    (nom) => {
+      const { geste, refus, apresLArret, rejeu, apresLeRejeu } = amorce(nom);
+      expect(refus, "témoin : le faux git a refusé une commande de l'amorce").toBe(1);
+      expect(apresLArret.dernierEnregistrement, "témoin : l'enregistrement principal est posé").toMatch(/^[0-9a-f]{40}$/);
+      expect(geste.code).not.toBe(0);
+      expect(geste.sortie).toMatch(
+        /(le commit|l['’]enregistrement) principal est fait ; rejouer la même commande amorcera la branche des images\./i,
+      );
+      expect(apresLArret.images, 'aucune branche des images à moitié créée').toBeNull();
+      expect(apresLArret.arbresDeTravail, "l'arbre de travail temporaire est retiré").toBe(1);
+
+      expect(rejeu.code, rejeu.sortie).toBe(0);
+      expect(Object.keys(apresLeRejeu.images ?? {}).length).toBeGreaterThan(0);
+      expect(apresLeRejeu.dernierEnregistrement).toBe(apresLArret.dernierEnregistrement);
+      expect(apresLeRejeu.statut).toBe('');
+      expect(apresLeRejeu.arbresDeTravail).toBe(1);
+    },
+  );
+});

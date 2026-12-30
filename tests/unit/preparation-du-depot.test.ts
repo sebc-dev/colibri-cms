@@ -23,6 +23,12 @@ const INSTANCE = JSON.stringify({ domain: "exemple.fr", senderAddress: "devis@ex
 const reussie = (stdout = ""): SortieDeCommande => ({ code: 0, stdout, stderr: "" });
 const echouee = (code = 1, stderr = ""): SortieDeCommande => ({ code, stdout: "", stderr });
 
+/** Les dossiers que l'amorce de la branche des images compose dans le dossier temporaire. */
+const dossierTemporaire = (prefixe: string) => `/tmp/${prefixe}1`;
+const TEMPORAIRE = dossierTemporaire("depot-du-client-");
+const ARBRE_DES_IMAGES = `${TEMPORAIRE}/branche-media`;
+const OCTETS = `${TEMPORAIRE}/octets`;
+
 /** Un disque en mémoire : les fichiers par chemin ; un dossier existe par son entrée ou par son contenu. */
 function disqueEnMemoire(initial: Record<string, string>) {
   const fichiers = new Map(Object.entries(initial));
@@ -48,7 +54,7 @@ function disqueEnMemoire(initial: Record<string, string>) {
     creerUnDossier: (chemin) => {
       dossiers.add(chemin);
     },
-    creerUnDossierTemporaire: (prefixe) => `/tmp/${prefixe}1`,
+    creerUnDossierTemporaire: dossierTemporaire,
     copier: (source, destination) => {
       for (const c of sous(source)) fichiers.set(`${destination}${c.slice(source.length)}`, fichiers.get(c) ?? "");
     },
@@ -110,7 +116,9 @@ async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {}, 
     const script = commande === "sh" ? (args[1] ?? "") : "";
     const cle = commande === "sh" ? nomDuScript(script, args) : nomDeLaCommande(args);
     commandes.push(cle);
-    const reponse = table[cle] ?? reussie();
+    // Une réponse « images: … » ne vaut que pour la commande jouée dans l'arbre de la branche des images.
+    const propre = `images: ${cle}`;
+    const reponse = table[args[1] === ARBRE_DES_IMAGES && propre in table ? propre : cle] ?? reussie();
     if (cle === "extraire la version" && reponse.code === 0) {
       for (const [nom, texte] of Object.entries(extraits)) acces.ecrire(`${args[5]}/${nom}`, texte);
     }
@@ -550,4 +558,66 @@ describe("un arrêt pendant l'écriture remet le dépôt dans son état d'avant"
     expect(issue.erreurs[0]).not.toMatch(DIT_INTACT);
     expect(issue.erreurs[0]).not.toMatch(/remis dans son état d['’]avant/i);
   });
+});
+
+const CREATION = `worktree add --quiet --orphan -b media ${ARBRE_DES_IMAGES}`;
+const RETRAIT_DE_L_ARBRE = `worktree remove --force ${ARBRE_DES_IMAGES}`;
+const RETRAIT_DE_LA_BRANCHE = "branch -D media";
+const POSE_DES_IMAGES = "commit --no-gpg-sign --quiet --allow-empty -m livraison : images de départ";
+const POSE_DES_IMAGES_COPIEES = "commit --no-gpg-sign --quiet -m livraison : images de départ";
+
+const PRINCIPAL_FAIT =
+  /\. (le commit|l['’]enregistrement) principal est fait ; rejouer la même commande amorcera la branche des images\.$/i;
+
+/** Des images reprises à copier, et une copie vers l'arbre de la branche des images qui lève. */
+const COPIE_QUI_LACHE: Scenario = {
+  extraits: { "content/medias/a.json": FICHE("a") },
+  disque: { [`${OCTETS}/medias/a.png`]: "octets" },
+  saboter: (acces) => ({
+    ...acces,
+    copier: (source, destination) => {
+      if (destination.startsWith(`${ARBRE_DES_IMAGES}/`)) throw new Error("ENOSPC : disque plein");
+      acces.copier(source, destination);
+    },
+  }),
+};
+
+const ARRETS_DE_L_AMORCE: [string, Scenario, string[]][] = [
+  ["à sa création", { reponses: { [CREATION]: ECHEC } }, ["n'a pas pu être créée", "fatal: index verrouillé"]],
+  ["à la copie des images", COPIE_QUI_LACHE, ["ENOSPC : disque plein"]],
+  [
+    "à leur ajout",
+    { reponses: { [`images: ${AJOUT}`]: ECHEC } },
+    ["n'ont pas pu être ajoutées", "fatal: index verrouillé"],
+  ],
+  [
+    "à son enregistrement",
+    { reponses: { [POSE_DES_IMAGES]: ECHEC } },
+    ["git commit a échoué sur la branche des images", "fatal: index verrouillé"],
+  ],
+];
+
+describe("un arrêt sur la branche des images dit que l'enregistrement principal est fait", () => {
+  it.each(ARRETS_DE_L_AMORCE)(
+    "SC-04a — l'amorce échoue %s : le message le dit, et rien ne reste qui gêne un rejeu",
+    async (_cas, scenario, causes) => {
+      const issue = await jouer(scenario);
+
+      expect(issue.commandes, "témoin : l'enregistrement principal est posé").toContain(PREMIER);
+      expect(issue.code).toBe(1);
+      expect(issue.erreurs).toHaveLength(1);
+      for (const cause of causes) expect(issue.erreurs[0]).toContain(cause);
+      expect(issue.erreurs[0]).toMatch(PRINCIPAL_FAIT);
+      expect(issue.erreurs[0]).not.toContain("..");
+      expect(issue.erreurs[0]).not.toMatch(DIT_INTACT);
+      // Le ménage de l'amorce : ni arbre de travail temporaire, ni branche des images à moitié créée.
+      expect(issue.commandes.slice(-2)).toEqual([RETRAIT_DE_L_ARBRE, RETRAIT_DE_LA_BRANCHE]);
+      expect(issue.commandes).not.toContain(POSE_DES_IMAGES_COPIEES);
+      // L'enregistrement principal n'est pas défait.
+      expect(Object.keys(issue.apres)).toContain(`${CIBLE}/instance.json`);
+      for (const defaire of [RESTAURATION, NETTOYAGE, VIDAGE_DE_L_INDEX]) {
+        expect(issue.commandes).not.toContain(defaire);
+      }
+    },
+  );
 });
