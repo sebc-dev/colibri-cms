@@ -14,14 +14,27 @@ import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
-import { creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse } from '../src/platform/instance/plateforme-de-livraison.ts';
+import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
+ * Geste `controler <dépôt>` : juge le dépôt sans rien écrire. Une commande absente du poste arrête le
+ * geste, qui la nomme : le dépôt n'est alors pas jugé.
  * @param {string} depot chemin du dépôt contrôlé
  * @param {Record<string, (...args: string[]) => unknown>} acces accès fichiers reçus en paramètre (seul « lire » est utilisé)
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
  */
 export async function controler(depot, acces, sortie, proscrits = []) {
+  try {
+    return await jugerLeDepot(depot, acces, sortie, proscrits);
+  } catch (erreur) {
+    if (!(erreur instanceof CommandeIntrouvable)) throw erreur;
+    sortie?.error(`${erreur.message} Rien n'a été écrit.`);
+    return { code: 1, refus: [] };
+  }
+}
+
+/** Le jugement du dépôt ; lève `CommandeIntrouvable` quand une lecture n'a pas pu lancer sa commande. */
+async function jugerLeDepot(depot, acces, sortie, proscrits) {
   const lire = acces.lire;
   if (typeof lire !== 'function') throw new TypeError('accès fichiers : « lire » manquant');
   const refus = await controlerLeDepot(depot, lire);
@@ -51,7 +64,8 @@ export async function controler(depot, acces, sortie, proscrits = []) {
     let enregistrements = null;
     try {
       enregistrements = await acces.historique(depot);
-    } catch {
+    } catch (erreur) {
+      if (erreur instanceof CommandeIntrouvable) throw erreur;
       refus.push({ champ: 'historique', motif: 'illisible : l’historique du dépôt n’a pas pu être contrôlé' });
     }
     if (enregistrements !== null) refus.push(...controlerLHistorique(enregistrements, proscrits));
@@ -63,7 +77,8 @@ export async function controler(depot, acces, sortie, proscrits = []) {
     let versions = null;
     try {
       versions = await acces.anciennesVersions(depot);
-    } catch {
+    } catch (erreur) {
+      if (erreur instanceof CommandeIntrouvable) throw erreur;
       refus.push({ champ: 'anciennes versions', motif: 'illisibles : les anciennes versions des fichiers n’ont pas pu être contrôlées' });
     }
     if (versions !== null) {
@@ -405,12 +420,15 @@ export async function principal(argv, acces, sortie) {
 /**
  * Lectures du dépôt contrôlé par le geste `controler` : fichiers suivis, historique, anciennes versions.
  * Les deux lanceurs sont reçus en paramètre ; `executerEnFlux` rend les octets de la sortie en morceaux.
+ * Une commande absente du poste lève `CommandeIntrouvable`, quelle que soit la lecture.
  */
 export function lecturesDuDepot(executer, executerEnFlux) {
+  const lancer = signalerLesCommandesAbsentes(executer);
+  const lancerLeFlux = signalerLesCommandesAbsentes(executerEnFlux);
   return {
-    lister: (depot) => listerLesVersionnes(depot, executer),
-    historique: (depot) => lireLHistorique(depot, executer),
-    anciennesVersions: (depot) => lireLesAnciennesVersions(depot, executer, executerEnFlux),
+    lister: (depot) => listerLesVersionnes(depot, lancer),
+    historique: (depot) => lireLHistorique(depot, lancer),
+    anciennesVersions: (depot) => lireLesAnciennesVersions(depot, lancer, lancerLeFlux),
   };
 }
 

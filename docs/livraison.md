@@ -277,6 +277,8 @@ git -C <dépôt> push -u origin HEAD:main
   **avant** de rejouer `depot`. Sans elle, le rejeu peut tenir une branche restée pour déjà posée.
 - **Version antérieure à celle que le dépôt porte** : `depot` la refuse et le dépôt est intact. Rien à
   faire : choisir une version qui suit celle du dépôt, ou ne pas passer, et aller directement à P5.
+- **`controler` dit que la commande « git » est introuvable** : le dépôt n'a pas été contrôlé et rien
+  n'a été écrit. Installer git sur le poste, puis rejouer la même commande ; on ne pousse pas avant.
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige
   dans le produit, par une nouvelle version étiquetée ; `depot` est rejoué sur un clone neuf avec cette
   version.
