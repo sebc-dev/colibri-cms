@@ -14,7 +14,7 @@ import { cheminPourUnMessage, raisonDUneErreur } from '../src/platform/instance/
 import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
-import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
+import { ENTREES_DECLAREES, composerLInventaire, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
 import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
 import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
@@ -298,6 +298,46 @@ function lireLesProscrits(argv, sortie) {
   return liste;
 }
 
+/** Geste `semer` en ligne de commande ; une adresse vide n'est pas une adresse absente : le geste la refuse. */
+async function jouerLeSemis(argv, acces, sortie) {
+  const [, depot, adresse] = argv;
+  if (!depot || adresse === undefined) {
+    sortie.error('usage : livraison.mjs semer <dépôt> <adresse>');
+    return 2;
+  }
+  return (await semer(depot, adresse, acces, sortie)).code;
+}
+
+/** Lit le dépôt, l'adresse du client et `--sortie` du geste `inventaire` ; null (message écrit) si les arguments sont invalides. */
+function lireLesOptionsDeLInventaire(argv, sortie) {
+  const [, depot, adresse] = argv;
+  const position = argv.indexOf('--sortie');
+  const dossier = position === -1 ? undefined : argv[position + 1];
+  if (!depot || adresse === undefined || !dossier || dossier.startsWith('--')) {
+    sortie.error('usage : livraison.mjs inventaire <dépôt> <adresse du client> --sortie <dossier>');
+    return null;
+  }
+  return { depot, adresse, dossier };
+}
+
+/**
+ * Geste `inventaire` en ligne de commande. L'emplacement est jugé avant toute lecture vers la plateforme : une
+ * seule question à git, le dossier passé en argument distinct (jamais interpolé dans une commande de shell).
+ */
+async function jouerLInventaire(argv, acces, sortie) {
+  const options = lireLesOptionsDeLInventaire(argv, sortie);
+  if (options === null) return 2;
+  const { depot, adresse, dossier } = options;
+  if (typeof acces.executer !== 'function') throw new TypeError('accès : « executer » requis');
+  const question = await acces.executer('git', ['-C', dossier, 'rev-parse', '--is-inside-work-tree'], { LC_ALL: 'C' });
+  const refus = refusDeLEmplacement(dossier, question);
+  if (refus !== null) {
+    sortie.error(refus);
+    return 1;
+  }
+  return (await inventaire(depot, adresse, acces, sortie, dossier)).code;
+}
+
 /**
  * Point d'entrée en ligne de commande : `controler <dépôt>`, `base <dépôt>`, `semer <dépôt> <adresse>`
  * ou `inventaire <dépôt> <adresse du client> --sortie <dossier>`.
@@ -306,52 +346,9 @@ function lireLesProscrits(argv, sortie) {
  * @param {{ log: (m: string) => void, error: (m: string) => void }} sortie
  */
 export async function principal(argv, acces, sortie) {
-  const [geste, depot, adresse] = argv;
-  if (geste === 'semer') {
-    if (!depot || adresse === undefined) {
-      sortie.error('usage : livraison.mjs semer <dépôt> <adresse>');
-      return 2;
-    }
-    return (await semer(depot, adresse, acces, sortie)).code;
-  }
-  if (geste === 'inventaire') {
-    const position = argv.indexOf('--sortie');
-    const dossier = position === -1 ? undefined : argv[position + 1];
-    if (!depot || adresse === undefined || dossier === undefined || dossier === '' || dossier.startsWith('--')) {
-      sortie.error('usage : livraison.mjs inventaire <dépôt> <adresse du client> --sortie <dossier>');
-      return 2;
-    }
-    // L'emplacement est jugé avant toute lecture vers la plateforme : une seule question à git,
-    // le dossier passé en argument distinct (jamais interpolé dans une commande de shell).
-    if (typeof acces.executer !== 'function') {
-      throw new TypeError('accès : « executer » requis');
-    }
-    const emplacement = cheminPourUnMessage(dossier);
-    const question = await acces.executer('git', ['-C', dossier, 'rev-parse', '--is-inside-work-tree'], { LC_ALL: 'C' });
-    if (question.introuvable === true) {
-      sortie.error(`${messageDeCommandeIntrouvable('git')} L'inventaire n'a pas été écrit.`);
-      return 1;
-    }
-    if (question.code === 0 && String(question.stdout).trim() === 'true') {
-      sortie.error(
-        `L'emplacement « ${emplacement} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`,
-      );
-      return 1;
-    }
-    if (/No such file or directory|not a directory|cannot change to/i.test(String(question.stderr ?? ''))) {
-      sortie.error(`L'emplacement « ${emplacement} » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.`);
-      return 1;
-    }
-    const erreurDeGit = String(question.stderr ?? '');
-    if (question.code === 0 || !/not a git repository/i.test(erreurDeGit)) {
-      const premièreLigneDuStderr = raisonDUneErreur(erreurDeGit.trim());
-      sortie.error(
-        `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${premièreLigneDuStderr || 'réponse inattendue'}) ; l'inventaire n'a pas été écrit.`,
-      );
-      return 1;
-    }
-    return (await inventaire(depot, adresse, acces, sortie, dossier)).code;
-  }
+  const [geste, depot] = argv;
+  if (geste === 'semer') return jouerLeSemis(argv, acces, sortie);
+  if (geste === 'inventaire') return jouerLInventaire(argv, acces, sortie);
   if (geste === 'depot') {
     const options = lireLesOptionsDuDepot(argv, sortie);
     if (options === null) return 2;

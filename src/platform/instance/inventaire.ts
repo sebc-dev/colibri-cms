@@ -3,7 +3,10 @@
  * des clés et liaisons que le produit lit, confrontée à ce que la plateforme
  * observe. Fonction pure (liste + observations -> texte). Aucun champ de
  * valeur : seuls des noms entrent ici, jamais ce que ces noms désignent.
+ * L'emplacement où l'écrire est jugé ici aussi, sur la réponse de git.
  */
+import { cheminPourUnMessage, raisonDUneErreur } from './depot-du-client.ts';
+import { messageDeCommandeIntrouvable, type SortieDeCommande } from './plateforme-de-livraison.ts';
 
 export interface EntreeDeclaree {
   nom: string;
@@ -143,4 +146,22 @@ export function composerLInventaire(
     '',
   );
   return sortie.join('\n');
+}
+
+/**
+ * Le refus de l'emplacement désigné pour l'inventaire, jugé sur la réponse de git à « ce dossier est-il dans un
+ * dépôt versionné ? » ; `null` seulement si git a dit qu'il n'est dans aucun : le doute est un refus.
+ */
+export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande): string | null {
+  const emplacement = cheminPourUnMessage(dossier);
+  if (reponse.introuvable === true) return `${messageDeCommandeIntrouvable('git')} L'inventaire n'a pas été écrit.`;
+  if (reponse.code === 0 && reponse.stdout.trim() === 'true') {
+    return `L'emplacement « ${emplacement} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`;
+  }
+  if (/No such file or directory|not a directory|cannot change to/i.test(reponse.stderr)) {
+    return `L'emplacement « ${emplacement} » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.`;
+  }
+  if (reponse.code !== 0 && /not a git repository/i.test(reponse.stderr)) return null;
+  const raison = raisonDUneErreur(reponse.stderr.trim()) || 'réponse inattendue';
+  return `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${raison}) ; l'inventaire n'a pas été écrit.`;
 }
