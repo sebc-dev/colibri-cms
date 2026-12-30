@@ -9,6 +9,7 @@ import {
   IDENTITE_DE_LIVRAISON,
   choisirLesImages,
   decider,
+  direLEtatDuDepot,
   estExclu,
   identiteDeLaFiche,
   jugerLaTeteDeLOrigine,
@@ -207,5 +208,23 @@ describe("la réponse du dépôt du client sur sa branche principale (change 023
   ])("SC-04b — une réponse sans forme d'enregistrement (%s) n'est jamais prise pour à jour", (_cas, sortie) => {
     expect(jugerLaTeteDeLOrigine(sortie, SHA)).toBeNull();
     expect(jugerLaTeteDeLOrigine(sortie, "")).toBeNull();
+  });
+});
+
+describe("la commande de remise en état se colle telle quelle dans un terminal (change 026, ticket 03)", () => {
+  const CHEMINS: [string, string, string][] = [
+    ["sans surprise : laissé nu", "/home/client_1/site-2.0", "/home/client_1/site-2.0"],
+    ["à espace : entre apostrophes", "/home/client/mon site", "'/home/client/mon site'"],
+    ["à apostrophe : l'apostrophe est échappée", "/home/client/l'atelier", String.raw`'/home/client/l'\''atelier'`],
+    ["à caractères du shell : rien n'y est interprété", "/home/$HOME/`x`;y", "'/home/$HOME/`x`;y'"],
+  ];
+
+  it.each(CHEMINS)("SC-03d — un chemin %s", (_cas, cible, ecrit) => {
+    expect(direLEtatDuDepot({ etat: "reste-modifie", cible, aDejaUnCommit: true })).toBe(
+      `Le dépôt est resté modifié. Pour le remettre dans son état d'avant, lancez : git -C ${ecrit} reset --hard HEAD && git -C ${ecrit} clean -fd`,
+    );
+    expect(direLEtatDuDepot({ etat: "reste-modifie", cible, aDejaUnCommit: false })).toBe(
+      `Le dépôt est resté modifié. Pour le remettre dans son état d'avant, lancez : git -C ${ecrit} read-tree --empty && git -C ${ecrit} clean -ffdx`,
+    );
   });
 });

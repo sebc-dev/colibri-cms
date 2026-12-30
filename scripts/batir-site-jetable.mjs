@@ -1041,12 +1041,71 @@ function etatDesReferences(depot) {
   consigne.images = { depart, ajoutee: { identite, fiches: lireLesFiches(clone), octets: octetsDeLaBranche(clone) } };
 }
 
-// Change 026, ticket 03 : l'ajout des fichiers échoue une fois l'écriture commencée. Un faux `git`, en tête du
-// PATH, refuse `add` et passe la main au vrai `git` pour tout le reste ; l'état du dépôt est relevé avant et après.
-{
-  const racine = resolve(DEPOT_DU_CLIENT, 'arret');
+// Change 026, tickets 03 et 04 : un arrêt une fois l'écriture commencée, provoqué par un faux `git` en tête du PATH.
+
+const REFUSER = "echo 'commande refusée par le banc' >&2; exit 1";
+
+/**
+ * Joue `depot` avec un faux `git` : `action` remplace chaque commande que `condition` désigne, le vrai `git` reçoit
+ * tout le reste. La commande est reconnue à son nom, où qu'elle soit : les options générales de git (`-C <dossier>`,
+ * `-c <réglage>`…) sont passées d'abord. `condition` et `action` disposent de `$commande`, `$suite` (le mot qui la
+ * suit), `$dossier` (celui de `-C`) et `$vrai` (le vrai `git`).
+ * Rend l'issue du geste et, pour chaque commande désignée, le nombre de fichiers que l'index portait alors en attente.
+ */
+function jouerAvecUnFauxGit(dossier, clone, { condition, action = REFUSER }, instance, version) {
   const vraiGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   if (vraiGit === '') echouer('git est introuvable : le faux git du banc ne peut pas lui passer la main.');
+  const dossierFaux = resolve(dossier, 'faux-git');
+  const releveFaux = resolve(dossier, 'faux-git-releve.txt');
+  mkdirSync(dossierFaux, { recursive: true });
+  writeFileSync(
+    resolve(dossierFaux, 'git'),
+    `#!/bin/sh
+vrai='${vraiGit}'
+dossier=. commande= suite= attendu=
+for mot do
+  if [ -n "$attendu" ]; then
+    if [ "$attendu" = -C ]; then dossier=$mot; fi
+    attendu=
+  elif [ -z "$commande" ]; then
+    case "$mot" in
+      -C | -c | --git-dir | --work-tree | --namespace) attendu=$mot ;;
+      -*) ;;
+      *) commande=$mot ;;
+    esac
+  else
+    suite=$mot
+    break
+  fi
+done
+if ${condition}; then
+  attente=$("$vrai" -C "$dossier" diff --cached --name-only | wc -l)
+  printf '%s %s\\n' "$commande" "$attente" >> '${releveFaux}'
+  ${action}
+fi
+exec "$vrai" "$@"
+`,
+    { mode: 0o755 },
+  );
+  const r = spawnSync(
+    globalThis.process.execPath,
+    [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', clone, '--version', version, ...(instance === null ? [] : ['--instance', instance])],
+    { cwd: PRODUIT_JETABLE, encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_AVEC_CLE, PATH: `${dossierFaux}:${ENVIRONNEMENT_AVEC_CLE.PATH ?? ''}` } },
+  );
+  const lignes = existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean) : [];
+  return {
+    geste: { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` },
+    designees: lignes.map((ligne) => {
+      const [commande, attente] = ligne.split(/\s+/);
+      return { commande, enAttente: Number(attente) };
+    }),
+  };
+}
+
+// Ticket 03 : l'ajout ou l'enregistrement des fichiers échoue, sur un dépôt déjà préparé puis sur un dépôt vide ;
+// puis la remise en état échoue à son tour. L'état du dépôt est relevé avant et après.
+{
+  const racine = resolve(DEPOT_DU_CLIENT, 'arret');
   const releverLEtat = (clone) => ({
     fichiers: empreintes(clone, 'HEAD'),
     dernierEnregistrement: git(clone, ['rev-parse', '--verify', '--quiet', 'HEAD'], { tolerer: true }).stdout.trim(),
@@ -1054,52 +1113,64 @@ function etatDesReferences(depot) {
     statut: git(clone, ['status', '--porcelain']).stdout,
     entreesALaRacine: readdirSync(clone).filter((n) => n !== '.git').sort(),
   });
-  const jouerAvecAjoutRefuse = (nom, clone, instance, version) => {
-    const dossierFaux = resolve(racine, `${nom}/faux-git`);
-    const releveFaux = resolve(racine, `${nom}/faux-git-releve.txt`);
-    mkdirSync(dossierFaux, { recursive: true });
-    writeFileSync(
-      resolve(dossierFaux, 'git'),
-      `#!/bin/sh\nif [ "$3" = add ]; then printf '%s\\n' "$*" >> '${releveFaux}'; echo 'ajout refusé par le banc' >&2; exit 1; fi\nexec '${vraiGit}' "$@"\n`,
-      { mode: 0o755 },
-    );
+  const jouerLArret = (nom, etat, commandes, nomDuDepot = 'depot') => {
+    const dossier = resolve(racine, nom);
+    const clone = resolve(dossier, nomDuDepot);
+    cloneVide(clone);
+    if (etat === 'prepare') jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
     const avant = releverLEtat(clone);
-    const r = spawnSync(
-      globalThis.process.execPath,
-      [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', clone, '--version', version, ...(instance === null ? [] : ['--instance', instance])],
-      { cwd: PRODUIT_JETABLE, encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_AVEC_CLE, PATH: `${dossierFaux}:${ENVIRONNEMENT_AVEC_CLE.PATH ?? ''}` } },
-    );
+    const condition = commandes.map((commande) => `[ "$commande" = ${commande} ]`).join(' || ');
+    const [instance, version] = etat === 'prepare' ? [null, ETIQUETTE_SUIVANTE] : [resolve(INSTANCES, 'b.json'), ETIQUETTE];
+    const joue = jouerAvecUnFauxGit(dossier, clone, { condition }, instance, version);
+    return { clone, releve: { ...joue, avant, apres: releverLEtat(clone) } };
+  };
+  // La commande de secours est lue dans le message et lancée telle quelle, avec le vrai `git`. `GIT_CEILING_DIRECTORIES` :
+  // un chemin mal protégé ne doit jamais désigner le dépôt qui contient le banc.
+  const jouerLaRemise = (nom, etat, commandes) => {
+    const { clone, releve } = jouerLArret(nom, etat, commandes, "dépôt de l'atelier");
+    const secours = /lancez : (git -C .*)$/m.exec(releve.geste.sortie)?.[1] ?? null;
+    const r = secours === null ? null : spawnSync('sh', ['-c', secours], { cwd: resolve(racine, nom), encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_DU_POSTE, GIT_CEILING_DIRECTORIES: DEPOT_DU_CLIENT } });
     return {
-      geste: { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` },
-      avant,
-      apres: releverLEtat(clone),
-      ajoutsRefuses: existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean).length : 0,
+      ...releve,
+      secours,
+      issueDuSecours: r === null ? null : { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` },
+      apresLeSecours: releverLEtat(clone),
     };
   };
-
-  const prepare = resolve(racine, 'prepare/depot');
-  cloneVide(prepare);
-  jouerLeGeste(PRODUIT_JETABLE, prepare, resolve(INSTANCES, 'b.json'));
-  const vide = resolve(racine, 'vide/depot');
-  cloneVide(vide);
+  const { releve: prepare } = jouerLArret('prepare', 'prepare', ['add']);
+  const { releve: vide } = jouerLArret('vide', 'vide', ['add']);
   consigne.arret = {
-    prepare: jouerAvecAjoutRefuse('prepare', prepare, null, ETIQUETTE_SUIVANTE),
-    vide: jouerAvecAjoutRefuse('vide', vide, resolve(INSTANCES, 'b.json'), ETIQUETTE),
+    prepare: { ...prepare, ajoutsRefuses: prepare.designees.length },
+    vide: { ...vide, ajoutsRefuses: vide.designees.length },
+    enregistrementPrepare: jouerLArret('enregistrement-prepare', 'prepare', ['commit']).releve,
+    enregistrementVide: jouerLArret('enregistrement-vide', 'vide', ['commit']).releve,
+    remise: {
+      reprise: jouerLaRemise('remise-reprise', 'prepare', ['commit', 'reset']),
+      nettoyage: jouerLaRemise('remise-nettoyage', 'prepare', ['add', 'clean']),
+      vidage: jouerLaRemise('remise-vidage', 'vide', ['commit', 'read-tree']),
+    },
   };
 }
 
-// Change 026, ticket 04 : l'amorce de la branche des images échoue une fois l'enregistrement principal posé, sur un
-// dépôt vide. Un faux `git`, en tête du PATH, refuse une commande propre à l'amorce et passe la main au vrai `git`
-// pour tout le reste ; la même commande est ensuite rejouée sans lui.
+// Ticket 04 : l'amorce de la branche des images échoue une fois l'enregistrement principal posé, sur un dépôt vide ; la
+// même commande est ensuite rejouée sans faux `git`.
 {
   const racine = resolve(DEPOT_DU_CLIENT, 'amorce');
-  const vraiGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
-  if (vraiGit === '') echouer('git est introuvable : le faux git du banc ne peut pas lui passer la main.');
-  // Condition du refus, sur les arguments `-C <dossier> <commande> …`.
-  const REFUS_DE_L_AMORCE = {
-    creation: '[ "$3" = worktree ] && [ "$4" = add ]',
-    ajout: '[ "$3" = add ] && [ "${2##*/}" = branche-media ]',
-    enregistrement: '[ "$3" = commit ] && [ "${2##*/}" = branche-media ]',
+  const DANS_LA_BRANCHE = '[ "${dossier##*/}" = branche-media ]';
+  const CREATION = '[ "$commande" = worktree ] && [ "$suite" = add ]';
+  const ARRETS_DE_L_AMORCE = {
+    creation: { condition: CREATION },
+    // Aucune commande git ne copie les images : la branche est créée pour de vrai, puis un fichier prend, dans son
+    // arbre de travail, la place du dossier où elles vont. C'est la copie sur le disque qui échoue, quel que soit le compte.
+    copie: {
+      condition: CREATION,
+      action: `"$vrai" "$@" || exit $?
+  arbre=$("$vrai" -C "$dossier" worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)
+  : > "$arbre/medias"
+  exit 0`,
+    },
+    ajout: { condition: `[ "$commande" = add ] && ${DANS_LA_BRANCHE}` },
+    enregistrement: { condition: `[ "$commande" = commit ] && ${DANS_LA_BRANCHE}` },
   };
   const releverLAmorce = (clone) => ({
     dernierEnregistrement: git(clone, ['rev-parse', '--verify', '--quiet', 'HEAD'], { tolerer: true }).stdout.trim(),
@@ -1108,31 +1179,14 @@ function etatDesReferences(depot) {
     arbresDeTravail: git(clone, ['worktree', 'list', '--porcelain']).stdout.split('\n').filter((l) => l.startsWith('worktree ')).length,
   });
   consigne.amorce = {};
-  for (const [nom, condition] of Object.entries(REFUS_DE_L_AMORCE)) {
-    const clone = resolve(racine, `${nom}/depot`);
+  for (const [nom, arret] of Object.entries(ARRETS_DE_L_AMORCE)) {
+    const dossier = resolve(racine, nom);
+    const clone = resolve(dossier, 'depot');
     cloneVide(clone);
-    const dossierFaux = resolve(racine, `${nom}/faux-git`);
-    const releveFaux = resolve(racine, `${nom}/faux-git-releve.txt`);
-    mkdirSync(dossierFaux, { recursive: true });
-    writeFileSync(
-      resolve(dossierFaux, 'git'),
-      `#!/bin/sh\nif ${condition}; then printf '%s\\n' "$*" >> '${releveFaux}'; echo 'amorce refusée par le banc' >&2; exit 1; fi\nexec '${vraiGit}' "$@"\n`,
-      { mode: 0o755 },
-    );
-    const r = spawnSync(
-      globalThis.process.execPath,
-      [resolve(RACINE, 'scripts/livraison.mjs'), 'depot', clone, '--version', ETIQUETTE, '--instance', resolve(INSTANCES, 'b.json')],
-      { cwd: PRODUIT_JETABLE, encoding: 'utf8', stdio: 'pipe', env: { ...ENVIRONNEMENT_AVEC_CLE, PATH: `${dossierFaux}:${ENVIRONNEMENT_AVEC_CLE.PATH ?? ''}` } },
-    );
+    const { geste, designees } = jouerAvecUnFauxGit(dossier, clone, arret, resolve(INSTANCES, 'b.json'), ETIQUETTE);
     const apresLArret = releverLAmorce(clone);
     const rejeu = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
-    consigne.amorce[nom] = {
-      geste: { code: r.status, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` },
-      refus: existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean).length : 0,
-      apresLArret,
-      rejeu,
-      apresLeRejeu: releverLAmorce(clone),
-    };
+    consigne.amorce[nom] = { geste, refus: designees.length, apresLArret, rejeu, apresLeRejeu: releverLAmorce(clone) };
   }
 }
 

@@ -899,9 +899,24 @@ describe("un arrêt pendant l'écriture remet le vrai dépôt dans son état d'a
     readonly avant: EtatReleve;
     readonly apres: EtatReleve;
     readonly ajoutsRefuses: number;
+    /** Les commandes que le faux git a refusées, avec le nombre de fichiers en attente dans l'index à ce moment. */
+    readonly designees: readonly { readonly commande: string; readonly enAttente: number }[];
   }
-  const arrets = (): { readonly prepare: Arret; readonly vide: Arret } => {
-    const consigne = lire() as Resultat & { arret?: { prepare: Arret; vide: Arret } };
+  interface RemiseEchouee extends Arret {
+    readonly secours: string | null;
+    readonly issueDuSecours: Geste | null;
+    readonly apresLeSecours: EtatReleve;
+  }
+  interface Arrets {
+    readonly prepare: Arret;
+    readonly vide: Arret;
+    readonly enregistrementPrepare: Arret;
+    readonly enregistrementVide: Arret;
+    readonly remise: Record<'reprise' | 'nettoyage' | 'vidage', RemiseEchouee>;
+  }
+  const VIDE: EtatReleve = { fichiers: null, dernierEnregistrement: '', index: '', statut: '', entreesALaRacine: [] };
+  const arrets = (): Arrets => {
+    const consigne = lire() as Resultat & { arret?: Arrets };
     if (consigne.arret === undefined) throw new Error("scénario de l'arrêt pendant l'écriture absent de resultat.json");
     return consigne.arret;
   };
@@ -925,6 +940,53 @@ describe("un arrêt pendant l'écriture remet le vrai dépôt dans son état d'a
     expect(apres).toEqual({ fichiers: null, dernierEnregistrement: '', index: '', statut: '', entreesALaRacine: [] });
     expect(geste.sortie).toMatch(/remis dans son état d['’]avant/i);
   });
+
+  it("SC-03a — dépôt déjà préparé, l'enregistrement échoue une fois l'index rempli : mêmes fichiers suivis, même dernier enregistrement, rien en attente", () => {
+    const { geste, avant, apres, designees } = arrets().enregistrementPrepare;
+    expect(designees.map((d) => d.commande), 'témoin : le faux git a refusé le seul enregistrement').toEqual(['commit']);
+    expect(designees[0]?.enAttente, "témoin : l'index portait les fichiers ajoutés").toBeGreaterThan(0);
+    expect(avant.dernierEnregistrement, 'témoin : le dépôt portait un enregistrement').toMatch(/^[0-9a-f]{40}$/);
+    expect(geste.code).not.toBe(0);
+    expect(geste.sortie).toContain('git commit a échoué');
+    expect(apres).toEqual(avant);
+    expect(apres.statut).toBe('');
+    expect(geste.sortie).toMatch(/remis dans son état d['’]avant/i);
+  });
+
+  it("SC-03b — dépôt vide, l'enregistrement échoue une fois l'index rempli : ni fichier, ni index, ni enregistrement, et le message le dit remis", () => {
+    const { geste, apres, designees } = arrets().enregistrementVide;
+    expect(designees.map((d) => d.commande), 'témoin : le faux git a refusé le seul enregistrement').toEqual(['commit']);
+    expect(designees[0]?.enAttente, "témoin : l'index portait les fichiers ajoutés").toBeGreaterThan(0);
+    expect(geste.code).not.toBe(0);
+    expect(geste.sortie).toContain('git commit a échoué');
+    expect(apres).toEqual(VIDE);
+    expect(geste.sortie).toMatch(/remis dans son état d['’]avant/i);
+  });
+
+  it.each([
+    { cas: 'reprise', etat: 'déjà préparé', refusees: ['commit', 'reset'], cause: 'git commit a échoué' },
+    { cas: 'nettoyage', etat: 'déjà préparé', refusees: ['add', 'clean'], cause: 'git add a échoué' },
+    { cas: 'vidage', etat: 'vide', refusees: ['commit', 'read-tree'], cause: 'git commit a échoué' },
+  ] as const)(
+    "SC-03d — dépôt $etat, chemin à espaces et apostrophe, la remise en état échoue ($cas) : dit resté modifié, et la commande donnée, lancée telle quelle, le remet",
+    ({ cas, etat, refusees, cause }) => {
+      const { geste, avant, apres, designees, secours, issueDuSecours, apresLeSecours } = arrets().remise[cas];
+      expect(designees.map((d) => d.commande), 'témoin : le faux git a refusé ces deux commandes').toEqual(refusees);
+      expect(avant.dernierEnregistrement !== '', "témoin : l'état de départ").toBe(etat === 'déjà préparé');
+      expect(apres, 'témoin : le dépôt est bien resté modifié').not.toEqual(avant);
+      expect(apres.statut).not.toBe('');
+
+      expect(geste.code).not.toBe(0);
+      expect(geste.sortie).toContain(cause);
+      expect(geste.sortie).toMatch(/resté modifié/i);
+      expect(geste.sortie).not.toMatch(/n['’]a pas été modifié/i);
+      expect(geste.sortie).not.toMatch(/a été remis dans son état d['’]avant/i);
+
+      expect(secours, 'le message donne la commande de remise en état').not.toBeNull();
+      expect(issueDuSecours?.code, issueDuSecours?.sortie).toBe(0);
+      expect(apresLeSecours).toEqual(avant);
+    },
+  );
 });
 
 describe("un arrêt sur la branche des images dit que l'enregistrement principal est fait, sur un vrai dépôt (change 026, ticket 04)", () => {
@@ -948,11 +1010,11 @@ describe("un arrêt sur la branche des images dit que l'enregistrement principal
     return releve;
   };
 
-  it.each(['creation', 'ajout', 'enregistrement'])(
+  it.each(['creation', 'copie', 'ajout', 'enregistrement'])(
     "SC-04a — dépôt vide, l'amorce échoue (%s) : le message dit l'enregistrement principal fait, et le rejeu amorce la branche des images",
     (nom) => {
       const { geste, refus, apresLArret, rejeu, apresLeRejeu } = amorce(nom);
-      expect(refus, "témoin : le faux git a refusé une commande de l'amorce").toBe(1);
+      expect(refus, "témoin : le faux git est intervenu une fois dans l'amorce").toBe(1);
       expect(apresLArret.dernierEnregistrement, "témoin : l'enregistrement principal est posé").toMatch(/^[0-9a-f]{40}$/);
       expect(geste.code).not.toBe(0);
       expect(geste.sortie).toMatch(
@@ -968,4 +1030,10 @@ describe("un arrêt sur la branche des images dit que l'enregistrement principal
       expect(apresLeRejeu.arbresDeTravail).toBe(1);
     },
   );
+
+  it("SC-04a — l'échec de la copie des images sur le disque est un arrêt nommé, pas une erreur inexpliquée", () => {
+    const { geste } = amorce('copie');
+    expect(geste.sortie).toMatch(/la copie des images de départ dans la branche des images a échoué : \S/i);
+    expect(geste.sortie).not.toMatch(/^\s+at /m);
+  });
 });
