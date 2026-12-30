@@ -955,8 +955,39 @@ function etatDesReferences(depot) {
     releveDeLOrigine: existsSync(releveFaux) ? readFileSync(releveFaux, 'utf8').split('\n').filter(Boolean) : [],
   };
 
+  // Change 028, ticket 01 : le clone porte un enregistrement non envoyé ; puis le même, auquel manque en plus un
+  // enregistrement reçu par le dépôt du client, et qui le connaît (les deux historiques ont divergé).
+  const enregistrerSansEnvoyer = (clone) => {
+    writeFileSync(resolve(clone, 'notes-non-envoyees.md'), 'Notes.\n');
+    git(clone, ['add', '--all']);
+    git(clone, [...IDENTITE, '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'non envoyé']);
+    return tete(clone);
+  };
+  const teteRecue = (nu) => git(nu, ['rev-parse', 'refs/heads/main']).stdout.trim();
+  const e = preparer('en-avance');
+  const nonEnvoye = enregistrerSansEnvoyer(e.clone);
+  const recuAvant = teteRecue(e.nu);
+  const gesteE = jouerLeGeste(PRODUIT_JETABLE, e.clone, null, ETIQUETTE_SUIVANTE);
+  const enAvance = {
+    geste: gesteE,
+    nonEnvoyeGarde: git(e.clone, ['merge-base', '--is-ancestor', nonEnvoye, 'HEAD'], { tolerer: true }).status === 0,
+    nouvelleTete: tete(e.clone) !== nonEnvoye,
+    depotDuClientInchange: teteRecue(e.nu) === recuAvant,
+    propre: propreDe(e.clone),
+  };
+
+  const f = preparer('diverge');
+  publier(f.nu, 'diverge');
+  enregistrerSansEnvoyer(f.clone);
+  git(f.clone, ['fetch', '--quiet', 'origin']);
+  const avantF = figer(f.clone);
+  const gesteF = jouerLeGeste(PRODUIT_JETABLE, f.clone, null, ETIQUETTE_SUIVANTE);
+  const diverge = { geste: gesteF, avant: avantF, apres: figer(f.clone), propre: propreDe(f.clone) };
+
   consigne.retard = {
     enRetard,
+    enAvance,
+    diverge,
     injoignable,
     sansCle,
     filet: { preparation, publication, envoi: { code: envoi.status, sortie: `${envoi.stdout ?? ''}${envoi.stderr ?? ''}` }, teteDuDepotDuClient, publicationPresente },
@@ -1203,6 +1234,26 @@ exec "$vrai" "$@"
     const apresLArret = releverLAmorce(clone);
     const rejeu = jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
     consigne.amorce[nom] = { geste, refus: designees.length, apresLArret, rejeu, apresLeRejeu: releverLAmorce(clone) };
+  }
+
+  // Change 028, ticket 01 : dépôt déjà envoyé, sans branche des images ; le passage suivant pose un nouvel
+  // enregistrement principal, non envoyé, puis s'arrête sur la branche des images. La même commande est rejouée.
+  {
+    const dossier = resolve(racine, 'en-avance');
+    const nu = resolve(dossier, 'client.git');
+    mkdirSync(nu, { recursive: true });
+    git(nu, ['init', '--quiet', '--bare', '--initial-branch=main']);
+    const clone = resolve(dossier, 'depot');
+    cloneVide(clone);
+    git(clone, ['remote', 'add', 'origin', nu]);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    git(clone, ['push', '--quiet', 'origin', 'HEAD:main']);
+    git(clone, ['branch', '--quiet', '-D', 'media']);
+    const recu = releverLAmorce(clone).dernierEnregistrement;
+    const { geste, designees } = jouerAvecUnFauxGit(dossier, clone, ARRETS_DE_L_AMORCE.enregistrement, null, ETIQUETTE_SUIVANTE);
+    const apresLArret = releverLAmorce(clone);
+    const rejeu = jouerLeGeste(PRODUIT_JETABLE, clone, null, ETIQUETTE_SUIVANTE);
+    consigne.amorceEnAvance = { recu, geste, refus: designees.length, apresLArret, rejeu, apresLeRejeu: releverLAmorce(clone) };
   }
 
   // Change 027, ticket 04 : le ménage de l'amorce échoue à son tour, et la branche des images ou son arbre de travail

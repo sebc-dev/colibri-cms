@@ -1148,3 +1148,62 @@ describe("la commande d'extraction absente du poste est nommée, sur un vrai dé
     expect(entreesALaRacine).toEqual([]);
   });
 });
+
+describe('un clone en avance sur le dépôt du client est accepté, sur de vrais dépôts (change 028, ticket 01)', () => {
+  interface EnAvance {
+    readonly geste: Geste;
+    readonly nonEnvoyeGarde: boolean;
+    readonly nouvelleTete: boolean;
+    readonly depotDuClientInchange: boolean;
+    readonly propre: boolean;
+  }
+  interface Diverge {
+    readonly geste: Geste;
+    readonly avant: unknown;
+    readonly apres: unknown;
+    readonly propre: boolean;
+  }
+  interface AmorceEnAvance {
+    readonly recu: string;
+    readonly geste: Geste;
+    readonly refus: number;
+    readonly apresLArret: { readonly dernierEnregistrement: string; readonly images: Record<string, string> | null };
+    readonly rejeu: Geste;
+    readonly apresLeRejeu: { readonly dernierEnregistrement: string; readonly images: Record<string, string> | null };
+  }
+  const consigne = () =>
+    lire() as Resultat & { retard?: { enAvance?: EnAvance; diverge?: Diverge }; amorceEnAvance?: AmorceEnAvance };
+
+  it('SC-01a — un enregistrement non envoyé : la préparation rejouée aboutit sans dire le clone en retard', () => {
+    const scenario = consigne().retard?.enAvance;
+    if (scenario === undefined) throw new Error('scénario du clone en avance absent de resultat.json');
+    expect(scenario.geste.sortie).not.toMatch(/pas à jour/);
+    expect(scenario.geste.code, scenario.geste.sortie).toBe(0);
+    expect(scenario.nonEnvoyeGarde).toBe(true);
+    expect(scenario.nouvelleTete, 'témoin : la préparation a enregistré la version suivante').toBe(true);
+    expect(scenario.depotDuClientInchange).toBe(true);
+    expect(scenario.propre).toBe(true);
+  });
+
+  it("SC-01b — arrêt sur la branche des images après un nouvel enregistrement principal : le rejeu l'amorce sans toucher au principal", () => {
+    const scenario = consigne().amorceEnAvance;
+    if (scenario === undefined) throw new Error("scénario de l'amorce en avance absent de resultat.json");
+    const { recu, geste, refus, apresLArret, rejeu, apresLeRejeu } = scenario;
+    expect(refus, "témoin : le faux git est intervenu une fois dans l'amorce").toBe(1);
+    expect(geste.code).not.toBe(0);
+    expect(apresLArret.dernierEnregistrement, 'témoin : un nouvel enregistrement principal, non envoyé').not.toBe(recu);
+    expect(apresLArret.images).toBeNull();
+    expect(rejeu.code, rejeu.sortie).toBe(0);
+    expect(Object.keys(apresLeRejeu.images ?? {}).length).toBeGreaterThan(0);
+    expect(apresLeRejeu.dernierEnregistrement).toBe(apresLArret.dernierEnregistrement);
+  });
+
+  it('SC-01c — historiques divergés : arrêt en disant que le clone n\'est pas à jour, dépôt non modifié', () => {
+    const scenario = consigne().retard?.diverge;
+    if (scenario === undefined) throw new Error('scénario du clone divergé absent de resultat.json');
+    expect(scenario.geste.code).not.toBe(0);
+    expect(scenario.geste.sortie).toMatch(/pas à jour/);
+    expect(scenario.apres).toEqual(scenario.avant);
+    expect(scenario.propre).toBe(true);
+  });
+});

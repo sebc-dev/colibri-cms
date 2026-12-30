@@ -212,7 +212,13 @@ const REFUS: [string, Scenario, string][] = [
   ],
   [
     "clone en retard sur l'origine",
-    { reponses: { ...DEJA_PREPARE, "ls-remote --heads origin main": reussie(`${"b".repeat(40)}\trefs/heads/main\n`) } },
+    {
+      reponses: {
+        ...DEJA_PREPARE,
+        "ls-remote --heads origin main": reussie(`${"b".repeat(40)}\trefs/heads/main\n`),
+        [`merge-base --is-ancestor ${"b".repeat(40)} HEAD`]: echouee(),
+      },
+    },
     `Le clone n'est pas à jour : il ne porte pas le même dernier enregistrement que le dépôt du client ; ${INTACT}`,
   ],
   [
@@ -1026,5 +1032,56 @@ describe("le rejeu n'est promis que si le ménage de la branche des images est f
 
     const message = attendreUnMenageAFinir(issue.erreurs, COMMANDE_DE_LA_BRANCHE);
     expect(message).toMatch(/branche des images est peut-être restée/);
+  });
+});
+
+/** Le dépôt du client a reçu un autre enregistrement que le dernier du clone ; git dit s'il en est un ancêtre. */
+const RECU_PAR_LE_CLIENT = "b".repeat(40);
+const QUESTION_D_ASCENDANCE = `merge-base --is-ancestor ${RECU_PAR_LE_CLIENT} HEAD`;
+const tetesDifferentes = (ascendance: SortieDeCommande): Record<string, SortieDeCommande> => ({
+  ...REJEU_IDENTIQUE,
+  "ls-remote --heads origin main": reussie(`${RECU_PAR_LE_CLIENT}\trefs/heads/main\n`),
+  [QUESTION_D_ASCENDANCE]: ascendance,
+});
+const PAS_A_JOUR = `Le clone n'est pas à jour : il ne porte pas le même dernier enregistrement que le dépôt du client ; ${INTACT}`;
+
+describe("un clone en avance sur le dépôt du client est accepté (change 028, ticket 01)", () => {
+  it("SC-01a — le clone porte tout ce que le dépôt du client a reçu et un enregistrement non envoyé : pas d'arrêt, la préparation se poursuit", async () => {
+    const issue = await jouer({ reponses: tetesDifferentes(reussie()) });
+
+    expect(issue.erreurs).toEqual([]);
+    expect(issue.code).toBe(0);
+    expect(issue.commandes, "témoin : git a été interrogé sur l'ascendance").toContain(QUESTION_D_ASCENDANCE);
+    expect(issue.messages).toEqual([RIEN_A_ENREGISTRER, A_ENVOYER]);
+  });
+
+  it("SC-01b — enregistrement principal non envoyé et branche des images manquante : elle est amorcée, l'enregistrement principal est inchangé", async () => {
+    const issue = await jouer({
+      reponses: {
+        ...tetesDifferentes(reussie()),
+        "rev-parse --verify --quiet refs/heads/media": echouee(),
+        "ls-remote --exit-code --heads origin media": echouee(2),
+      },
+    });
+
+    expect(issue.erreurs).toEqual([]);
+    expect(issue.code).toBe(0);
+    expect(issue.messages).toEqual([RIEN_A_ENREGISTRER, IMAGES_POSEES, `${A_ENVOYER} puis git push origin media`]);
+    expect(issue.commandes).toContain(CREATION);
+    expect(issue.commandes, "aucun nouvel enregistrement principal").not.toContain(PREMIER);
+    expect(issue.commandes).not.toContain(REJEU);
+  });
+
+  it.each([
+    ["SC-01c — un enregistrement non envoyé, et il en manque un que le dépôt du client a reçu", echouee(1)],
+    ["SC-01d — le clone ne connaît pas le dernier enregistrement reçu par le dépôt du client", echouee(128, "fatal: Not a valid commit name\n")],
+  ])("%s : arrêt « pas à jour », dépôt non modifié", async (_cas, ascendance) => {
+    const issue = await jouer({ reponses: tetesDifferentes(ascendance) });
+
+    expect(issue.commandes, "témoin : git a été interrogé sur l'ascendance").toContain(QUESTION_D_ASCENDANCE);
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toEqual([PAS_A_JOUR]);
+    expect(ecritures(issue.commandes)).toEqual([]);
+    expect(issue.apres).toEqual(issue.avant);
   });
 });
