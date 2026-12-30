@@ -132,11 +132,11 @@ try {
       compte.set(categorie, (compte.get(categorie) ?? 0) + valeurs.length);
     }
   }
-  console.log(
+  const constat =
     compte.size === 0
-      ? `rien à signaler — ${cheminKnip}`
-      : `${[...compte].map(([c, n]) => `${c}: ${n}`).join(', ')} — ${cheminKnip}`,
-  );
+      ? 'rien à signaler'
+      : [...compte].map(([c, n]) => `${c}: ${n}`).join(', ');
+  console.log(`${constat} — ${cheminKnip}`);
 } catch {
   console.log('aucun rapport produit — la passe knip n’a pas abouti');
 }

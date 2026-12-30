@@ -13,9 +13,8 @@ import { decouperLHistorique, jugerLeDepot, lireLeFluxDesAnciennesVersions } fro
 import { cheminPourUnMessage } from '../src/platform/instance/depot-du-client.ts';
 import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
-import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
+import { CommandeIntrouvable, creerLaBase, NOM_DU_WORKER, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire, jugerLesReponses, lireLInstanceAInventorier, observer, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
-import { CommandeIntrouvable, creerLaBase, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
  * Geste `controler <dépôt>` : dit le jugement de `jugerLeDepot`, sans rien écrire. Une commande absente du poste, un dossier

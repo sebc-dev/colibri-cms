@@ -257,7 +257,7 @@ function fichiersDe(dossier) {
   return readdirSync(dossier, { recursive: true })
     .map(String)
     .filter((chemin) => statSync(resolve(dossier, chemin)).isFile())
-    .map((chemin) => chemin.split('\\').join('/'))
+    .map((chemin) => chemin.replaceAll('\\', '/'))
     .sort();
 }
 
@@ -289,7 +289,7 @@ function jouerLaReconstruction(clone, dossier, reglagesPoses = '') {
     code: resultat.status,
     sortie,
     fichiers: fichiersDe(resolve(clone, 'site-reconstruit')),
-    reglagesNode: { poses: reglagesPoses, recus: lignes.length > 0 ? lignes[lignes.length - 1] : null },
+    reglagesNode: { poses: reglagesPoses, recus: lignes.at(-1) ?? null },
   };
 }
 
@@ -1098,7 +1098,7 @@ function jouerAvecUnFauxGit(dossier, clone, { condition, action = REFUSER }, ins
   mkdirSync(dossierFaux, { recursive: true });
   writeFileSync(
     resolve(dossierFaux, 'git'),
-    `#!/bin/sh
+    String.raw`#!/bin/sh
 vrai='${vraiGit}'
 dossier=. commande= suite= attendu=
 for mot do
@@ -1118,7 +1118,7 @@ for mot do
 done
 if ${condition}; then
   attente=$("$vrai" -C "$dossier" diff --cached --name-only | wc -l)
-  printf '%s %s\\n' "$commande" "$attente" >> '${releveFaux}'
+  printf '%s %s\n' "$commande" "$attente" >> '${releveFaux}'
   ${action}
 fi
 exec "$vrai" "$@"
