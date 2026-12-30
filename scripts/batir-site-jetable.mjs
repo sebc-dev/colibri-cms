@@ -1137,6 +1137,21 @@ exec "$vrai" "$@"
       apresLeSecours: releverLEtat(clone),
     };
   };
+  // Change 027, ticket 02 : l'enregistrement pose un vrai verrou d'index avant d'échouer ; la vraie remise en état bute
+  // alors dessus. La raison attendue est relevée en rejouant cette commande avec le vrai `git`, le verrou toujours là.
+  const jouerLaRemiseSurUnVerrou = () => {
+    const dossier = resolve(racine, 'remise-verrou');
+    const clone = resolve(dossier, "dépôt du site vitrine de l'atelier");
+    cloneVide(clone);
+    jouerLeGeste(PRODUIT_JETABLE, clone, resolve(INSTANCES, 'b.json'));
+    const verrouiller = {
+      condition: '[ "$commande" = commit ]',
+      action: `: > "$("$vrai" -C "$dossier" rev-parse --absolute-git-dir)/index.lock"\n  ${REFUSER}`,
+    };
+    const joue = jouerAvecUnFauxGit(dossier, clone, verrouiller, null, ETIQUETTE_SUIVANTE);
+    const r = spawnSync('git', ['-C', clone, 'reset', '--hard', 'HEAD'], { encoding: 'utf8', stdio: 'pipe', env: ENVIRONNEMENT_AVEC_CLE });
+    return { ...joue, remiseRejouee: { code: r.status, raison: (r.stderr ?? '').split('\n')[0] } };
+  };
   const { releve: prepare } = jouerLArret('prepare', 'prepare', ['add']);
   const { releve: vide } = jouerLArret('vide', 'vide', ['add']);
   consigne.arret = {
@@ -1149,6 +1164,7 @@ exec "$vrai" "$@"
       nettoyage: jouerLaRemise('remise-nettoyage', 'prepare', ['add', 'clean']),
       vidage: jouerLaRemise('remise-vidage', 'vide', ['commit', 'read-tree']),
     },
+    verrou: jouerLaRemiseSurUnVerrou(),
   };
 }
 

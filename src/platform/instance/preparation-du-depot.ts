@@ -19,6 +19,8 @@ import {
   jugerLaTeteDeLOrigine,
   lireLeNomDeVersion,
   neutraliserPourUnMessage,
+  raisonDUneCommande,
+  raisonDUneErreur,
   specificationsDExclusion,
   type DecisionDeRemplissage,
   type EtatLaisse,
@@ -431,29 +433,38 @@ async function remplacerEtEnregistrer(
   }
 }
 
+/** L'issue d'une remise en état : faite, ou arrêtée pour cette raison (vide quand rien ne l'a dite). */
+type Remise = { readonly remis: true } | { readonly remis: false; readonly raison: string };
+
+/** Joue les commandes git de la remise en état ; la première qui échoue l'arrête, et c'est sa raison qui est dite. */
+async function jouerLesCommandesDeRemise(poste: Poste, commandes: string[][]): Promise<Remise> {
+  for (const args of commandes) {
+    const sortie = await git(poste, poste.cible, args);
+    if (sortie.code !== 0) return { remis: false, raison: raisonDUneCommande('git', sortie) };
+  }
+  return { remis: true };
+}
+
 /** Sur un dépôt déjà préparé : le dernier enregistrement est repris. Les fichiers ignorés par git sont laissés. */
-async function reprendreLeDernierEnregistrement(poste: Poste): Promise<boolean> {
-  return (
-    (await succes(poste, poste.cible, ['reset', '--hard', 'HEAD'])) &&
-    (await succes(poste, poste.cible, ['clean', '-fd']))
-  );
+async function reprendreLeDernierEnregistrement(poste: Poste): Promise<Remise> {
+  return jouerLesCommandesDeRemise(poste, [['reset', '--hard', 'HEAD'], ['clean', '-fd']]);
 }
 
 /** Sur un dépôt sans enregistrement : chaque entrée hors `.git` est retirée et l'index vidé. */
-async function viderLeDepot(poste: Poste): Promise<boolean> {
+async function viderLeDepot(poste: Poste): Promise<Remise> {
   const { cible, fichiers } = poste;
   for (const entree of fichiers.lister(cible)) if (entree !== '.git') fichiers.retirer(joindre(cible, entree));
-  return succes(poste, cible, ['read-tree', '--empty']);
+  return jouerLesCommandesDeRemise(poste, [['read-tree', '--empty']]);
 }
 
-/** Remet le dépôt dans son état d'avant l'écriture, et rend ce qu'il en reste. */
+/** Remet le dépôt dans son état d'avant l'écriture, et rend ce qu'il en reste ; un refus du disque devient une raison. */
 async function remettreLeDepot(poste: Poste, aDejaUnCommit: boolean): Promise<EtatLaisse> {
-  const resteModifie: EtatLaisse = { etat: 'reste-modifie', cible: poste.cible, aDejaUnCommit };
+  const resteModifie = (raison: string): EtatLaisse => ({ etat: 'reste-modifie', cible: poste.cible, aDejaUnCommit, raison });
   try {
-    const remis = await (aDejaUnCommit ? reprendreLeDernierEnregistrement(poste) : viderLeDepot(poste));
-    return remis ? { etat: 'remis' } : resteModifie;
-  } catch {
-    return resteModifie;
+    const remise = await (aDejaUnCommit ? reprendreLeDernierEnregistrement(poste) : viderLeDepot(poste));
+    return remise.remis ? { etat: 'remis' } : resteModifie(remise.raison);
+  } catch (erreur) {
+    return resteModifie(raisonDUneErreur(texteDeLErreur(erreur)));
   }
 }
 
