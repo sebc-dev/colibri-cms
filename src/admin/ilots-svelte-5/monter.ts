@@ -18,7 +18,13 @@ import CorrectionBoutonAction from './CorrectionBoutonAction.svelte';
 import ReglageLienVideo from './ReglageLienVideo.svelte';
 import TexteRiche from './TexteRiche.svelte';
 import { afficherPastilleDeBrouillon, afficherPastilleDansLaZone } from '../pastille-brouillon.ts';
-import { TEXTE_CARTE_MENTION } from '../textes.ts';
+import {
+  TEXTE_CARTE_MENTION,
+  TEXTE_AVERTISSEMENT_REVENIR_COORDONNEES,
+  TEXTE_AVERTISSEMENT_REVENIR_RESEAUX,
+  TEXTE_AVERTISSEMENT_REVENIR_MENTION,
+  texteAvertissementRevenirFormulaire,
+} from '../textes.ts';
 import EcranDemandes from './EcranDemandes.svelte';
 import type { DonneesEcranDemandes, LigneDemande } from './donnees-demandes.ts';
 import EcranDemande from './EcranDemande.svelte';
@@ -29,7 +35,6 @@ import CarteCoordonnees from './CarteCoordonnees.svelte';
 import CarteReseaux from './CarteReseaux.svelte';
 import EcranFicheMedia from './EcranFicheMedia.svelte';
 import EcranFormulaire from './EcranFormulaire.svelte';
-import { TEXTE_AVERTISSEMENT_REVENIR_COORDONNEES, TEXTE_AVERTISSEMENT_REVENIR_RESEAUX, TEXTE_AVERTISSEMENT_REVENIR_MENTION, texteAvertissementRevenirFormulaire } from '../textes.ts';
 import RevenirVersionPubliee from './RevenirVersionPubliee.svelte';
 import EcranPublier from './EcranPublier.svelte';
 import type { ChampCarte } from './formulaire-carte.ts';

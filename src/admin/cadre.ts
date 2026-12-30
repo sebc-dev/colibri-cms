@@ -64,7 +64,7 @@ function ecrireRepliStocke(replie: boolean): void {
 }
 
 function appliquerRepli(barre: HTMLElement, bouton: HTMLElement, replie: boolean): void {
-  barre.setAttribute('data-replie', replie ? 'true' : 'false');
+  barre.dataset.replie = replie ? 'true' : 'false';
   bouton.setAttribute('aria-pressed', replie ? 'true' : 'false');
   bouton.setAttribute('aria-label', replie ? 'Déplier le menu' : 'Replier le menu');
 }
@@ -79,7 +79,7 @@ function activerRepli(): void {
   // Posé une fois l'état initial peint : jusque-là, aucune transition
   // n'est active sur la barre (voir la classe `data-[pret=true]:…` côté
   // `GabaritCadre.astro`).
-  barre.setAttribute('data-pret', 'true');
+  barre.dataset.pret = 'true';
 
   bouton.addEventListener('click', () => {
     replie = !replie;
