@@ -125,16 +125,19 @@ async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {}, 
     return reponse;
   };
   const erreurs: string[] = [];
+  const messages: string[] = [];
   const avant = depot();
   const { code } = await preparerLeDepotDuClient(
     CIBLE,
     { version: VERSION, instance: "/instance.json", produit: PRODUIT, ...options },
     { executer, fichiers: saboter(acces) },
-    { log: () => undefined, error: (message) => {
+    { log: (message) => {
+      messages.push(message);
+    }, error: (message) => {
       erreurs.push(message);
     } },
   );
-  return { code, erreurs, commandes, avant, apres: depot() };
+  return { code, erreurs, messages, commandes, avant, apres: depot() };
 }
 
 function nomDuScript(script: string, args: string[]): string {
@@ -620,4 +623,34 @@ describe("un arrêt sur la branche des images dit que l'enregistrement principal
       }
     },
   );
+});
+
+const POSE = `${CIBLE} : ColibriCMS ${VERSION}, fichier d'instance posé.`;
+const RIEN_A_ENREGISTRER = `${CIBLE} est déjà préparé depuis ${VERSION} : rien à enregistrer.`;
+const IMAGES_POSEES = "Branche des images posée avec les images du contenu de départ.";
+const A_ENVOYER = `À envoyer : git -C ${CIBLE} push -u origin HEAD:main`;
+
+/** Un rejeu dont les fichiers écrits sont ceux que le dépôt porte déjà. */
+const REJEU_IDENTIQUE: Record<string, SortieDeCommande> = { ...DEJA_PREPARE, "diff --cached --quiet": reussie() };
+
+/** Ce que dit une préparation qui aboutit, dans l'ordre. */
+const REUSSITES: [string, Scenario, string[]][] = [
+  ["premier remplissage", {}, [POSE, IMAGES_POSEES, `${A_ENVOYER} puis git push origin media`]],
+  ["rejeu qui a quelque chose à enregistrer", { reponses: REJEU_A_ENREGISTRER }, [POSE, A_ENVOYER]],
+  ["rejeu sans rien de nouveau", { reponses: REJEU_IDENTIQUE }, [RIEN_A_ENREGISTRER, A_ENVOYER]],
+  [
+    "rejeu qui amorce une branche des images manquante",
+    { reponses: { ...REJEU_IDENTIQUE, "remote get-url origin": echouee(), "rev-parse --verify --quiet refs/heads/media": echouee() } },
+    [RIEN_A_ENREGISTRER, IMAGES_POSEES, `${A_ENVOYER} puis git push origin media`],
+  ],
+];
+
+describe("une préparation qui aboutit dit ce qu'elle a fait et ce qu'il reste à envoyer", () => {
+  it.each(REUSSITES)("%s", async (_cas, scenario, messages) => {
+    const issue = await jouer(scenario);
+
+    expect(issue.code).toBe(0);
+    expect(issue.erreurs).toEqual([]);
+    expect(issue.messages).toEqual(messages);
+  });
 });
