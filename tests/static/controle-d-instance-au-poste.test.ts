@@ -18,6 +18,7 @@ interface Resultat {
   readonly base: Record<string, Issue>;
   readonly semer: Record<string, Issue>;
   readonly emplacementDeLInventaire: Record<string, Issue>;
+  readonly ecriture: Record<'neuf' | 'remplace' | 'refuse', { erreur: string | null; presents: string[] }> & { texte: string; droits: string };
   readonly lanceurEnFlux: Record<string, { code: number; stdout: string; stderr: string; introuvable?: boolean; octets: number[] }>;
 }
 
@@ -127,12 +128,32 @@ describe('inventaire juge le vrai emplacement', () => {
     },
   );
 
+  it("un dossier interdit en écriture est refusé avant toute lecture, celle du dépôt comprise", (contexte) => {
+    const issue = lireSiUnDroitSeRefuse(contexte).emplacementDeLInventaire['lecture-seule'];
+    expect(issue).toMatchObject({ code: 1, stdout: '' });
+    expect(issue.stderr).toMatch(
+      /^L'emplacement « lecture-seule » ne peut pas recevoir le fichier « inventaire-\d{4}-\d\d-\d\d\.md » \(droit d'écriture refusé\) ; l'inventaire n'a pas été écrit\.\n$/,
+    );
+  });
+
   it("un dossier hors de tout dépôt est accepté : c'est le dépôt sans instance.json qui arrête le geste", () => {
     expect(lire().emplacementDeLInventaire.vide).toEqual({
       code: 1,
       stdout: '',
       stderr: "Le fichier « instance.json » attendu dans « sans-instance » n'a pas pu être lu (fichier introuvable). L'inventaire n'a pas été écrit.\n",
     });
+  });
+});
+
+describe("l'inventaire est écrit en entier ou pas du tout, sur le vrai disque", () => {
+  it('un fichier neuf, puis le même remplacé : le dernier texte, lisible de son seul propriétaire, et rien à côté', () => {
+    const { neuf, remplace, texte, droits } = lire().ecriture;
+    const reussi = { erreur: null, presents: ['inventaire.md', 'pris.md'] };
+    expect({ neuf, remplace, texte, droits }).toEqual({ neuf: reussi, remplace: reussi, texte: 'second\n', droits: '600' });
+  });
+
+  it("une écriture refusée une fois commencée ne laisse aucun fichier partiel", () => {
+    expect(lire().ecriture.refuse).toEqual({ erreur: 'EISDIR', presents: ['inventaire.md', 'pris.md'] });
   });
 });
 

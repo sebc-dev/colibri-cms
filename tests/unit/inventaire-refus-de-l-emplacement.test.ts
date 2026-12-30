@@ -1,6 +1,7 @@
 /**
- * Issue #503 — l'emplacement que `inventaire` jugeait mal : celui qui porte la marque d'un dépôt que git
- * ne sait plus lire, accepté à tort. Tout est doublé ; le vrai disque est joué par `scripts/batir-site-jetable.mjs`.
+ * Issue #503 — deux emplacements que `inventaire` jugeait mal : celui qui porte la marque d'un dépôt que git
+ * ne sait plus lire (accepté à tort), et celui où rien ne peut être écrit (erreur brute, après les lectures de
+ * la plateforme). Tout est doublé ; le vrai disque est joué par `scripts/batir-site-jetable.mjs`.
  */
 import { afterEach, describe, it, expect, vi } from "vitest";
 
@@ -85,5 +86,38 @@ describe("inventaire — git ne voit pas de dépôt, le disque en porte la marqu
 
   it("aucune marque : l'inventaire est écrit", async () => {
     expect(await inventorier({})).toMatchObject(ecrit);
+  });
+});
+
+const RAISONS: [string, string][] = [
+  ["EACCES", "droit d'écriture refusé"],
+  ["EPERM", "droit d'écriture refusé"],
+  ["EROFS", "le disque est en lecture seule"],
+  ["ENOSPC", "le disque est plein"],
+  ["EISDIR", "un dossier porte déjà ce nom"],
+  ["ENOENT", "le dossier n'existe plus"],
+  ["EIO", "EIO: accès impossible"],
+];
+const nonRecu = (raison: string) => refus(`L'emplacement « rangement » ne peut pas recevoir le fichier « ${FICHIER} » (${raison})`);
+
+describe("inventaire — un emplacement où rien ne peut être écrit", () => {
+  it.each(RAISONS)("constaté d'avance (%s) : dit avant toute lecture de la plateforme", async (code, raison) => {
+    const questions: string[][] = [];
+    const exigerLEcriture = (...question: string[]) => {
+      questions.push(question);
+      throw erreurDuDisque(code);
+    };
+    expect(await inventorier({ exigerLEcriture })).toEqual(nonRecu(raison));
+    expect(questions).toEqual([["rangement", FICHIER]]);
+  });
+
+  it.each(RAISONS)("refusé seulement au moment d'écrire (%s) : la même phrase, code 1", async (code, raison) => {
+    const issue = await inventorier({ ecrire: () => Promise.reject(erreurDuDisque(code)) });
+    expect(issue).toEqual({ ...nonRecu(raison), plateforme: ["wrangler", "wrangler", "api", "api", "gh"] });
+  });
+
+  it.each(["exigerLEcriture", "ecrire"])("un défaut de l'outil dans « %s » n'est pas maquillé en refus du disque", async (moyen) => {
+    const defaut = Object.assign(new TypeError("défaut de l'outil"), { code: "ERR_INVALID_ARG_TYPE" });
+    await expect(inventorier({ [moyen]: lever(defaut) })).rejects.toBe(defaut);
   });
 });

@@ -4,8 +4,8 @@
  * sous src/platform/instance/ ; ici, seuls les accès fichiers, reçus en
  * paramètre. Le geste `controler <dépôt>` ne fait aucune écriture.
  */
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync as lireSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync as lireSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
@@ -14,7 +14,7 @@ import { cheminPourUnMessage } from '../src/platform/instance/depot-du-client.ts
 import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { CommandeIntrouvable, creerLaBase, NOM_DU_WORKER, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
-import { ENTREES_DECLAREES, composerLInventaire, jugerLesReponses, lireLInstanceAInventorier, observer, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
+import { ENTREES_DECLAREES, composerLInventaire, jugerLesReponses, lireLInstanceAInventorier, observer, refusDEcriture, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
 
 /**
  * Geste `controler <dépôt>` : dit le jugement de `jugerLeDepot`, sans rien écrire. Une commande absente du poste, un dossier
@@ -85,13 +85,25 @@ async function interrogerLaPlateforme({ compteCloudflare, depotDePublication }, 
   return { secrets, bases, membres, collaborateurs, horaires };
 }
 
+/** Joue un accès au disque vers l'emplacement ; rend `null`, ou le message qui explique le refus du disque. Tout autre défaut lève. */
+async function refusDuDisque(dossier, nomDuFichier, acceder) {
+  try {
+    await acceder();
+    return null;
+  } catch (erreur) {
+    const refus = refusDEcriture(dossier, nomDuFichier, erreur);
+    if (refus === null) throw erreur;
+    return refus;
+  }
+}
+
 /**
  * Geste `inventaire <dépôt> <adresse du client>` : relève les noms (jamais les valeurs) et écrit
  * un fichier daté. L'adresse est celle du client sur le compte de la plateforme : elle seule
  * permet de le reconnaître parmi les membres, que la plateforme rend par leur adresse.
  * @param {string} depot
  * @param {string} adresseDuClient
- * @param {{ lire?: import('../src/platform/instance/plateforme-de-livraison.ts').Lecteur, executer?: import('../src/platform/instance/plateforme-de-livraison.ts').Executeur, interroger?: (chemin: string) => Promise<{ code: number, stdout: string, stderr: string }>, ecrire?: (chemin: string, contenu: string) => Promise<void>, maintenant?: () => Date }} acces
+ * @param {{ lire?: import('../src/platform/instance/plateforme-de-livraison.ts').Lecteur, executer?: import('../src/platform/instance/plateforme-de-livraison.ts').Executeur, interroger?: (chemin: string) => Promise<{ code: number, stdout: string, stderr: string }>, ecrire?: (chemin: string, contenu: string) => Promise<void>, exigerLEcriture?: (dossier: string, nomDuFichier: string) => void, maintenant?: () => Date }} acces
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
  * @param {string} [dossierDeSortie] dossier du fichier écrit (par `principal` : celui de `--sortie`, jugé hors de tout dépôt)
  */
@@ -104,11 +116,15 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
     sortie?.error(message);
     return { code: 1 };
   };
+  const jour = (acces.maintenant?.() ?? new Date()).toISOString().slice(0, 10);
+  const nomDuFichier = `inventaire-${jour}.md`;
+  // Sans ce moyen, le refus n'est dit qu'au moment d'écrire.
+  const refusConstate = await refusDuDisque(dossierDeSortie, nomDuFichier, () => acces.exigerLEcriture?.(dossierDeSortie, nomDuFichier));
+  if (refusConstate !== null) return arreter(refusConstate);
   const clientDuCompte = String(adresseDuClient ?? '').trim();
   if (!EMAIL_FORME.test(clientDuCompte)) {
     return arreter("L'adresse du client n'est pas bien formée ; l'inventaire n'a pas été écrit.");
   }
-  const jour = (acces.maintenant?.() ?? new Date()).toISOString().slice(0, 10);
   const instance = await lireLInstanceAInventorier(depot, lire);
   if (instance.suite === 'arreter') return arreter(instance.message);
   if (!globalThis.process.env.CLOUDFLARE_API_TOKEN) {
@@ -118,9 +134,9 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
   const releves = jugerLesReponses(await interrogerLaPlateforme(instance.faits, acces));
   if (releves.suite === 'arreter') return arreter(releves.message);
   const texte = composerLInventaire(ENTREES_DECLAREES, observer(instance.faits, clientDuCompte, releves.faits), jour);
-  const nomDuFichier = `inventaire-${jour}.md`;
   const chemin = `${dossierDeSortie}/${nomDuFichier}`;
-  await ecrire(chemin, texte);
+  const refusDEcrire = await refusDuDisque(dossierDeSortie, nomDuFichier, () => ecrire(chemin, texte));
+  if (refusDEcrire !== null) return arreter(refusDEcrire);
   sortie?.log(`Inventaire écrit : ${cheminPourUnMessage(dossierDeSortie)}/${nomDuFichier}`);
   return { code: 0, chemin };
 }
@@ -277,6 +293,34 @@ const DISQUE_DU_POSTE = {
 };
 
 /**
+ * Lève l'erreur du disque si le dossier ne peut pas recevoir le fichier. Seuls les droits et la présence du fichier sont
+ * lus, rien n'est écrit : un disque plein, par exemple, ne se voit qu'en écrivant.
+ */
+function exigerLEcriture(dossier, nomDuFichier) {
+  accessSync(dossier, constants.W_OK | constants.X_OK);
+  const present = statSync(join(dossier, nomDuFichier), { throwIfNoEntry: false });
+  if (present === undefined) return;
+  if (present.isDirectory()) throw Object.assign(new Error('un dossier porte ce nom'), { code: 'EISDIR' });
+  accessSync(join(dossier, nomDuFichier), constants.W_OK);
+}
+
+/**
+ * Écrit le fichier, lisible de son seul propriétaire, en entier ou pas du tout : le texte est d'abord écrit à côté, puis
+ * mis en place d'un coup. Un échec ne laisse ni fichier partiel ni inventaire du même jour abîmé.
+ */
+export async function ecrireEnEntier(chemin, texte) {
+  const provisoire = `${chemin}.${globalThis.process.pid}.provisoire`;
+  try {
+    await writeFile(provisoire, texte, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    await rename(provisoire, chemin);
+  } catch (erreur) {
+    // L'échec à dire est celui de l'écriture, pas celui de ce retrait.
+    await rm(provisoire, { force: true }).catch(() => undefined);
+    throw erreur;
+  }
+}
+
+/**
  * Lectures du dépôt contrôlé par le geste `controler` : fichiers suivis, historique, anciennes versions.
  * Les deux lanceurs sont reçus en paramètre ; `executerEnFlux` rend les octets de la sortie en morceaux.
  * Une commande absente du poste lève `CommandeIntrouvable`, quelle que soit la lecture. Le disque n'est
@@ -419,7 +463,7 @@ const lancement = globalThis.process.argv[1];
 if (lancement && import.meta.url === pathToFileURL(lancement).href) {
   globalThis.process.exitCode = await principal(
     globalThis.process.argv.slice(2),
-    { lire: (chemin, enc) => readFile(chemin, enc), ...lecturesDuDepot(lancerCommande, lancerEnFlux), executer: lancerCommande, interroger, ecrire: (c, t) => writeFile(c, t, { encoding: 'utf8', mode: 0o600 }) },
+    { lire: (chemin, enc) => readFile(chemin, enc), ...lecturesDuDepot(lancerCommande, lancerEnFlux), executer: lancerCommande, interroger, ecrire: ecrireEnEntier, exigerLEcriture },
     globalThis.console,
   );
 }

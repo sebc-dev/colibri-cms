@@ -7,7 +7,7 @@
  * lues ici aussi, sur leur texte : une forme non reconnue n'est jamais devinée.
  */
 import { cheminPourUnMessage, raisonDUneErreur } from './depot-du-client.ts';
-import { constaterSurLeDisque, fichierDInstanceNonLu, type DisqueDuPoste } from './depot-illisible.ts';
+import { constaterSurLeDisque, fichierDInstanceNonLu, raisonDuDisque, type DisqueDuPoste } from './depot-illisible.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import {
   NOM_DE_LA_BASE,
@@ -203,6 +203,23 @@ export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande, 
     return refusSelonLeDisque(dossier, emplacement, disque, raison);
   }
   return emplacementInverifiable(emplacement, `git : ${raison}`);
+}
+
+/** Les refus d'écrire dits en français ; toute autre raison est rendue telle que le disque l'a donnée. */
+const RAISONS_DE_NE_PAS_ECRIRE = new Map([
+  ['EACCES', "droit d'écriture refusé"],
+  ['EPERM', "droit d'écriture refusé"],
+  ['EROFS', 'le disque est en lecture seule'],
+  ['ENOSPC', 'le disque est plein'],
+  ['EISDIR', 'un dossier porte déjà ce nom'],
+  ['ENOENT', "le dossier n'existe plus"],
+]);
+
+/** Le refus du disque de recevoir l'inventaire, constaté d'avance ou en écrivant ; `null` si l'erreur ne vient pas du disque. */
+export function refusDEcriture(dossier: string, nomDuFichier: string, erreur: unknown): string | null {
+  const raison = raisonDuDisque(erreur, RAISONS_DE_NE_PAS_ECRIRE);
+  if (raison === null) return null;
+  return `L'emplacement « ${cheminPourUnMessage(dossier)} » ne peut pas recevoir le fichier « ${nomDuFichier} » (${raison}) ; l'inventaire n'a pas été écrit.`;
 }
 
 /** Une réponse JSON ; `undefined`, qu'aucun JSON ne rend, si le texte n'en est pas. */

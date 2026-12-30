@@ -56,8 +56,18 @@ export function estUneAbsence(erreur: unknown): boolean {
   return code === 'ENOENT' || code === 'ENOTDIR';
 }
 
-/** Les raisons du disque dites en français ; toute autre est rendue telle que le disque l'a donnée. */
-const RAISONS_DU_DISQUE = new Map([
+/**
+ * La raison d'une erreur du disque, en français si `raisons` la connaît ; `null` si l'erreur ne vient pas du disque : un
+ * défaut de l'outil relevé par Node porte aussi un code, mais de la forme `ERR_…`.
+ */
+export function raisonDuDisque(erreur: unknown, raisons: ReadonlyMap<string, string>): string | null {
+  const code = (erreur as { code?: unknown } | null)?.code;
+  if (!(erreur instanceof Error) || typeof code !== 'string' || !/^E[A-Z0-9]+$/.test(code)) return null;
+  return raisons.get(code) ?? raisonDUneErreur(erreur.message);
+}
+
+/** Les refus de lire dits en français ; toute autre raison est rendue telle que le disque l'a donnée. */
+const RAISONS_DE_NE_PAS_LIRE = new Map([
   ['ENOENT', 'fichier introuvable'],
   ['EACCES', 'droit de lecture refusé'],
   ['EPERM', 'droit de lecture refusé'],
@@ -67,9 +77,8 @@ const RAISONS_DU_DISQUE = new Map([
 
 /** Le refus d'`instance.json` par le disque, expliqué ; `null` si l'erreur ne vient pas du disque. */
 export function fichierDInstanceNonLu(depot: string, erreur: unknown): DepotIllisible | null {
-  const code = (erreur as { code?: unknown } | null)?.code;
-  if (!(erreur instanceof Error) || typeof code !== 'string') return null;
-  const raison = RAISONS_DU_DISQUE.get(code) ?? raisonDUneErreur(erreur.message);
+  const raison = raisonDuDisque(erreur, RAISONS_DE_NE_PAS_LIRE);
+  if (raison === null) return null;
   return new DepotIllisible(`Le fichier « instance.json » attendu dans « ${cheminPourUnMessage(depot)} » n'a pas pu être lu (${raison}).`);
 }
 
