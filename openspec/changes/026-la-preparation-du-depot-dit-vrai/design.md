@@ -79,7 +79,10 @@ Constats d'origine :
 **D1 — Après le début de l'écriture, un arrêt remet le dépôt dans son état d'avant ; à défaut, il
 le dit.** Le dépôt étant vérifié sans modification juste avant, l'état d'avant se retrouve sans rien
 mémoriser : sur un dépôt déjà préparé, `git reset --hard HEAD` puis `git clean -fd` ; sur un dépôt
-sans enregistrement, retrait de chaque entrée hors `.git` et index vidé. La remise en état est une
+sans enregistrement, retrait de chaque entrée hors `.git` et index vidé. Aucune de ces commandes ne
+vise les fichiers ignorés par git. La commande de secours affichée pour un dépôt sans enregistrement
+fait exception : `git read-tree --empty` puis `git clean -ffdx`. Le `-x` y est voulu, l'écriture
+ayant déjà retiré chaque entrée du dépôt, fichiers ignorés compris. La remise en état est une
 étape nommée, appelée par tout arrêt situé entre la première suppression et l'enregistrement
 réussi, exceptions de la copie comprises. Elle rend un verdict : « remis » ou « resté modifié ». Le
 message de l'arrêt se compose de la cause puis de ce verdict ; « resté modifié » ajoute la commande
@@ -163,8 +166,10 @@ commentaire de trace nomme `depot-du-client.ts` et gagnera le nom du nouveau mod
 
 - [La remise en état lance `git reset --hard` et `git clean -fd` dans le dépôt d'un client] → elle
   n'est appelée qu'après la vérification « aucune modification » et la première suppression ; elle
-  ne peut donc retirer que ce que la préparation vient d'écrire. `clean` sans `-x` : les fichiers
-  ignorés ne sont pas visés.
+  ne peut donc retirer que ce que la préparation vient d'écrire. Les commandes que l'outil lance
+  appellent `clean` sans `-x` : les fichiers ignorés ne sont pas visés. Seule la commande de secours
+  d'un dépôt sans enregistrement porte `-x` (`clean -ffdx`), parce qu'un tel dépôt doit revenir vide
+  et que l'écriture a déjà retiré ses fichiers ignorés.
 - [Le déplacement du code change un comportement sans que personne le voie] → les tests du banc
   existants (premier remplissage, rejeu, refus, identité neutre, clé non confiée) restent inchangés
   et doivent rester verts à chaque ticket ; le déplacement est fait avant les corrections, à
