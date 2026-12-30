@@ -175,9 +175,9 @@ La sortie doit lister les deux noms avec le type `secret_text`. Une liste vide v
 - *Intégrateur* : `node scripts/livraison.mjs inventaire <dépôt> <adresse du client> --sortie <dossier>`, **avant** tout
   retrait. L'adresse est celle du client sur son compte Cloudflare : l'outil le reconnaît ainsi parmi les
   membres. L'outil écrit `inventaire-<date>.md` dans le `<dossier>` désigné, lisible de son seul
-  propriétaire. `--sortie` est obligatoire ; l'outil refuse un dossier inexistant ou situé dans un dépôt
-  versionné (clone du client, clone du produit, autre dépôt), car le fichier porte l'adresse de
-  l'intégrateur. Le garder : il marque
+  propriétaire. `--sortie` est obligatoire ; l'outil refuse un dossier inexistant, interdit en écriture,
+  ou situé dans un dépôt versionné (clone du client, clone du produit, autre dépôt, même abîmé ou disparu tant que sa marque
+  « .git » ou « HEAD » est là), car le fichier porte l'adresse de l'intégrateur. Le garder : il marque
   chaque accès « à retirer ». Remplir à la main ses colonnes « au nom de » et « où la valeur est
   rangée ».
 - *Intégrateur* : supprimer le fichier de la clé et révoquer la clé.
@@ -287,6 +287,12 @@ git -C <dépôt> push -u origin HEAD:main
   rien n'a été contrôlé ni écrit. Fichier introuvable : désigner la racine du clone, ou jouer d'abord
   `depot` si le dépôt du client est encore vide. Sinon, lever la raison donnée entre parenthèses, puis
   rejouer la même commande.
+- **`inventaire` dit que l'emplacement ne peut pas recevoir le fichier** : l'inventaire n'a pas été écrit,
+  et aucun fichier partiel n'est laissé. Lever la raison donnée entre parenthèses ou désigner un autre
+  dossier, puis rejouer la même commande.
+- **`depot` dit que le disque a refusé un accès pendant la préparation** : le dépôt est intact. Lever la
+  raison donnée entre parenthèses ; si elle vise le dossier temporaire du poste, en désigner un autre par
+  la variable `TMPDIR`. Puis rejouer la même commande.
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige
   dans le produit, par une nouvelle version étiquetée ; `depot` est rejoué sur un clone neuf avec cette
   version.

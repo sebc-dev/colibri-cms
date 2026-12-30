@@ -64,7 +64,7 @@ import { accessSync, chmodSync, constants, cpSync, existsSync, lstatSync, mkdirS
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import { lancerEnFlux } from './livraison.mjs';
+import { ecrireEnEntier, lancerEnFlux } from './livraison.mjs';
 
 const RACINE = globalThis.process.cwd();
 
@@ -1405,7 +1405,8 @@ function retirerALaFin(dossier, fermes) {
 function jouerLesGestesAuPoste() {
   const dossier = creerUnDossierHorsDeToutDepot();
   const fermes = [resolve(dossier, 'ferme'), resolve(dossier, 'instance-fermee/instance.json')];
-  retirerALaFin(dossier, fermes);
+  const lectureSeule = resolve(dossier, 'lecture-seule');
+  retirerALaFin(dossier, [...fermes, lectureSeule]);
   const creer = (nom) => {
     mkdirSync(resolve(dossier, nom), { recursive: true });
     return resolve(dossier, nom);
@@ -1424,12 +1425,20 @@ function jouerLesGestesAuPoste() {
   // La marque n'est visible qu'en suivant le lien : le chemin tapé, lui, n'en porte aucune.
   creer('git-perdu/sous-dossier');
   symlinkSync('git-perdu/sous-dossier', resolve(dossier, 'lien'));
+  // L'arbre de travail et le sous-module dont le dépôt a disparu : selon sa version, git les dit hors de tout dépôt.
+  depot('disparu');
+  git(resolve(dossier, 'disparu'), ['worktree', 'add', '--quiet', '-b', 'second', resolve(dossier, 'arbre-orphelin')]);
+  rmSync(resolve(dossier, 'disparu'), { recursive: true });
+  writeFileSync(resolve(creer('sous-module-orphelin'), '.git'), 'gitdir: ../.git/modules/disparu\n');
+  creer('sous-module-orphelin/sous-dossier');
   creer('ferme');
+  creer('lecture-seule');
   depot('sain');
   depot('sans-instance');
   rmSync(resolve(dossier, 'sans-instance/instance.json'));
   depot('instance-fermee');
   for (const chemin of fermes) chmodSync(chemin, 0o000);
+  chmodSync(lectureSeule, 0o555);
   const jouer = (...argv) => {
     const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), ...argv], {
       cwd: dossier,
@@ -1450,10 +1459,25 @@ function jouerLesGestesAuPoste() {
     base: consigner(sansInstanceLisible, (chemin) => jouer('base', chemin)),
     semer: consigner(sansInstanceLisible, (chemin) => jouer('semer', chemin, 'client@colibri.invalid')),
     // L'emplacement est jugé avant le dépôt, qui n'a pas d'`instance.json` : rien ne part vers la plateforme.
-    emplacementDeLInventaire: consigner(['vide', 'absent', 'fichier', 'sain', ...siUnDroitSeRefuse('ferme')], (chemin) =>
-      jouer('inventaire', 'sans-instance', 'client@colibri.invalid', '--sortie', chemin),
+    emplacementDeLInventaire: consigner(
+      ['vide', 'absent', 'fichier', 'sain', 'arbre-orphelin', 'sous-module-orphelin', 'sous-module-orphelin/sous-dossier', ...siUnDroitSeRefuse('ferme', 'lecture-seule')],
+      (chemin) => jouer('inventaire', 'sans-instance', 'client@colibri.invalid', '--sortie', chemin),
     ),
   };
+}
+
+/** Écrit pour de vrai comme `inventaire` : un fichier neuf, le même remplacé, puis un nom pris par un dossier. */
+async function ecrireAuPoste() {
+  const dossier = resolve(AU_POSTE, 'ecriture');
+  mkdirSync(resolve(dossier, 'pris.md'), { recursive: true });
+  const ecrire = async (nom, texte) => {
+    const erreur = await ecrireEnEntier(resolve(dossier, nom), texte).then(() => null, (e) => e.code);
+    return { erreur, presents: readdirSync(dossier).sort(parUniteDeCode) };
+  };
+  const neuf = await ecrire('inventaire.md', 'premier\n');
+  const remplace = await ecrire('inventaire.md', 'second\n');
+  const fichier = resolve(dossier, 'inventaire.md');
+  return { neuf, remplace, refuse: await ecrire('pris.md', 'perdu\n'), texte: readFileSync(fichier, 'utf8'), droits: (statSync(fichier).mode & 0o777).toString(8) };
 }
 
 /** Lance de vraies commandes par le lanceur en flux ; les octets de sortie sont consignés un à un. */
@@ -1481,6 +1505,7 @@ writeFileSync(
   JSON.stringify({
     superUtilisateur: SUPER_UTILISATEUR,
     ...jouerLesGestesAuPoste(),
+    ecriture: await ecrireAuPoste(),
     lanceurEnFlux: await lancerEnFluxAuPoste(),
   }),
 );

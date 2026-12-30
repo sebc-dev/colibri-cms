@@ -318,6 +318,42 @@ describe("la préparation s'arrête avant d'écrire dans le dépôt", () => {
   });
 });
 
+describe("le disque refuse un accès avant toute écriture dans le dépôt (issue #503)", () => {
+  const refuse = (geste: string) => (): never => {
+    throw Object.assign(new Error(`EACCES: permission denied, ${geste}`), { code: "EACCES" });
+  };
+  const aLEcart = (geste: string) =>
+    `Le disque a refusé un accès pendant la préparation, faite à l'écart dans un dossier temporaire (EACCES: permission denied, ${geste}). Le dépôt n'a pas été modifié.`;
+
+  it.each<[string, Scenario["saboter"], string]>([
+    ["le dossier temporaire ne se crée pas", (a) => ({ ...a, creerUnDossierTemporaire: refuse("mkdtemp") }), aLEcart("mkdtemp")],
+    ["un fichier préparé ne s'écrit pas", (a) => ({ ...a, ecrire: refuse("open") }), aLEcart("open")],
+    [
+      "les fichiers du dépôt ne se listent pas",
+      (a) => ({ ...a, lister: (dossier) => (dossier === CIBLE ? refuse("scandir")() : a.lister(dossier)) }),
+      `La lecture des fichiers de ${CIBLE} a échoué : EACCES: permission denied, scandir. Le dépôt n'a pas été modifié.`,
+    ],
+  ])("%s : le refus est expliqué, et le dépôt est intact", async (_cas, saboter, message) => {
+    const issue = await jouer({ saboter });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toEqual([message]);
+    expect(issue.apres).toEqual(issue.avant);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+
+  it("un défaut de l'outil n'est pas maquillé en refus du disque", async () => {
+    const defaut = Object.assign(new TypeError("défaut de l'outil"), { code: "ERR_INVALID_ARG_TYPE" });
+    const saboter: Scenario["saboter"] = (a) => ({
+      ...a,
+      creerUnDossierTemporaire: () => {
+        throw defaut;
+      },
+    });
+    await expect(jouer({ saboter })).rejects.toBe(defaut);
+  });
+});
+
 const LISTE = "produit: ls-tree -r --name-only refs/remotes/origin/media -- medias/";
 const LISTE_NON_LUE = /liste des images[^;]*n['’]a pas pu être lue/i;
 

@@ -7,7 +7,7 @@
  * lues ici aussi, sur leur texte : une forme non reconnue n'est jamais devinée.
  */
 import { cheminPourUnMessage, raisonDUneErreur } from './depot-du-client.ts';
-import { fichierDInstanceNonLu } from './depot-illisible.ts';
+import { constaterSurLeDisque, fichierDInstanceNonLu, raisonDuDisque, type DisqueDuPoste } from './depot-illisible.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import {
   NOM_DE_LA_BASE,
@@ -163,24 +163,68 @@ const ENTREES_REFUSEES = new Map([
   ['Permission denied', "n'est pas accessible (droit d'accès refusé)"],
 ]);
 
+const PAS_DANS_UN_DEPOT =
+  "l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.";
+
+function raisonDeGit(erreur: string): string {
+  return raisonDUneErreur(erreur) || 'réponse inattendue';
+}
+
+function emplacementInverifiable(emplacement: string, raison: string): string {
+  return `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (${raison}) ; l'inventaire n'a pas été écrit.`;
+}
+
+/**
+ * Le refus d'un emplacement où git, entré dans le dossier, n'a pas lu de dépôt. Quand le dépôt est là mais ne se lit pas
+ * (arbre de travail ou sous-module dont le dépôt a disparu), git répond, selon sa version, « pas un dépôt » ou autre
+ * chose : la marque restée sur le disque est donc cherchée d'abord. Un emplacement disparu depuis la réponse de git n'en
+ * porte aucune : c'est le contrôle de l'écriture qui le dit.
+ */
+function refusSelonLeDisque(dossier: string, erreurDeGit: string, disque: DisqueDuPoste): string | null {
+  const emplacement = cheminPourUnMessage(dossier);
+  const constat = constaterSurLeDisque(dossier, disque, false);
+  if (constat === 'marque') {
+    return `L'emplacement « ${emplacement} », ou un dossier qui le contient, porte la marque d'un dépôt versionné (« .git » ou « HEAD ») que git n'a pas pu lire (${raisonDeGit(erreurDeGit)}) : ${PAS_DANS_UN_DEPOT}`;
+  }
+  if (!/not a git repository/i.test(erreurDeGit)) return emplacementInverifiable(emplacement, `git : ${raisonDeGit(erreurDeGit)}`);
+  return constat === 'indecis' ? emplacementInverifiable(emplacement, "le disque n'a pas pu être lu") : null;
+}
+
 /**
  * Le refus de l'emplacement désigné pour l'inventaire, jugé sur la réponse de git à « ce dossier est-il dans un
- * dépôt versionné ? » ; `null` seulement si git a dit qu'il n'est dans aucun : le doute est un refus.
+ * dépôt versionné ? » ; `null` seulement si git a dit qu'il n'est dans aucun et que le disque n'en porte pas la
+ * marque : le doute est un refus.
  */
-export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande): string | null {
+export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande, disque: DisqueDuPoste): string | null {
   const emplacement = cheminPourUnMessage(dossier);
   if (reponse.introuvable === true) return `${messageDeCommandeIntrouvable('git')} L'inventaire n'a pas été écrit.`;
   if (reponse.code === 0 && reponse.stdout.trim() === 'true') {
-    return `L'emplacement « ${emplacement} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`;
+    return `L'emplacement « ${emplacement} » est dans un dépôt versionné : ${PAS_DANS_UN_DEPOT}`;
   }
   const erreur = reponse.stderr.trim();
   const entreeRefusee = erreur.includes('cannot change to ');
   // La raison est lue après le dernier « : » : le chemin, cité avant elle, peut porter n'importe quels mots.
   const constat = entreeRefusee ? ENTREES_REFUSEES.get(erreur.slice(erreur.lastIndexOf(': ') + 2)) : undefined;
   if (constat !== undefined) return `L'emplacement « ${emplacement} » ${constat} ; l'inventaire n'a pas été écrit.`;
-  if (!entreeRefusee && reponse.code !== 0 && /not a git repository/i.test(erreur)) return null;
-  const raison = raisonDUneErreur(erreur) || 'réponse inattendue';
-  return `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${raison}) ; l'inventaire n'a pas été écrit.`;
+  if (!entreeRefusee && reponse.code !== 0) return refusSelonLeDisque(dossier, erreur, disque);
+  return emplacementInverifiable(emplacement, `git : ${raisonDeGit(erreur)}`);
+}
+
+/** Les refus d'écrire dits en français ; toute autre raison est rendue telle que le disque l'a donnée. */
+const RAISONS_DE_NE_PAS_ECRIRE = new Map([
+  ['EACCES', "droit d'écriture refusé"],
+  ['EPERM', "droit d'écriture refusé"],
+  ['EROFS', 'le disque est en lecture seule'],
+  ['ENOSPC', 'le disque est plein'],
+  ['EISDIR', 'un dossier porte déjà ce nom'],
+  ['ENOENT', "le dossier n'existe plus"],
+]);
+
+/** Le refus du disque de recevoir l'inventaire, constaté d'avance ou en écrivant ; `null` si l'erreur ne vient pas du disque. */
+export function refusDEcriture(dossier: string, nomDuFichier: string, erreur: unknown): string | null {
+  const raison = raisonDuDisque(erreur, RAISONS_DE_NE_PAS_ECRIRE);
+  if (raison === null) return null;
+  return `L'emplacement « ${cheminPourUnMessage(dossier)} » ne peut pas recevoir le fichier « ${nomDuFichier} » (${raison}) ; l'inventaire n'a pas été écrit.`;
 }
 
 /** Une réponse JSON ; `undefined`, qu'aucun JSON ne rend, si le texte n'en est pas. */

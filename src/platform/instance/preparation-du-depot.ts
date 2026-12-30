@@ -26,6 +26,7 @@ import {
   type EtatLaisse,
   type MenageAFinir,
 } from './depot-du-client.ts';
+import { raisonDuDisque } from './depot-illisible.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import {
   CommandeIntrouvable,
@@ -90,13 +91,16 @@ interface Poste {
   readonly dire: (message: string) => void;
 }
 
-/** Joue des étapes d'avant l'écriture ; une commande absente devient leur arrêt. */
-async function arreterSurCommandeAbsente<Faits>(etapes: () => Promise<Etape<Faits>>): Promise<Etape<Faits>> {
+/** Joue des étapes d'avant l'écriture ; une commande absente ou un refus du disque devient leur arrêt. */
+async function arreterSansRienEcrire<Faits>(etapes: () => Promise<Etape<Faits>>): Promise<Etape<Faits>> {
   try {
     return await etapes();
   } catch (erreur) {
-    if (!(erreur instanceof CommandeIntrouvable)) throw erreur;
-    return arreter(`${erreur.message} ${direLEtatDuDepot({ etat: 'non-modifie' })}`);
+    const intact = direLEtatDuDepot({ etat: 'non-modifie' });
+    if (erreur instanceof CommandeIntrouvable) return arreter(`${erreur.message} ${intact}`);
+    const raison = raisonDuDisque(erreur, new Map());
+    if (raison === null) throw erreur;
+    return arreter(`Le disque a refusé un accès pendant la préparation, faite à l'écart dans un dossier temporaire (${raison}). ${intact}`);
   }
 }
 
@@ -486,7 +490,11 @@ function composerLArret(cause: string, laisse: EtatLaisse): Arret {
 /** 6. Écriture : tout est prêt, le dépôt reçoit l'arbre composé ; un arrêt le remet dans son état d'avant. */
 async function ecrireDansLeDepot(poste: Poste, arbre: string, contenu: DecisionDeRemplissage['contenu']): Promise<Etape<null>> {
   const { cible, options, fichiers, dire } = poste;
-  const anciennes = fichiers.lister(cible).filter((entree) => entree !== '.git');
+  let anciennes: string[] = [];
+  const lues = tenter(`La lecture des fichiers de ${cible}`, () => {
+    anciennes = fichiers.lister(cible).filter((entree) => entree !== '.git');
+  });
+  if (lues.suite === 'arreter') return composerLArret(lues.message, { etat: 'non-modifie' });
   const surveille: Poste = { ...poste, executer: signalerLesCommandesAbsentes(poste.executer) };
   const ecrit = await remplacerEtEnregistrer(surveille, arbre, contenu, anciennes);
   if (ecrit.suite === 'arreter') {
@@ -658,11 +666,13 @@ export async function preparerLeDepotDuClient(
     dire: (message) => sortie?.log(message),
   };
   const avantLEcriture: Poste = { ...poste, executer: signalerLesCommandesAbsentes(acces.executer) };
-  const verifie = await arreterSurCommandeAbsente(() => verifierLaDemande(avantLEcriture));
+  const verifie = await arreterSansRienEcrire(() => verifierLaDemande(avantLEcriture));
   if (verifie.suite === 'arreter') return conclure(cible, verifie, sortie);
-  const temporaire = await poste.fichiers.creerUnDossierTemporaire('depot-du-client-');
+  const cree = await arreterSansRienEcrire(async () => continuer(await poste.fichiers.creerUnDossierTemporaire('depot-du-client-')));
+  if (cree.suite === 'arreter') return conclure(cible, cree, sortie);
+  const temporaire = cree.faits;
   try {
-    const compose = await arreterSurCommandeAbsente(() => composer(avantLEcriture, temporaire, verifie.faits));
+    const compose = await arreterSansRienEcrire(() => composer(avantLEcriture, temporaire, verifie.faits));
     if (compose.suite === 'arreter') return conclure(cible, compose, sortie);
     return conclure(cible, await ecrire(poste, temporaire, verifie.faits.decision.contenu, compose.faits), sortie);
   } finally {
