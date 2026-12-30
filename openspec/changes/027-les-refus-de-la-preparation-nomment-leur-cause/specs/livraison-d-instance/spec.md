@@ -6,11 +6,11 @@ L'outil de livraison SHALL lancer la commande de la plateforme installée avec l
 clone du produit dont les dépendances sont installées, sans que la personne qui livre ait à régler
 le chemin de recherche des commandes de son poste. Quand une commande dont un geste a besoin est
 introuvable, le geste SHALL échouer en nommant cette commande : le message NE DOIT PAS attribuer
-l'échec à la connexion ni à un accès manquant. Quand rien n'a été écrit, le message SHALL le dire une
-seule fois, dans les mots du geste. Rien n'est alors écrit sur la plateforme. Rien n'est
-écrit non plus dans le dépôt du client ni sur le poste, sauf si la commande vient à manquer alors
-que la préparation du dépôt y écrivait déjà : le dépôt est alors remis dans son état d'avant, ou le
-message dit qu'il est resté modifié.
+l'échec à la connexion ni à un accès manquant. Quand rien n'a été écrit, le message SHALL le dire
+une seule fois, dans les mots du geste. Rien n'est alors écrit sur la plateforme. Rien n'est écrit
+non plus dans le dépôt du client ni sur le poste, sauf si la commande vient à manquer alors que la
+préparation du dépôt y écrivait déjà : le dépôt est alors remis dans son état d'avant, ou le message
+dit qu'il est resté modifié.
 
 #### Scenario: Un geste part sans réglage du poste
 - **WHEN** un geste qui agit sur la plateforme est lancé depuis un clone du produit dont les dépendances sont installées, sur un poste dont le chemin de recherche ne contient pas le dossier des outils du clone
@@ -37,21 +37,20 @@ message dit qu'il est resté modifié.
 
 ### Requirement: Un arrêt de la préparation dit l'état où il laisse le dépôt
 
-Quand la préparation du dépôt du client s'arrête sans aboutir, son message SHALL dire l'état où
-elle laisse le dépôt : non modifié, remis dans son état d'avant, resté modifié, ou enregistrement
-principal posé sans la branche des images, le ménage de cette branche fait ou resté à finir. Elle
-NE DOIT jamais dire qu'un dépôt n'a pas été modifié quand il l'a été. Un arrêt survenu après le début de l'écriture dans le dépôt SHALL remettre le
-dépôt dans l'état où il était avant cette écriture : mêmes fichiers suivis, même dernier
-enregistrement, aucune modification en attente. Si cette remise en état échoue, le message SHALL
-dire que le dépôt est resté modifié, dire pourquoi la remise en état a échoué quand la raison en est
-connue, et donner la commande qui remet le dépôt.
+Quand la préparation du dépôt du client s'arrête sans aboutir, son message SHALL dire l'état où elle
+laisse le dépôt : non modifié, remis dans son état d'avant, resté modifié, ou enregistrement
+principal posé sans la branche des images, le ménage de cette branche fait ou resté à finir. Elle NE
+DOIT jamais dire qu'un dépôt n'a pas été modifié quand il l'a été. Un arrêt survenu après le début
+de l'écriture dans le dépôt SHALL remettre le dépôt dans l'état où il était avant cette écriture :
+mêmes fichiers suivis, même dernier enregistrement, aucune modification en attente. Si cette remise
+en état échoue, le message SHALL dire que le dépôt est resté modifié, dire pourquoi la remise en
+état a échoué quand la raison en est connue, et donner la commande qui remet le dépôt.
 
-Un arrêt sur la branche des images SHALL retirer ce que l'amorce en a commencé. Si rien
-n'en reste, le message SHALL dire que rejouer la même commande amorcera cette branche. S'il en reste
-quelque chose, ou si la préparation n'a pas pu s'assurer du contraire, le message SHALL le dire et
-donner la commande qui finit ce ménage, à lancer avant de rejouer ; il NE DOIT PAS dire que rejouer
-suffit. Un ménage qui n'avait rien à
-retirer est un ménage fait (FR-098, FR-106).
+Un arrêt sur la branche des images SHALL retirer ce que l'amorce en a commencé. Si rien n'en reste,
+le message SHALL dire que rejouer la même commande amorcera cette branche. S'il en reste quelque
+chose, ou si la préparation n'a pas pu s'assurer du contraire, le message SHALL le dire et donner la
+commande qui finit ce ménage, à lancer avant de rejouer ; il NE DOIT PAS dire que rejouer suffit. Un
+ménage qui n'avait rien à retirer est un ménage fait (FR-098, FR-106).
 
 #### Scenario: Un échec de l'enregistrement remet un dépôt déjà préparé dans son état d'avant
 - **WHEN** la préparation est rejouée sur un dépôt déjà préparé, et que l'enregistrement des fichiers écrits échoue
