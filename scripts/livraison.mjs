@@ -9,9 +9,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
-import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique, decouperLHistorique, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
+import { decouperLHistorique, jugerLeDepot, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
 import { cheminPourUnMessage, raisonDUneErreur } from '../src/platform/instance/depot-du-client.ts';
-import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot, fichierDInstanceNonLu } from '../src/platform/instance/depot-illisible.ts';
+import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
 import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
@@ -19,93 +19,25 @@ import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-insta
 import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
- * Geste `controler <dépôt>` : juge le dépôt sans rien écrire. Une commande absente du poste, un dossier
+ * Geste `controler <dépôt>` : dit le jugement de `jugerLeDepot`, sans rien écrire. Une commande absente du poste, un dossier
  * qui n'est pas un dépôt lisible ou un `instance.json` qui ne se lit pas arrête le geste, qui le dit : le
  * dépôt n'est alors pas jugé.
  * @param {string} depot chemin du dépôt contrôlé
- * @param {Record<string, (...args: string[]) => unknown>} acces accès fichiers reçus en paramètre (seul « lire » est utilisé)
+ * @param {Record<string, (...args: string[]) => unknown>} acces lectures du dépôt reçues en paramètre (`AccesDuControle`)
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
  */
 export async function controler(depot, acces, sortie, proscrits = []) {
   try {
-    return await jugerLeDepot(depot, acces, sortie, proscrits);
+    if (typeof acces.lire !== 'function') throw new TypeError('accès fichiers : « lire » manquant');
+    const refus = await jugerLeDepot(depot, acces, proscrits);
+    for (const r of refus) sortie?.error(`${r.champ} : ${r.motif}`);
+    if (refus.length === 0) sortie?.log('Le fichier d’instance est prêt.');
+    return { code: refus.length === 0 ? 0 : 1, refus };
   } catch (erreur) {
     if (!(erreur instanceof CommandeIntrouvable || erreur instanceof DepotIllisible)) throw erreur;
     sortie?.error(`${erreur.message} Rien n'a été écrit.`);
     return { code: 1, refus: [] };
   }
-}
-
-/** Juge `instance.json` ; s'il ne se lit pas, le dossier désigné est mis en cause avant le fichier. */
-async function jugerLeFichierDInstance(depot, acces) {
-  try {
-    return await controlerLeDepot(depot, acces.lire);
-  } catch (erreur) {
-    await acces.exigerUnDepot?.(depot);
-    throw fichierDInstanceNonLu(depot, erreur) ?? erreur;
-  }
-}
-
-/**
- * Le jugement du dépôt ; lève `CommandeIntrouvable` quand une lecture n'a pas pu lancer sa commande, et
- * `DepotIllisible` quand le dossier désigné n'est pas un dépôt lisible ou n'a pas d'`instance.json` lisible.
- */
-async function jugerLeDepot(depot, acces, sortie, proscrits) {
-  const lire = acces.lire;
-  if (typeof lire !== 'function') throw new TypeError('accès fichiers : « lire » manquant');
-  const refus = await jugerLeFichierDInstance(depot, acces);
-  // Fichiers versionnés : listés par l'accès « lister » (git ls-files), lus un à un ; aucune écriture.
-  const fichiersCourants = [];
-  if (typeof acces.lister === 'function') {
-    const fichiers = fichiersCourants;
-    for (const chemin of await acces.lister(depot)) {
-      try {
-        fichiers.push({ chemin, texte: String(await lire(`${depot}/${chemin}`, 'utf8')) });
-      } catch (e) {
-        // Seuls ENOENT (suivi mais supprimé) et EISDIR (sous-module, répertoire) n'ont rien à contrôler ;
-        // tout autre échec est un refus : un fichier non lu ne doit pas passer pour propre.
-        if (e?.code === 'ENOENT' || e?.code === 'EISDIR') continue;
-        refus.push({ champ: chemin, motif: `illisible : le fichier n’a pas pu être contrôlé (${e?.code ?? 'erreur inconnue'})` });
-      }
-    }
-    refus.push(...controlerLesFichiersVersionnes(fichiers, proscrits));
-  } else {
-    refus.push({ champ: 'fichiers versionnés', motif: 'non contrôlés' });
-  }
-  // Historique (toutes branches) : lu seulement si des identifiants sont désignés ; illisible = refus.
-  const designes = proscrits.some((p) => p.trim() !== '');
-  if (typeof acces.historique !== 'function') {
-    if (designes) refus.push({ champ: 'historique', motif: 'non contrôlé' });
-  } else if (designes) {
-    let enregistrements = null;
-    try {
-      enregistrements = await acces.historique(depot);
-    } catch (erreur) {
-      if (erreur instanceof CommandeIntrouvable) throw erreur;
-      refus.push({ champ: 'historique', motif: 'illisible : l’historique du dépôt n’a pas pu être contrôlé' });
-    }
-    if (enregistrements !== null) refus.push(...controlerLHistorique(enregistrements, proscrits));
-  }
-  // Anciennes versions (toutes branches) : toujours lues, avec ou sans identifiant désigné ; illisible = refus.
-  if (typeof acces.anciennesVersions !== 'function') {
-    refus.push({ champ: 'anciennes versions', motif: 'non contrôlées' });
-  } else {
-    let versions = null;
-    try {
-      versions = await acces.anciennesVersions(depot);
-    } catch (erreur) {
-      if (erreur instanceof CommandeIntrouvable) throw erreur;
-      refus.push({ champ: 'anciennes versions', motif: 'illisibles : les anciennes versions des fichiers n’ont pas pu être contrôlées' });
-    }
-    if (versions !== null) {
-      const courants = new Set(fichiersCourants.map((f) => `${f.chemin}\0${f.texte}`));
-      const aJuger = versions.filter((v) => !courants.has(`${v.chemin}\0${v.texte}`));
-      refus.push(...controlerLesAnciennesVersions(aJuger, proscrits));
-    }
-  }
-  for (const r of refus) sortie?.error(`${r.champ} : ${r.motif}`);
-  if (refus.length === 0) sortie?.log('Le fichier d’instance est prêt.');
-  return { code: refus.length === 0 ? 0 : 1, refus };
 }
 
 /**

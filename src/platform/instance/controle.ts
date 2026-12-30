@@ -1,11 +1,14 @@
 /**
- * Contrôle pur d'un fichier d'instance avant mise en service (ADR-0034, I8).
- * La fonction pure reçoit le texte d'`instance.json` — ne lit rien, n'écrit
- * rien ; `controlerLeDepot` lit ce fichier par l'accès reçu en paramètre — et rend la
- * liste des refus { champ, motif }, vide quand l'instance est prête. La forme
- * des valeurs reste jugée par `fichier-d-instance.ts` (seul point de validation).
+ * Contrôle d'une instance avant mise en service (ADR-0034, I8 ; geste `controler`
+ * de `scripts/livraison.mjs`). Les jugements sont purs : ils reçoivent des textes déjà
+ * lus et rendent la liste des refus { champ, motif }, vide quand l'instance est prête.
+ * `jugerLeDepot` les enchaîne sur ce que lisent les accès reçus en paramètre ; rien
+ * n'est écrit. La forme des valeurs reste jugée par `fichier-d-instance.ts` (seul
+ * point de validation).
  */
+import { fichierDInstanceNonLu } from './depot-illisible.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
+import { CommandeIntrouvable, type Lecteur } from './plateforme-de-livraison.ts';
 
 export interface Refus {
   champ: string;
@@ -81,14 +84,6 @@ export function controlerLeFichierDInstance(texte: string): Refus[] {
     refus.push({ champ: 'compteCloudflare', motif: "identifiant de compte d'exemple du produit à remplacer" });
   }
   return refus;
-}
-
-export async function controlerLeDepot(
-  depot: string,
-  lire: (chemin: string, encodage: 'utf8') => unknown,
-): Promise<Refus[]> {
-  const texte = await lire(`${depot}/instance.json`, 'utf8');
-  return controlerLeFichierDInstance(String(texte));
 }
 
 export interface FichierVersionne {
@@ -278,4 +273,124 @@ export function lireLeFluxDesAnciennesVersions(
     position = debut + taille + 1;
   }
   return { versions, refus: [] };
+}
+
+/** Les lectures du dépôt contrôlé. Un moyen facultatif qui manque est un refus « non contrôlé », jamais un silence. */
+export interface AccesDuControle {
+  readonly lire: Lecteur;
+  /** Lève, avec la cause, si le dossier désigné n'est pas un dépôt lisible. */
+  readonly exigerUnDepot?: (depot: string) => unknown;
+  /** Chemins des fichiers versionnés. */
+  readonly lister?: (depot: string) => string[] | Promise<string[]>;
+  readonly historique?: (depot: string) => EnregistrementDHistorique[] | Promise<EnregistrementDHistorique[]>;
+  readonly anciennesVersions?: (depot: string) => FichierVersionne[] | Promise<FichierVersionne[]>;
+}
+
+interface FichiersJuges {
+  readonly fichiers: FichierVersionne[];
+  readonly refus: Refus[];
+}
+
+/** Juge `instance.json` ; s'il ne se lit pas, le dossier désigné est mis en cause avant le fichier. */
+async function lireEtJugerLInstance(depot: string, acces: AccesDuControle): Promise<Refus[]> {
+  const { lire } = acces;
+  try {
+    return controlerLeFichierDInstance(String(await lire(`${depot}/instance.json`, 'utf8')));
+  } catch (erreur) {
+    await acces.exigerUnDepot?.(depot);
+    throw fichierDInstanceNonLu(depot, erreur) ?? erreur;
+  }
+}
+
+/**
+ * Lit un à un les fichiers versionnés. Seuls ENOENT (suivi mais supprimé) et EISDIR (sous-module, répertoire)
+ * n'ont rien à contrôler ; tout autre échec est un refus : un fichier non lu ne doit pas passer pour propre.
+ */
+async function lireLesFichiersVersionnes(depot: string, chemins: readonly string[], lire: Lecteur): Promise<FichiersJuges> {
+  const fichiers: FichierVersionne[] = [];
+  const refus: Refus[] = [];
+  for (const chemin of chemins) {
+    try {
+      fichiers.push({ chemin, texte: String(await lire(`${depot}/${chemin}`, 'utf8')) });
+    } catch (erreur) {
+      const code = (erreur as { code?: string } | null)?.code;
+      if (code === 'ENOENT' || code === 'EISDIR') continue;
+      refus.push({
+        champ: chemin,
+        motif: `illisible : le fichier n’a pas pu être contrôlé (${code ?? 'erreur inconnue'})`,
+      });
+    }
+  }
+  return { fichiers, refus };
+}
+
+/** Les fichiers courants, listés par l'accès « lister » : les illisibles d'abord, puis ce que portent les autres. */
+async function jugerLesFichiersCourants(
+  depot: string,
+  acces: AccesDuControle,
+  proscrits: readonly string[],
+): Promise<FichiersJuges> {
+  if (typeof acces.lister !== 'function') {
+    return { fichiers: [], refus: [{ champ: 'fichiers versionnés', motif: 'non contrôlés' }] };
+  }
+  const { fichiers, refus } = await lireLesFichiersVersionnes(depot, await acces.lister(depot), acces.lire);
+  return { fichiers, refus: [...refus, ...controlerLesFichiersVersionnes(fichiers, proscrits)] };
+}
+
+/** L'historique (toutes branches) : lu seulement si des identifiants sont désignés ; illisible = refus. */
+async function lireEtJugerLHistorique(
+  depot: string,
+  acces: AccesDuControle,
+  proscrits: readonly string[],
+): Promise<Refus[]> {
+  if (identifiantsCherches(proscrits).length === 0) return [];
+  if (typeof acces.historique !== 'function') return [{ champ: 'historique', motif: 'non contrôlé' }];
+  let enregistrements: EnregistrementDHistorique[];
+  try {
+    enregistrements = await acces.historique(depot);
+  } catch (erreur) {
+    if (erreur instanceof CommandeIntrouvable) throw erreur;
+    return [HISTORIQUE_ILLISIBLE];
+  }
+  return controlerLHistorique(enregistrements, proscrits);
+}
+
+/**
+ * Les anciennes versions (toutes branches) : toujours lues, avec ou sans identifiant désigné ; illisibles = refus.
+ * Une version identique à un fichier courant est déjà jugée.
+ */
+async function lireEtJugerLesAnciennesVersions(
+  depot: string,
+  acces: AccesDuControle,
+  proscrits: readonly string[],
+  courants: readonly FichierVersionne[],
+): Promise<Refus[]> {
+  if (typeof acces.anciennesVersions !== 'function') return [{ champ: 'anciennes versions', motif: 'non contrôlées' }];
+  let versions: FichierVersionne[];
+  try {
+    versions = await acces.anciennesVersions(depot);
+  } catch (erreur) {
+    if (erreur instanceof CommandeIntrouvable) throw erreur;
+    return [VERSIONS_ILLISIBLES];
+  }
+  const dejaJuges = new Set(courants.map((f) => `${f.chemin}\0${f.texte}`));
+  const aJuger = versions.filter((v) => !dejaJuges.has(`${v.chemin}\0${v.texte}`));
+  return controlerLesAnciennesVersions(aJuger, proscrits);
+}
+
+/**
+ * Le jugement du dépôt entier, refus dans l'ordre des lectures ; lève `CommandeIntrouvable` quand une lecture n'a
+ * pas pu lancer sa commande, et `DepotIllisible` quand le dossier désigné n'est pas un dépôt lisible ou n'a pas
+ * d'`instance.json` lisible.
+ */
+export async function jugerLeDepot(
+  depot: string,
+  acces: AccesDuControle,
+  proscrits: readonly string[],
+): Promise<Refus[]> {
+  const instance = await lireEtJugerLInstance(depot, acces);
+  const courants = await jugerLesFichiersCourants(depot, acces, proscrits);
+  const historique = await lireEtJugerLHistorique(depot, acces, proscrits);
+  const anciennes = await lireEtJugerLesAnciennesVersions(depot, acces, proscrits, courants.fichiers);
+  return [...instance, ...courants.refus, ...historique, ...anciennes];
 }
