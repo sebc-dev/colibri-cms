@@ -428,6 +428,25 @@ describe("le geste inventaire — une commande introuvable", () => {
   });
 });
 
+describe("le geste inventaire, une commande introuvable : ce qui n'a pas été écrit est dit une seule fois", () => {
+  it.each<[string, Lecture, string]>([
+    ["wrangler", "secrets", "jouer `npm ci` dans le clone du produit"],
+    ["wrangler", "bases", "jouer `npm ci` dans le clone du produit"],
+    ["gh", "collaborateurs", "l'installer"],
+  ])(
+    "SC-01a — inventaire, %s introuvable (lecture %s) : la commande, puis la seule phrase sur l'inventaire",
+    async (commande, lecture, invitation) => {
+      const { erreurs } = await jouer({
+        surcharge: { [lecture]: { code: 1, stdout: "", stderr: `spawn ${commande} ENOENT`, introuvable: true } },
+      });
+
+      expect(erreurs).toEqual([
+        `La commande « ${commande} » est introuvable sur ce poste ; ${invitation}, puis relancer. L'inventaire n'a pas été écrit.`,
+      ]);
+    },
+  );
+});
+
 describe("le geste inventaire — l'emplacement désigné par --sortie (change 021, ticket 02)", () => {
   const HORS_DEPOT = "/hors-de-tout-depot/livraison";
   const DANS_LE_CLONE = "/depot/sous-dossier";
@@ -545,6 +564,18 @@ describe("le geste inventaire — l'emplacement désigné par --sortie (change 0
       expect(erreurs.join("\n")).toMatch(attendu);
     });
   }
+
+  it("SC-01a — inventaire, git introuvable à la question sur l'emplacement : la commande, puis la seule phrase sur l'inventaire", async () => {
+    const { erreurs } = await jouerEnLigneDeCommande(appel(HORS_DEPOT), {
+      code: 1,
+      stderr: "spawn git ENOENT",
+      introuvable: true,
+    });
+
+    expect(erreurs).toEqual([
+      "La commande « git » est introuvable sur ce poste ; l'installer, puis relancer. L'inventaire n'a pas été écrit.",
+    ]);
+  });
 
   it("SC-02c — un emplacement inexistant est refusé en le disant, rien d'écrit", async () => {
     const { code, ecritures, erreurs, plateforme } = await jouerEnLigneDeCommande(appel("/inexistant"), INEXISTANT);

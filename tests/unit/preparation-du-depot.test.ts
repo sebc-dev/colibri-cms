@@ -391,6 +391,19 @@ describe("une lecture échouée est rapportée sous sa cause", () => {
   });
 });
 
+describe("préparation du dépôt, une commande introuvable : ce qui n'a pas été écrit est dit une seule fois", () => {
+  it.each(COMMANDES_ABSENTES)(
+    "SC-01a — préparation, %s introuvable : la commande, puis la seule phrase sur le dépôt",
+    async (_cas, commande, scenario) => {
+      const issue = await jouer(scenario);
+
+      expect(issue.erreurs).toEqual([
+        `La commande « ${commande} » est introuvable sur ce poste ; l'installer, puis relancer. Le dépôt n'a pas été modifié.`,
+      ]);
+    },
+  );
+});
+
 const AJOUT = "add --all";
 const RESTAURATION = "reset --hard HEAD";
 const NETTOYAGE = "clean -fd";

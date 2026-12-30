@@ -377,6 +377,47 @@ describe("livraison — une commande introuvable", () => {
   });
 });
 
+describe("livraison, base et semis, une commande introuvable : ce qui n'a pas été écrit est dit une seule fois", () => {
+  const MESSAGE_ENTIER =
+    "La commande « wrangler » est introuvable sur ce poste ; jouer `npm ci` dans le clone du produit, puis relancer. Rien n'a été écrit.";
+
+  it("SC-01a — base, wrangler introuvable à la lecture des bases : la commande, puis une seule phrase", async () => {
+    const { executer } = executeurEnregistre({ liste: wranglerIntrouvable });
+
+    const resultat = await creerLaBase("/depot", lireInstance(instance()), executer);
+
+    expect(resultat).toEqual({ code: 1, message: MESSAGE_ENTIER });
+  });
+
+  it("SC-01a — base, wrangler introuvable à la création : la commande, puis une seule phrase", async () => {
+    const { executer } = executeurEnregistre({ liste: listeVide, creation: wranglerIntrouvable });
+
+    const resultat = await creerLaBase("/depot", lireInstance(instance()), executer);
+
+    expect(resultat).toEqual({ code: 1, message: MESSAGE_ENTIER });
+  });
+
+  it("SC-01a — semis, wrangler introuvable à la lecture de la table : la commande, puis une seule phrase", async () => {
+    const { executer } = executeurDuSemis(wranglerIntrouvable);
+
+    const resultat = await semerLaPremiereAdresse("/depot", "claire@example.com", lireInstance(instance()), executer);
+
+    expect(resultat).toEqual({ code: 1, message: MESSAGE_ENTIER });
+  });
+
+  it("SC-01a — semis, wrangler introuvable à l'inscription : la commande, puis une seule phrase", async () => {
+    const lecture = executeurDuSemis(tableLue());
+    const executer = (commande: string, args: string[], env: Record<string, string | undefined>): Promise<Sortie> =>
+      (args.at(-1) ?? "").startsWith("insert")
+        ? Promise.resolve(wranglerIntrouvable)
+        : lecture.executer(commande, args, env);
+
+    const resultat = await semerLaPremiereAdresse("/depot", "claire@example.com", lireInstance(instance()), executer);
+
+    expect(resultat).toEqual({ code: 1, message: MESSAGE_ENTIER });
+  });
+});
+
 /**
  * Change 022, ticket 01 — la clé d'accès de la personne qui livre n'est confiée à aucune commande.
  * La composition de l'environnement d'une commande est une fonction pure, exportée par l'outil :

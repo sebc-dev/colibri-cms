@@ -32,4 +32,4 @@ rien : pas de doublon chez eux.
 
 ## Critères
 
-- [ ] Quand la préparation du dépôt, l'inventaire, la création de la base ou le semis échoue parce qu'une commande est introuvable, sans avoir rien écrit, le message nomme la commande introuvable puis dit en une seule phrase ce qui n'a pas été écrit ; la préparation du dépôt le dit du dépôt, et l'inventaire le dit de l'inventaire   (SC-01a)
+- [x] Quand la préparation du dépôt, l'inventaire, la création de la base ou le semis échoue parce qu'une commande est introuvable, sans avoir rien écrit, le message nomme la commande introuvable puis dit en une seule phrase ce qui n'a pas été écrit ; la préparation du dépôt le dit du dépôt, et l'inventaire le dit de l'inventaire   (SC-01a)
