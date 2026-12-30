@@ -6,19 +6,22 @@
  * ce message » ; les jugements purs restent dans `depot-du-client.ts`.
  *
  * Tout est composé dans un dossier temporaire et vérifié avant la première
- * écriture dans le dépôt : un refus antérieur le laisse intact. Rien n'est
- * jamais poussé.
+ * écriture dans le dépôt : un refus antérieur le laisse intact. Un arrêt entre
+ * le premier retrait et l'enregistrement réussi remet le dépôt dans son état
+ * d'avant. Rien n'est jamais poussé.
  */
 import {
   IDENTITE_DE_LIVRAISON,
   choisirLesImages,
   decider,
+  direLEtatDuDepot,
   identiteDeLaFiche,
   jugerLaTeteDeLOrigine,
   lireLeNomDeVersion,
   neutraliserPourUnMessage,
   specificationsDExclusion,
   type DecisionDeRemplissage,
+  type EtatLaisse,
 } from './depot-du-client.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import { messageDeCommandeIntrouvable, type Executeur, type SortieDeCommande } from './plateforme-de-livraison.ts';
@@ -80,12 +83,15 @@ interface Poste {
 }
 
 class CommandeIntrouvable extends Error {
+  readonly commande: string;
+
   constructor(commande: string) {
     super(messageDeCommandeIntrouvable(commande));
+    this.commande = commande;
   }
 }
 
-/** Le lanceur des étapes d'avant l'écriture : une commande absente du poste n'est jamais jugée comme un échec. */
+/** Le lanceur des étapes jusqu'à l'enregistrement : une commande absente du poste n'est jamais jugée comme un échec. */
 function signalerLesCommandesAbsentes(executer: Executeur): Executeur {
   return async (commande, args, env) => {
     const sortie = await executer(commande, args, env);
@@ -100,7 +106,7 @@ async function arreterSurCommandeAbsente<Faits>(etapes: () => Promise<Etape<Fait
     return await etapes();
   } catch (erreur) {
     if (!(erreur instanceof CommandeIntrouvable)) throw erreur;
-    return arreter(`${erreur.message} Le dépôt n'a pas été modifié.`);
+    return arreter(`${erreur.message} ${direLEtatDuDepot({ etat: 'non-modifie' })}`);
   }
 }
 
@@ -116,12 +122,16 @@ async function succes(poste: Poste, dossier: string, args: string[]): Promise<bo
   return (await git(poste, dossier, args)).code === 0;
 }
 
+function texteDeLErreur(erreur: unknown): string {
+  return erreur instanceof Error ? erreur.message : String(erreur);
+}
+
 /** Le texte d'un fichier d'instance, retenu seulement si la construction sait le lire. */
 function jugerLeFichierDInstance(texte: string): Etape<{ texteInstance: string }> {
   try {
     lireLeFichierDInstance(texte);
   } catch (erreur) {
-    return arreter(`${erreur instanceof Error ? erreur.message : String(erreur)} Le dépôt n'a pas été modifié.`);
+    return arreter(`${texteDeLErreur(erreur)} ${direLEtatDuDepot({ etat: 'non-modifie' })}`);
   }
   return continuer({ texteInstance: texte });
 }
@@ -365,20 +375,108 @@ async function enregistrer(poste: Poste, dossier: string, message: string, ...en
   return poste.executer('git', ['-C', dossier, 'commit', '--no-gpg-sign', '--quiet', ...en, '-m', message], identite);
 }
 
-/** 6. Écriture : tout est prêt, le dépôt reçoit l'arbre composé. */
+/** Joue un geste sur le disque ; son exception devient un arrêt qui nomme l'étape. */
+function tenter(etape: string, geste: () => void): Etape<null> {
+  try {
+    geste();
+  } catch (erreur) {
+    return arreter(`${etape} a échoué : ${neutraliserPourUnMessage(texteDeLErreur(erreur))}`);
+  }
+  return continuer(null);
+}
+
+/** Retire les anciennes entrées du dépôt, puis y copie l'arbre composé. */
+function remplacerLesFichiers(poste: Poste, arbre: string, anciennes: string[]): Etape<null> {
+  const { cible, fichiers } = poste;
+  const retrait = tenter(`Le retrait des anciens fichiers de ${cible}`, () => {
+    for (const entree of anciennes) fichiers.retirer(joindre(cible, entree));
+  });
+  if (retrait.suite === 'arreter') return retrait;
+  return tenter(`La copie des fichiers préparés dans ${cible}`, () => {
+    for (const entree of fichiers.lister(arbre)) fichiers.copier(joindre(arbre, entree), joindre(cible, entree));
+  });
+}
+
+/** Enregistre les fichiers écrits ; `enregistre` est faux quand il n'y avait rien à enregistrer. */
+async function enregistrerLesFichiers(
+  poste: Poste,
+  contenu: DecisionDeRemplissage['contenu'],
+): Promise<Etape<{ enregistre: boolean }>> {
+  const { cible, options } = poste;
+  const ajout = await git(poste, cible, ['add', '--all']);
+  if (ajout.code !== 0) return arreter(`git add a échoué dans ${cible} : ${ajout.stderr.trim()}`);
+  if (await succes(poste, cible, ['diff', '--cached', '--quiet'])) return continuer({ enregistre: false });
+  const fait = await enregistrer(poste, cible, `livraison : ColibriCMS ${options.version}, ${contenu === 'depart' ? 'contenu de départ' : 'contenu du site gardé'}`);
+  if (fait.code !== 0) return arreter(`git commit a échoué dans ${cible} : ${fait.stderr.trim()}`);
+  return continuer({ enregistre: true });
+}
+
+/** Tout ce qui se joue entre le premier retrait et l'enregistrement réussi ; aucune exception n'en sort. */
+async function remplacerEtEnregistrer(
+  poste: Poste,
+  arbre: string,
+  contenu: DecisionDeRemplissage['contenu'],
+  anciennes: string[],
+): Promise<Etape<{ enregistre: boolean }>> {
+  try {
+    const remplace = remplacerLesFichiers(poste, arbre, anciennes);
+    if (remplace.suite === 'arreter') return remplace;
+    return await enregistrerLesFichiers(poste, contenu);
+  } catch (erreur) {
+    // L'écriture a commencé : « Rien n'a été écrit. » serait faux ici.
+    if (erreur instanceof CommandeIntrouvable) {
+      return arreter(`L'enregistrement des fichiers écrits a échoué : la commande « ${erreur.commande} » est introuvable sur ce poste`);
+    }
+    return arreter(texteDeLErreur(erreur));
+  }
+}
+
+/** Sur un dépôt déjà préparé : le dernier enregistrement est repris. Les fichiers ignorés par git sont laissés. */
+async function reprendreLeDernierEnregistrement(poste: Poste): Promise<boolean> {
+  return (
+    (await succes(poste, poste.cible, ['reset', '--hard', 'HEAD'])) &&
+    (await succes(poste, poste.cible, ['clean', '-fd']))
+  );
+}
+
+/** Sur un dépôt sans enregistrement : chaque entrée hors `.git` est retirée et l'index vidé. */
+async function viderLeDepot(poste: Poste): Promise<boolean> {
+  const { cible, fichiers } = poste;
+  for (const entree of fichiers.lister(cible)) if (entree !== '.git') fichiers.retirer(joindre(cible, entree));
+  return succes(poste, cible, ['read-tree', '--empty']);
+}
+
+/** Remet le dépôt dans son état d'avant l'écriture, et rend ce qu'il en reste. */
+async function remettreLeDepot(poste: Poste, aDejaUnCommit: boolean): Promise<EtatLaisse> {
+  const resteModifie: EtatLaisse = { etat: 'reste-modifie', cible: poste.cible, aDejaUnCommit };
+  try {
+    const remis = await (aDejaUnCommit ? reprendreLeDernierEnregistrement(poste) : viderLeDepot(poste));
+    return remis ? { etat: 'remis' } : resteModifie;
+  } catch {
+    return resteModifie;
+  }
+}
+
+/** La cause d'un arrêt, puis l'état dans lequel il laisse le dépôt. */
+function composerLArret(cause: string, laisse: EtatLaisse): Arret {
+  return arreter(`${cause.replace(/\.$/, '')}. ${direLEtatDuDepot(laisse)}`);
+}
+
+/** 6. Écriture : tout est prêt, le dépôt reçoit l'arbre composé ; un arrêt le remet dans son état d'avant. */
 async function ecrireDansLeDepot(poste: Poste, arbre: string, contenu: DecisionDeRemplissage['contenu']): Promise<Etape<null>> {
   const { cible, options, fichiers, dire } = poste;
-  for (const entree of fichiers.lister(cible)) if (entree !== '.git') fichiers.retirer(joindre(cible, entree));
-  for (const entree of fichiers.lister(arbre)) fichiers.copier(joindre(arbre, entree), joindre(cible, entree));
-  const ajout = await git(poste, cible, ['add', '--all']);
-  if (ajout.code !== 0) return arreter(`git add a échoué dans ${cible}.`);
-  if (await succes(poste, cible, ['diff', '--cached', '--quiet'])) {
-    dire(`${cible} est déjà préparé depuis ${options.version} : rien à enregistrer.`);
-  } else {
-    const fait = await enregistrer(poste, cible, `livraison : ColibriCMS ${options.version}, ${contenu === 'depart' ? 'contenu de départ' : 'contenu du site gardé'}`);
-    if (fait.code !== 0) return arreter(`git commit a échoué dans ${cible} : ${fait.stderr.trim()}`);
-    dire(`${cible} : ColibriCMS ${options.version}, fichier d'instance posé.`);
+  const anciennes = fichiers.lister(cible).filter((entree) => entree !== '.git');
+  const surveille: Poste = { ...poste, executer: signalerLesCommandesAbsentes(poste.executer) };
+  const ecrit = await remplacerEtEnregistrer(surveille, arbre, contenu, anciennes);
+  if (ecrit.suite === 'arreter') {
+    // Le contenu n'est gardé que sur un dépôt qui porte déjà un enregistrement (voir `decider`).
+    return composerLArret(ecrit.message, await remettreLeDepot(poste, contenu === 'garder'));
   }
+  dire(
+    ecrit.faits.enregistre
+      ? `${cible} : ColibriCMS ${options.version}, fichier d'instance posé.`
+      : `${cible} est déjà préparé depuis ${options.version} : rien à enregistrer.`,
+  );
   return continuer(null);
 }
 

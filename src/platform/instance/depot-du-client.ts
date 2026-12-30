@@ -145,3 +145,27 @@ export function jugerLaTeteDeLOrigine(sortie: string, tete: string): TeteDeLOrig
   if (!/^[0-9a-f]{40}$/.test(enregistrement)) return null;
   return enregistrement === tete ? { etat: 'identique' } : { etat: 'en-retard', enregistrement };
 }
+
+/** Ce qu'un arrêt laisse du dépôt du client. */
+export type EtatLaisse =
+  | { readonly etat: 'non-modifie' }
+  | { readonly etat: 'remis' }
+  | { readonly etat: 'reste-modifie'; readonly cible: string; readonly aDejaUnCommit: boolean };
+
+/** Un chemin tel qu'on peut le coller dans une commande : entre apostrophes dès qu'il n'est pas sans surprise. */
+function cheminPourUneCommande(chemin: string): string {
+  if (/^[A-Za-z0-9_./-]+$/.test(chemin)) return chemin;
+  const protege = chemin.replaceAll("'", String.raw`'\''`);
+  return `'${protege}'`;
+}
+
+/** La fin du message d'un arrêt : l'état du dépôt, et de quoi le remettre quand il est resté modifié. */
+export function direLEtatDuDepot(laisse: EtatLaisse): string {
+  if (laisse.etat === 'non-modifie') return "Le dépôt n'a pas été modifié.";
+  if (laisse.etat === 'remis') return "Le dépôt a été remis dans son état d'avant.";
+  const cible = cheminPourUneCommande(laisse.cible);
+  const remede = laisse.aDejaUnCommit
+    ? `lancez : git -C ${cible} reset --hard HEAD && git -C ${cible} clean -fd`
+    : `lancez : git -C ${cible} read-tree --empty && git -C ${cible} clean -ffdx`;
+  return `Le dépôt est resté modifié. Pour le remettre dans son état d'avant, ${remede}`;
+}

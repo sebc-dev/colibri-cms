@@ -69,6 +69,8 @@ interface Scenario {
   /** Fichiers que l'extraction de la version dépose dans l'arbre composé. */
   readonly extraits?: Record<string, string>;
   readonly disque?: Record<string, string>;
+  /** Remplace des accès au disque pour y faire échouer une écriture. */
+  readonly saboter?: (acces: FichiersDuPoste) => FichiersDuPoste;
 }
 
 const FICHE = (id: string) => JSON.stringify({ id });
@@ -95,7 +97,7 @@ const DEJA_PREPARE: Record<string, SortieDeCommande> = {
 };
 
 /** Joue la préparation ; rend le code, les messages, les commandes et le dépôt avant et après. */
-async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {} }: Scenario) {
+async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {}, saboter = (a) => a }: Scenario) {
   const { acces, depot } = disqueEnMemoire({
     [`${CIBLE}/.git/HEAD`]: "ref: refs/heads/main\n",
     [`${CIBLE}/LISEZMOI.md`]: "à moi",
@@ -119,7 +121,7 @@ async function jouer({ reponses = {}, options = {}, extraits = {}, disque = {} }
   const { code } = await preparerLeDepotDuClient(
     CIBLE,
     { version: VERSION, instance: "/instance.json", produit: PRODUIT, ...options },
-    { executer, fichiers: acces },
+    { executer, fichiers: saboter(acces) },
     { log: () => undefined, error: (message) => {
       erreurs.push(message);
     } },
@@ -375,5 +377,177 @@ describe("une lecture échouée est rapportée sous sa cause", () => {
     expect(issue.erreurs[0]).not.toMatch(/(version|dépôt|image)[^.;]*introuvable/i);
     expect(issue.apres).toEqual(issue.avant);
     expect(ecritures(issue.commandes)).toEqual([]);
+  });
+});
+
+const AJOUT = "add --all";
+const RESTAURATION = "reset --hard HEAD";
+const NETTOYAGE = "clean -fd";
+const VIDAGE_DE_L_INDEX = "read-tree --empty";
+const enregistrement = (contenu: string) =>
+  `commit --no-gpg-sign --quiet -m livraison : ColibriCMS ${VERSION}, ${contenu}`;
+const REJEU = enregistrement("contenu du site gardé");
+const PREMIER = enregistrement("contenu de départ");
+
+const REMIS = /remis dans son état d['’]avant\.$/i;
+const RESTE_MODIFIE = /resté modifié/i;
+const DIT_INTACT = /n['’]a pas été modifié/i;
+
+/** Fait lever une fois l'accès au disque : au premier retrait dans le dépôt, ou à la copie qui suit la première. */
+function disqueQuiLache(operation: "copier" | "retirer"): (acces: FichiersDuPoste) => FichiersDuPoste {
+  return (acces) => {
+    let appels = 0;
+    const lacher = (chemin: string, rang: number) => {
+      if (!chemin.startsWith(`${CIBLE}/`)) return;
+      appels += 1;
+      if (appels === rang) throw new Error("ENOSPC : disque plein");
+    };
+    if (operation === "retirer") {
+      return {
+        ...acces,
+        retirer: (chemin) => {
+          lacher(chemin, 1);
+          acces.retirer(chemin);
+        },
+      };
+    }
+    return {
+      ...acces,
+      copier: (source, destination) => {
+        lacher(destination, 2);
+        acces.copier(source, destination);
+      },
+    };
+  };
+}
+
+/** Laisse écrire, puis refuse tout retrait dans le dépôt : sur un dépôt vide, la remise en état ne peut aboutir. */
+function retraitRefuseApresLaCopie(acces: FichiersDuPoste): FichiersDuPoste {
+  let copie = false;
+  return {
+    ...acces,
+    copier: (source, destination) => {
+      if (destination.startsWith(`${CIBLE}/`)) copie = true;
+      acces.copier(source, destination);
+    },
+    retirer: (chemin) => {
+      if (copie && chemin.startsWith(`${CIBLE}/`)) throw new Error("EACCES : retrait refusé");
+      acces.retirer(chemin);
+    },
+  };
+}
+
+const ECHEC = echouee(128, "fatal: index verrouillé\n");
+
+const ECHECS_D_ENREGISTREMENT: [string, string, Record<string, SortieDeCommande>][] = [
+  ["l'ajout des fichiers", "git add a échoué", { [AJOUT]: ECHEC }],
+  ["l'enregistrement", "git commit a échoué", { [REJEU]: ECHEC }],
+];
+
+/** Un rejeu qui a quelque chose à enregistrer. */
+const REJEU_A_ENREGISTRER: Record<string, SortieDeCommande> = { ...DEJA_PREPARE, "diff --cached --quiet": echouee() };
+
+describe("un arrêt pendant l'écriture remet le dépôt dans son état d'avant", () => {
+  it.each(ECHECS_D_ENREGISTREMENT)(
+    "SC-03a — dépôt déjà préparé, %s échoue : l'étape est nommée et le dépôt est remis",
+    async (_cas, etape, reponses) => {
+      const issue = await jouer({ reponses: { ...REJEU_A_ENREGISTRER, ...reponses } });
+
+      expect(issue.code).toBe(1);
+      expect(issue.erreurs).toHaveLength(1);
+      expect(issue.erreurs[0]).toContain(etape);
+      expect(issue.erreurs[0]).toContain("fatal: index verrouillé");
+      expect(issue.erreurs[0]).toMatch(REMIS);
+      expect(issue.erreurs[0]).not.toMatch(DIT_INTACT);
+      expect(issue.commandes.slice(-2)).toEqual([RESTAURATION, NETTOYAGE]);
+    },
+  );
+
+  it("SC-03a — git introuvable au moment d'enregistrer : le dépôt est remis aussi", async () => {
+    const issue = await jouer({ reponses: { ...REJEU_A_ENREGISTRER, [REJEU]: absente } });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toContain("la commande « git » est introuvable sur ce poste");
+    expect(issue.erreurs[0]).not.toMatch(/rien n['’]a été écrit/i);
+    expect(issue.erreurs[0]).toMatch(REMIS);
+    expect(issue.commandes.slice(-2)).toEqual([RESTAURATION, NETTOYAGE]);
+  });
+
+  it("SC-03b — dépôt vide, l'enregistrement échoue : plus aucun fichier, et le dépôt est dit remis", async () => {
+    const issue = await jouer({ reponses: { [PREMIER]: ECHEC } });
+
+    expect(issue.commandes).toContain(PREMIER);
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toContain("git commit a échoué");
+    expect(issue.erreurs[0]).toMatch(REMIS);
+    expect(Object.keys(issue.apres)).toEqual([`${CIBLE}/.git/HEAD`]);
+    expect(issue.commandes).not.toContain(RESTAURATION);
+    expect(issue.commandes.at(-1)).toBe(VIDAGE_DE_L_INDEX);
+  });
+
+  it("SC-03c — la copie échoue après avoir commencé : l'arrêt le dit et le dépôt est remis", async () => {
+    const issue = await jouer({ saboter: disqueQuiLache("copier") });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(/copi/i);
+    expect(issue.erreurs[0]).toContain("ENOSPC : disque plein");
+    expect(issue.erreurs[0]).toMatch(REMIS);
+    expect(Object.keys(issue.apres)).toEqual([`${CIBLE}/.git/HEAD`]);
+    expect(ecritures(issue.commandes)).toEqual([]);
+  });
+
+  it("SC-03c — le retrait qui précède la copie échoue : le dépôt est remis de la même façon", async () => {
+    const issue = await jouer({ reponses: DEJA_PREPARE, saboter: disqueQuiLache("retirer") });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toContain("ENOSPC : disque plein");
+    expect(issue.erreurs[0]).toMatch(REMIS);
+    expect(issue.commandes.slice(-2)).toEqual([RESTAURATION, NETTOYAGE]);
+  });
+
+  it.each([RESTAURATION, NETTOYAGE])(
+    "SC-03d — l'enregistrement puis « git %s » échouent : resté modifié, avec la commande de remise en état",
+    async (commande) => {
+      const issue = await jouer({
+        reponses: { ...REJEU_A_ENREGISTRER, [REJEU]: ECHEC, [commande]: echouee(128, "fatal: accès refusé\n") },
+      });
+
+      expect(issue.code).toBe(1);
+      expect(issue.erreurs).toHaveLength(1);
+      expect(issue.erreurs[0]).toContain("git commit a échoué");
+      expect(issue.erreurs[0]).toMatch(RESTE_MODIFIE);
+      expect(issue.erreurs[0]).toContain(`git -C ${CIBLE} ${RESTAURATION}`);
+      expect(issue.erreurs[0]).toContain(`git -C ${CIBLE} ${NETTOYAGE}`);
+      expect(issue.erreurs[0]).not.toMatch(DIT_INTACT);
+      expect(issue.erreurs[0]).not.toMatch(/remis dans son état d['’]avant/i);
+    },
+  );
+
+  it("SC-03d — dépôt vide dont la remise en état échoue : resté modifié, sans commande qui vise un enregistrement absent", async () => {
+    const issue = await jouer({ reponses: { [PREMIER]: ECHEC }, saboter: retraitRefuseApresLaCopie });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(RESTE_MODIFIE);
+    expect(issue.erreurs[0]).toContain(CIBLE);
+    expect(issue.erreurs[0]).toContain(`git -C ${CIBLE} read-tree --empty && git -C ${CIBLE} clean -ffdx`);
+    expect(issue.erreurs[0]).not.toContain(RESTAURATION);
+    expect(issue.erreurs[0]).not.toMatch(DIT_INTACT);
+  });
+
+  it("SC-03d — dépôt vide, l'enregistrement puis le vidage de l'index échouent : resté modifié", async () => {
+    const issue = await jouer({
+      reponses: { [PREMIER]: ECHEC, [VIDAGE_DE_L_INDEX]: echouee(128, "fatal: accès refusé\n") },
+    });
+
+    expect(issue.code).toBe(1);
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(RESTE_MODIFIE);
+    expect(issue.erreurs[0]).not.toMatch(DIT_INTACT);
+    expect(issue.erreurs[0]).not.toMatch(/remis dans son état d['’]avant/i);
   });
 });

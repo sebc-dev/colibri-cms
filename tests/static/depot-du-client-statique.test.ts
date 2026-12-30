@@ -885,3 +885,44 @@ describe('chaque image publiée garde sa fiche complète et ses octets (change 0
     }
   });
 });
+
+describe("un arrêt pendant l'écriture remet le vrai dépôt dans son état d'avant (change 026, ticket 03)", () => {
+  interface EtatReleve {
+    readonly fichiers: Record<string, string> | null;
+    readonly dernierEnregistrement: string;
+    readonly index: string;
+    readonly statut: string;
+    readonly entreesALaRacine: string[];
+  }
+  interface Arret {
+    readonly geste: Geste;
+    readonly avant: EtatReleve;
+    readonly apres: EtatReleve;
+    readonly ajoutsRefuses: number;
+  }
+  const arrets = (): { readonly prepare: Arret; readonly vide: Arret } => {
+    const consigne = lire() as Resultat & { arret?: { prepare: Arret; vide: Arret } };
+    if (consigne.arret === undefined) throw new Error("scénario de l'arrêt pendant l'écriture absent de resultat.json");
+    return consigne.arret;
+  };
+
+  it("SC-03a — dépôt déjà préparé, l'ajout des fichiers échoue : mêmes fichiers suivis, même dernier enregistrement, rien en attente", () => {
+    const { geste, avant, apres, ajoutsRefuses } = arrets().prepare;
+    expect(ajoutsRefuses, 'témoin : le faux git a refusé un ajout').toBe(1);
+    expect(avant.dernierEnregistrement, 'témoin : le dépôt portait un enregistrement').toMatch(/^[0-9a-f]{40}$/);
+    expect(geste.code).not.toBe(0);
+    expect(geste.sortie).toContain('git add a échoué');
+    expect(apres).toEqual(avant);
+    expect(apres.statut).toBe('');
+    expect(geste.sortie).toMatch(/remis dans son état d['’]avant/i);
+  });
+
+  it("SC-03b — dépôt vide, l'ajout des fichiers échoue : ni fichier, ni enregistrement, et le message le dit remis", () => {
+    const { geste, apres, ajoutsRefuses } = arrets().vide;
+    expect(ajoutsRefuses, 'témoin : le faux git a refusé un ajout').toBe(1);
+    expect(geste.code).not.toBe(0);
+    expect(geste.sortie).toContain('git add a échoué');
+    expect(apres).toEqual({ fichiers: null, dernierEnregistrement: '', index: '', statut: '', entreesALaRacine: [] });
+    expect(geste.sortie).toMatch(/remis dans son état d['’]avant/i);
+  });
+});
