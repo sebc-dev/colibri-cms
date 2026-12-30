@@ -7,6 +7,7 @@
  * lues ici aussi, sur leur texte : une forme non reconnue n'est jamais devinée.
  */
 import { cheminPourUnMessage, raisonDUneErreur } from './depot-du-client.ts';
+import { fichierDInstanceNonLu } from './depot-illisible.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import {
   NOM_DE_LA_BASE,
@@ -260,6 +261,8 @@ export async function lireLInstanceAInventorier(depot: string, lire: Lecteur): P
   try {
     valeurs = lireLeFichierDInstance(String(await lire(`${depot}/instance.json`, 'utf8')));
   } catch (erreur) {
+    const nonLu = fichierDInstanceNonLu(depot, erreur);
+    if (nonLu !== null) return { suite: 'arreter', message: `${nonLu.message} L'inventaire n'a pas été écrit.` };
     return { suite: 'arreter', message: raisonDUneErreur(erreur instanceof Error ? erreur.message : String(erreur)) };
   }
   const { domain: domaine, depotDePublication, compteCloudflare } = valeurs;

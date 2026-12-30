@@ -95,11 +95,11 @@ describe("le chemin tapé est rendu sans danger dans les messages", () => {
     expect(issue).toEqual(refus(`${message} Rien n'a été écrit.`));
   });
 
-  it("un chemin de 300 caractères reste entier ; au-delà il est coupé", async () => {
+  it("un chemin de 300 caractères reste entier ; au-delà aussi", async () => {
     const juste = "d".repeat(300);
     const message = (chemin: string) => refus(`Le chemin « ${chemin} » n'est pas un dépôt versionné. Rien n'a été écrit.`);
     expect(await jouer(["controler", juste], erreurDuDisque("ENOENT"), HORS_DEPOT)).toEqual(message(juste));
-    expect(await jouer(["controler", `${juste}d`], erreurDuDisque("ENOENT"), HORS_DEPOT)).toEqual(message(`${juste}…`));
+    expect(await jouer(["controler", `${juste}d`], erreurDuDisque("ENOENT"), HORS_DEPOT)).toEqual(message(`${juste}d`));
   });
 
   it.each([
@@ -113,9 +113,11 @@ describe("le chemin tapé est rendu sans danger dans les messages", () => {
     expect(issue.erreurs[0]).toContain(extrait);
   });
 
-  it("inventaire, dépôt sans instance.json : la raison du disque reprend le chemin tapé, sans danger", async () => {
+  it("inventaire, dépôt sans instance.json : le message reprend le chemin tapé, sans danger", async () => {
     const erreur = erreurDuDisque("ENOENT", `ENOENT: open '\u001b[31mb/instance.json'`);
     const issue = await jouer(["inventaire", "\u001b[31mb", "martin@boulangerie-martin.example", "--sortie", "/rangement"], erreur, HORS_DEPOT);
-    expect(issue).toEqual(refus("ENOENT: open '?[31mb/instance.json'"));
+    expect(issue).toEqual(
+      refus("Le fichier « instance.json » attendu dans « ?[31mb » n'a pas pu être lu (fichier introuvable). L'inventaire n'a pas été écrit."),
+    );
   });
 });
