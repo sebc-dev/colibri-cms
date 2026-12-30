@@ -977,4 +977,54 @@ describe("le rejeu n'est promis que si le ménage de la branche des images est f
     expect(issue.code).toBe(1);
     attendreUnMenageAFinir(issue.erreurs, commande);
   });
+  it.each([
+    [
+      "les arbres de travail",
+      { [RETRAIT_DE_L_ARBRE]: ARBRE_REFUSE, [LECTURE_DES_ARBRES]: echouee(128, "fatal: liste illisible\n") },
+      /arbre de travail temporaire est peut-être resté, cela n'a pas pu être vérifié/,
+    ],
+    [
+      "la branche",
+      { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE, [LECTURE_DE_LA_BRANCHE]: echouee(128, "fatal: référence illisible\n") },
+      /branche des images est peut-être restée, cela n'a pas pu être vérifié/,
+    ],
+  ])("SC-04e — ce qui n'a pas pu être lu (%s) est dit peut-être resté, jamais resté pour sûr", async (_cas, auMenage, formule) => {
+    const issue = await jouer({ reponses: ECHEC_DE_LA_POSE, auMenage });
+
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toMatch(formule);
+  });
+
+  it("SC-04c — une branche constatée restée n'est pas dite « peut-être » restée", async () => {
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE, [LECTURE_DE_LA_BRANCHE]: reussie(`${"c".repeat(40)}\n`) },
+    });
+
+    expect(issue.erreurs[0]).toMatch(BRANCHE_DITE_RESTEE);
+    expect(issue.erreurs[0]).not.toContain("peut-être");
+  });
+
+  it("SC-04d — l'arbre resté est reconnu quand git rend son dossier temporaire sous un autre dossier parent", async () => {
+    const ailleurs = `/autre/racine/${ARBRE_DES_IMAGES.split("/").slice(-2).join("/")}`;
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_L_ARBRE]: ARBRE_REFUSE, [LECTURE_DES_ARBRES]: arbresConnus(ailleurs) },
+    });
+
+    expect(ailleurs.endsWith(ARBRE_DES_IMAGES), "témoin : le dossier parent est bien remplacé").toBe(false);
+    const message = attendreUnMenageAFinir(issue.erreurs, `git -C ${CIBLE} worktree remove --force ${ailleurs}`);
+    expect(message).toMatch(ARBRE_DIT_RESTE);
+  });
+
+  it("SC-04e — la lecture de la branche est introuvable avec le code 1 du lanceur : la branche n'est pas tenue pour absente", async () => {
+    const introuvableAuCodeUn: SortieDeCommande = { code: 1, stdout: "", stderr: "", introuvable: true };
+    const issue = await jouer({
+      reponses: ECHEC_DE_LA_POSE,
+      auMenage: { [RETRAIT_DE_LA_BRANCHE]: BRANCHE_REFUSEE, [LECTURE_DE_LA_BRANCHE]: introuvableAuCodeUn },
+    });
+
+    const message = attendreUnMenageAFinir(issue.erreurs, COMMANDE_DE_LA_BRANCHE);
+    expect(message).toMatch(/branche des images est peut-être restée/);
+  });
 });
