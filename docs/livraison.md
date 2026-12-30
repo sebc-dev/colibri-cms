@@ -260,8 +260,10 @@ git -C <dépôt> push -u origin HEAD:main
   il remet le dépôt dans son état d'avant (mêmes fichiers suivis, même dernier enregistrement, rien en
   attente ; un dépôt vide redevient vide) et le dit. Corriger la cause nommée, puis rejouer la même
   commande. Les fichiers que git ignore dans le clone ne sont pas rendus.
-  Si la remise en état échoue elle aussi, le message dit que le dépôt est **resté modifié** et donne
-  la commande qui le remet : la jouer avant de rejouer `depot`.
+  Si la remise en état échoue elle aussi, le message dit que le dépôt est **resté modifié**, donne
+  entre parenthèses la raison de cet échec quand git ou le disque l'a dite (un index verrouillé, un
+  droit refusé), puis la commande qui remet le dépôt. Lever d'abord cette raison, jouer la commande,
+  puis rejouer `depot`.
 - **`depot` s'arrête sur la branche des images** (création, copie des images, ajout ou enregistrement
   en échec), ce qui n'arrive que si le dépôt n'a pas encore cette branche, donc surtout à la première
   livraison : l'enregistrement principal est fait et n'est pas défait, et le message le dit. Ne rien
