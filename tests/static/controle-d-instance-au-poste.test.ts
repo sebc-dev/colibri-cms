@@ -1,14 +1,23 @@
 /**
- * Issue #496 — ce que `scripts/livraison.mjs` branche sur le vrai poste : le disque interrogé par
- * `controler` et le lanceur en flux. `workerd` n'a ni ce disque ni ces commandes : tout est joué pour de
+ * Issues #496 et #500 — ce que `scripts/livraison.mjs` branche sur le vrai poste : le disque interrogé par
+ * ses gestes et le lanceur en flux. `workerd` n'a ni ce disque ni ces commandes : tout est joué pour de
  * vrai par `scripts/batir-site-jetable.mjs` (pretest), sur un dossier temporaire, et consigné dans
  * `.wrangler/livraison-au-poste/resultat.json`. Le test juge ce résultat.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, type TestContext } from 'vitest';
+
+interface Issue {
+  readonly code: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
 
 interface Resultat {
   readonly superUtilisateur: boolean;
-  readonly controler: Record<string, { code: number | null; stdout: string; stderr: string }>;
+  readonly controler: Record<string, Issue>;
+  readonly base: Record<string, Issue>;
+  readonly semer: Record<string, Issue>;
+  readonly emplacementDeLInventaire: Record<string, Issue>;
   readonly lanceurEnFlux: Record<string, { code: number; stdout: string; stderr: string; introuvable?: boolean; octets: number[] }>;
 }
 
@@ -25,6 +34,13 @@ function lire(): Resultat {
 }
 
 const refus = (message: string) => ({ code: 1, stdout: '', stderr: `${message} Rien n'a été écrit.\n` });
+
+/** Le relevé, pour juger un droit refusé ; sous le super-utilisateur, le cas n'est ni vert ni rouge : il est sauté, motif dit. */
+function lireSiUnDroitSeRefuse({ skip }: TestContext): Resultat {
+  const releve = lire();
+  skip(releve.superUtilisateur, "NON JUGÉ : le banc a été joué par le super-utilisateur, à qui aucun droit ne se refuse ; le rejouer sous un compte ordinaire");
+  return releve;
+}
 
 describe('controler interroge le vrai disque', () => {
   it.each([
@@ -47,9 +63,8 @@ describe('controler interroge le vrai disque', () => {
     expect(issue.stderr).toMatch(new RegExp(`^Le chemin « ${chemin} » n'a pas pu être lu comme un dépôt versionné \\(fatal: .+\\)\\. Rien n'a été écrit\\.\\n$`));
   });
 
-  it('un droit refusé par le disque est dit, jamais pris pour une absence', () => {
-    const { superUtilisateur, controler } = lire();
-    expect(superUtilisateur, 'le banc se joue sous un compte ordinaire : aucun droit ne se refuse au super-utilisateur').toBe(false);
+  it('un droit refusé par le disque est dit, jamais pris pour une absence', (contexte) => {
+    const { controler } = lireSiUnDroitSeRefuse(contexte);
     expect(controler['instance-fermee']).toEqual(
       refus("Le fichier « instance.json » attendu dans « instance-fermee » n'a pas pu être lu (droit de lecture refusé)."),
     );
@@ -59,6 +74,52 @@ describe('controler interroge le vrai disque', () => {
 
   it('un dépôt sain est jugé prêt', () => {
     expect(lire().controler.sain).toEqual({ code: 0, stdout: 'Le fichier d’instance est prêt.\n', stderr: '' });
+  });
+});
+
+describe.each(['base', 'semer'] as const)('%s, sans fichier d’instance lisible sur le vrai disque', (geste) => {
+  const nonLu = (chemin: string, raison: string) =>
+    refus(`Le fichier « instance.json » attendu dans « ${chemin} » n'a pas pu être lu (${raison}).`);
+
+  it.each([
+    ['vide', 'fichier introuvable'],
+    ['absent', 'fichier introuvable'],
+    ['fichier', "le chemin désigné n'est pas un dossier"],
+  ])('%s : le message dit la cause', (chemin, raison) => {
+    expect(lire()[geste][chemin]).toEqual(nonLu(chemin, raison));
+  });
+
+  it('un droit de lecture refusé est dit', (contexte) => {
+    expect(lireSiUnDroitSeRefuse(contexte)[geste]['instance-fermee']).toEqual(nonLu('instance-fermee', 'droit de lecture refusé'));
+  });
+});
+
+describe('inventaire juge le vrai emplacement', () => {
+  const refuse = (message: string) => ({ code: 1, stdout: '', stderr: `${message} ; l'inventaire n'a pas été écrit.\n` });
+
+  it.each([
+    ['absent', "L'emplacement « absent » n'existe pas (aucun dossier n'est créé)"],
+    ['fichier', "L'emplacement « fichier » n'est pas un dossier"],
+  ])('%s : le message dit la cause', (chemin, message) => {
+    expect(lire().emplacementDeLInventaire[chemin]).toEqual(refuse(message));
+  });
+
+  it("un dossier interdit est dit inaccessible, jamais absent", (contexte) => {
+    expect(lireSiUnDroitSeRefuse(contexte).emplacementDeLInventaire.ferme).toEqual(
+      refuse("L'emplacement « ferme » n'est pas accessible (droit d'accès refusé)"),
+    );
+  });
+
+  it('un dossier dans un dépôt est refusé', () => {
+    expect(lire().emplacementDeLInventaire.sain.stderr).toMatch(/^L'emplacement « sain » est dans un dépôt versionné : /);
+  });
+
+  it("un dossier hors de tout dépôt est accepté : c'est le dépôt sans instance.json qui arrête le geste", () => {
+    expect(lire().emplacementDeLInventaire.vide).toEqual({
+      code: 1,
+      stdout: '',
+      stderr: "Le fichier « instance.json » attendu dans « sans-instance » n'a pas pu être lu (fichier introuvable). L'inventaire n'a pas été écrit.\n",
+    });
   });
 });
 

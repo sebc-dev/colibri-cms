@@ -7,6 +7,7 @@
  * lues ici aussi, sur leur texte : une forme non reconnue n'est jamais devinée.
  */
 import { cheminPourUnMessage, raisonDUneErreur } from './depot-du-client.ts';
+import { fichierDInstanceNonLu } from './depot-illisible.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import {
   NOM_DE_LA_BASE,
@@ -155,6 +156,13 @@ export function composerLInventaire(
   return sortie.join('\n');
 }
 
+/** Pourquoi git n'a pas pu entrer dans le dossier désigné, dit en français ; toute autre raison est rendue telle quelle. */
+const ENTREES_REFUSEES = new Map([
+  ['No such file or directory', "n'existe pas (aucun dossier n'est créé)"],
+  ['Not a directory', "n'est pas un dossier"],
+  ['Permission denied', "n'est pas accessible (droit d'accès refusé)"],
+]);
+
 /**
  * Le refus de l'emplacement désigné pour l'inventaire, jugé sur la réponse de git à « ce dossier est-il dans un
  * dépôt versionné ? » ; `null` seulement si git a dit qu'il n'est dans aucun : le doute est un refus.
@@ -165,11 +173,13 @@ export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande):
   if (reponse.code === 0 && reponse.stdout.trim() === 'true') {
     return `L'emplacement « ${emplacement} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`;
   }
-  if (/No such file or directory|not a directory|cannot change to/i.test(reponse.stderr)) {
-    return `L'emplacement « ${emplacement} » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.`;
-  }
-  if (reponse.code !== 0 && /not a git repository/i.test(reponse.stderr)) return null;
-  const raison = raisonDUneErreur(reponse.stderr.trim()) || 'réponse inattendue';
+  const erreur = reponse.stderr.trim();
+  const entreeRefusee = erreur.includes('cannot change to ');
+  // La raison est lue après le dernier « : » : le chemin, cité avant elle, peut porter n'importe quels mots.
+  const constat = entreeRefusee ? ENTREES_REFUSEES.get(erreur.slice(erreur.lastIndexOf(': ') + 2)) : undefined;
+  if (constat !== undefined) return `L'emplacement « ${emplacement} » ${constat} ; l'inventaire n'a pas été écrit.`;
+  if (!entreeRefusee && reponse.code !== 0 && /not a git repository/i.test(erreur)) return null;
+  const raison = raisonDUneErreur(erreur) || 'réponse inattendue';
   return `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${raison}) ; l'inventaire n'a pas été écrit.`;
 }
 
@@ -251,6 +261,8 @@ export async function lireLInstanceAInventorier(depot: string, lire: Lecteur): P
   try {
     valeurs = lireLeFichierDInstance(String(await lire(`${depot}/instance.json`, 'utf8')));
   } catch (erreur) {
+    const nonLu = fichierDInstanceNonLu(depot, erreur);
+    if (nonLu !== null) return { suite: 'arreter', message: `${nonLu.message} L'inventaire n'a pas été écrit.` };
     return { suite: 'arreter', message: raisonDUneErreur(erreur instanceof Error ? erreur.message : String(erreur)) };
   }
   const { domain: domaine, depotDePublication, compteCloudflare } = valeurs;

@@ -283,9 +283,10 @@ git -C <dépôt> push -u origin HEAD:main
   travail d'un dépôt** : rien n'a été contrôlé ni écrit. Rejouer la commande en désignant le clone du
   dépôt du client. S'il dit que le chemin n'a pas pu être lu comme un dépôt versionné, lever d'abord la
   raison donnée entre parenthèses.
-- **`controler` dit que le fichier « instance.json » n'a pas pu être lu** : rien n'a été contrôlé ni
-  écrit. Fichier introuvable : désigner la racine du clone, ou jouer d'abord `depot` si le dépôt du client
-  est encore vide. Sinon, lever la raison donnée entre parenthèses, puis rejouer la même commande.
+- **`controler`, `base`, `semer` ou `inventaire` dit que le fichier « instance.json » n'a pas pu être lu** :
+  rien n'a été contrôlé ni écrit. Fichier introuvable : désigner la racine du clone, ou jouer d'abord
+  `depot` si le dépôt du client est encore vide. Sinon, lever la raison donnée entre parenthèses, puis
+  rejouer la même commande.
 - **`controler` refuse** : on ne pousse pas. Une ligne signalée dans un fichier du produit se corrige
   dans le produit, par une nouvelle version étiquetée ; `depot` est rejoué sur un clone neuf avec cette
   version.

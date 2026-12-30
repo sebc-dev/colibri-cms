@@ -47,7 +47,7 @@
  * Tout est consigné dans `depot-du-client/resultat.json`, que le test juge.
  *
  * Et `livraison-au-poste/` (issue #496) : ce que `scripts/livraison.mjs` branche
- * sur le vrai poste, le disque interrogé par `controler` et le lanceur en flux,
+ * sur le vrai poste, le disque interrogé par ses gestes et le lanceur en flux,
  * joué sur un dossier temporaire hors de tout dépôt ; tout est consigné dans
  * `livraison-au-poste/resultat.json`, que le test juge.
  *
@@ -60,7 +60,7 @@
  * (même raison que `scripts/preparer-worker-de-test.mjs`).
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, symlinkSync } from 'node:fs';
+import { accessSync, chmodSync, constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -1346,12 +1346,57 @@ globalThis.console.log(`✔ dépôts du client préparés et consignés dans ${r
 
 // --- Issue #496 : ce que l'outil de livraison branche sur le vrai poste, disque et lanceur en flux. ---
 
+/** Aucun droit ne se refuse au super-utilisateur : les cas d'accès fermé ne sont alors pas joués, et le test le dit. */
+const SUPER_UTILISATEUR = globalThis.process.getuid?.() === 0;
+
+/** Le dossier est-il ouvert en écriture et hors de tout dépôt, d'après les marques que l'outil cherche lui-même ? */
+function estHorsDeToutDepot(dossier) {
+  try {
+    accessSync(dossier, constants.W_OK | constants.X_OK);
+    let courant = realpathSync(dossier);
+    while (!['.git', 'HEAD'].some((marque) => lstatSync(resolve(courant, marque), { throwIfNoEntry: false }))) {
+      if (courant === dirname(courant)) return true;
+      courant = dirname(courant);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Joue `controler` sur des chemins d'un dossier temporaire, hors de tout dépôt : un dossier du projet serait
- * dans le sien. Les chemins sont relatifs, pour que les messages ne portent aucun chemin de la machine.
+ * Crée le dossier temporaire des essais, hors de tout dépôt même si celui du poste (`TMPDIR`) est dans un dépôt.
+ * `GIT_CEILING_DIRECTORIES` n'y suffirait pas : il borne git, pas la recherche que l'outil fait sur le disque.
  */
-function controlerAuPoste() {
-  const dossier = mkdtempSync(resolve(tmpdir(), 'colibri-controler-'));
+function creerUnDossierHorsDeToutDepot() {
+  const accueil = [tmpdir(), '/tmp', '/var/tmp', '/dev/shm'].find(estHorsDeToutDepot);
+  if (accueil === undefined) echouer('aucun dossier temporaire hors de tout dépôt versionné : en désigner un par TMPDIR.');
+  return mkdtempSync(resolve(accueil, 'colibri-livraison-'));
+}
+
+/**
+ * Retire le dossier à la fin du script, quelle qu'elle soit : succès, `echouer`, erreur ou interruption. Un signal
+ * reçu pendant un essai est traité dès que la main revient ; seul un arrêt forcé (SIGKILL) laisse le dossier.
+ */
+function retirerALaFin(dossier, fermes) {
+  globalThis.process.once('exit', () => {
+    for (const chemin of fermes) if (existsSync(chemin)) chmodSync(chemin, 0o700);
+    rmSync(dossier, { recursive: true, force: true });
+  });
+  for (const [signal, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]]) {
+    globalThis.process.once(signal, () => globalThis.process.exit(code));
+  }
+}
+
+/**
+ * Joue les gestes de l'outil sur des chemins d'un dossier temporaire, hors de tout dépôt : un dossier du projet
+ * serait dans le sien. Les chemins sont relatifs, pour que les messages ne portent aucun chemin de la machine.
+ * `base`, `semer` et `inventaire` ne visent que des dossiers sans `instance.json` lisible : wrangler n'est jamais lancé.
+ */
+function jouerLesGestesAuPoste() {
+  const dossier = creerUnDossierHorsDeToutDepot();
+  const fermes = [resolve(dossier, 'ferme'), resolve(dossier, 'instance-fermee/instance.json')];
+  retirerALaFin(dossier, fermes);
   const creer = (nom) => {
     mkdirSync(resolve(dossier, nom), { recursive: true });
     return resolve(dossier, nom);
@@ -1375,21 +1420,31 @@ function controlerAuPoste() {
   depot('sans-instance');
   rmSync(resolve(dossier, 'sans-instance/instance.json'));
   depot('instance-fermee');
-  const fermes = [resolve(dossier, 'ferme'), resolve(dossier, 'instance-fermee/instance.json')];
   for (const chemin of fermes) chmodSync(chemin, 0o000);
-  const issues = {};
-  for (const chemin of ['vide', 'absent', 'fichier', 'porte-head', 'git-perdu', 'lien', 'ferme', 'sain', 'sain/.git', 'sans-instance', 'instance-fermee']) {
-    const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), 'controler', chemin], {
+  const jouer = (...argv) => {
+    const r = spawnSync(globalThis.process.execPath, [resolve(RACINE, 'scripts/livraison.mjs'), ...argv], {
       cwd: dossier,
       encoding: 'utf8',
       stdio: 'pipe',
       env: { ...ENVIRONNEMENT_AVEC_CLE, LC_ALL: 'C' },
     });
-    issues[chemin] = { code: r.status, stdout: r.stdout, stderr: r.stderr };
-  }
-  for (const chemin of fermes) chmodSync(chemin, 0o700);
-  rmSync(dossier, { recursive: true, force: true });
-  return issues;
+    return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+  };
+  const consigner = (chemins, geste) => Object.fromEntries(chemins.map((chemin) => [chemin, geste(chemin)]));
+  const siUnDroitSeRefuse = (...chemins) => (SUPER_UTILISATEUR ? [] : chemins);
+  const sansInstanceLisible = ['vide', 'absent', 'fichier', ...siUnDroitSeRefuse('instance-fermee')];
+  return {
+    controler: consigner(
+      ['vide', 'absent', 'fichier', 'porte-head', 'git-perdu', 'lien', 'sain', 'sain/.git', 'sans-instance', ...siUnDroitSeRefuse('ferme', 'instance-fermee')],
+      (chemin) => jouer('controler', chemin),
+    ),
+    base: consigner(sansInstanceLisible, (chemin) => jouer('base', chemin)),
+    semer: consigner(sansInstanceLisible, (chemin) => jouer('semer', chemin, 'client@colibri.invalid')),
+    // L'emplacement est jugé avant le dépôt, qui n'a pas d'`instance.json` : rien ne part vers la plateforme.
+    emplacementDeLInventaire: consigner(['vide', 'absent', 'fichier', 'sain', ...siUnDroitSeRefuse('ferme')], (chemin) =>
+      jouer('inventaire', 'sans-instance', 'client@colibri.invalid', '--sortie', chemin),
+    ),
+  };
 }
 
 /** Lance de vraies commandes par le lanceur en flux ; les octets de sortie sont consignés un à un. */
@@ -1415,9 +1470,10 @@ mkdirSync(AU_POSTE, { recursive: true });
 writeFileSync(
   resolve(AU_POSTE, 'resultat.json'),
   JSON.stringify({
-    superUtilisateur: globalThis.process.getuid?.() === 0,
-    controler: controlerAuPoste(),
+    superUtilisateur: SUPER_UTILISATEUR,
+    ...jouerLesGestesAuPoste(),
     lanceurEnFlux: await lancerEnFluxAuPoste(),
   }),
 );
+if (SUPER_UTILISATEUR) globalThis.console.warn("⚠ banc joué par le super-utilisateur : les cas d'accès refusé ne sont pas joués ; le rejouer sous un compte ordinaire.");
 globalThis.console.log(`✔ accès de l'outil de livraison au poste consignés dans ${resolve(AU_POSTE, 'resultat.json')}`);

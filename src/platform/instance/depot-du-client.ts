@@ -116,28 +116,39 @@ export function lireLeNomDeVersion(texte: string): string | null {
   return FORME_D_ETIQUETTE.test(nom) ? nom : null;
 }
 
-/** Rend un contenu non maîtrisé sans danger dans un message : caractères de contrôle remplacés, longueur bornée. */
-export function neutraliserPourUnMessage(texte: string, borne = 64): string {
+/** Le texte entier, chaque caractère de contrôle remplacé : il ne pilote pas le terminal qui l'affiche. */
+function sansCaractereDeControle(texte: string): string {
   let propre = '';
   for (const caractere of texte) {
     const code = caractere.codePointAt(0) ?? 0;
     const controle = code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
     propre += controle ? '?' : caractere;
   }
-  return propre.length > borne ? `${propre.slice(0, borne)}…` : propre;
+  return propre;
+}
+
+/** Rend un contenu non maîtrisé sans danger dans un message : caractères de contrôle remplacés, longueur bornée. */
+export function neutraliserPourUnMessage(texte: string): string {
+  const propre = sansCaractereDeControle(texte);
+  return propre.length > 64 ? `${propre.slice(0, 64)}…` : propre;
 }
 
 /** Borne d'une raison d'échec : celle d'un index verrouillé reste entière jusqu'à un chemin de dépôt de 244 caractères. */
 const BORNE_D_UNE_RAISON = 300;
 
-/** La raison que porte le texte d'une erreur : sa première ligne, sans danger dans un message ; vide s'il ne dit rien. */
+/**
+ * La raison que porte le texte d'une erreur : sa première ligne, sans danger dans un message ; vide s'il ne dit rien.
+ * Trop longue, elle est coupée au milieu : git et le disque y citent un chemin, puis disent souvent la cause en dernier.
+ */
 export function raisonDUneErreur(texte: string): string {
-  return neutraliserPourUnMessage((texte.split('\n')[0] ?? '').trim(), BORNE_D_UNE_RAISON);
+  const raison = sansCaractereDeControle((texte.split('\n')[0] ?? '').trim());
+  if (raison.length <= BORNE_D_UNE_RAISON) return raison;
+  return `${raison.slice(0, BORNE_D_UNE_RAISON / 2)}…${raison.slice(-BORNE_D_UNE_RAISON / 2)}`;
 }
 
-/** Un chemin tapé sur le poste, sans danger dans un message ; la même borne le laisse entier dans l'usage courant. */
+/** Un chemin tapé sur le poste, sans danger dans un message ; jamais coupé, pour rester copiable. */
 export function cheminPourUnMessage(chemin: string): string {
-  return neutraliserPourUnMessage(chemin, BORNE_D_UNE_RAISON);
+  return sansCaractereDeControle(chemin);
 }
 
 /** La raison de l'échec d'une commande ; une commande absente du poste est dite comme telle. */
