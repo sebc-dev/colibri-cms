@@ -4,6 +4,7 @@
  * visé vient uniquement de `compteCloudflare` dans le fichier d'instance, transmis
  * à wrangler par CLOUDFLARE_ACCOUNT_ID. L'exécuteur est reçu en paramètre.
  */
+import { fichierDInstanceNonLu } from './depot-illisible.ts';
 import { lireLeFichierDInstance } from './fichier-d-instance.ts';
 import { jugerLePremierSemis } from '../auth/premier-semis.ts';
 
@@ -66,13 +67,26 @@ type Lancement =
   | { ok: true; sortie: SortieDeCommande; compte: string }
   | { ok: false; resultat: Resultat };
 
+/** Le texte d'`instance.json`, ou le refus qui dit pourquoi il ne se lit pas ; une erreur étrangère au disque lève. */
+async function lireLeTexteDInstance(depot: string, lire: Lecteur): Promise<{ texte: string } | { refus: Resultat }> {
+  try {
+    return { texte: String(await lire(`${depot}/instance.json`, 'utf8')) };
+  } catch (erreur) {
+    const nonLu = fichierDInstanceNonLu(depot, erreur);
+    if (nonLu === null) throw erreur;
+    return { refus: { code: 1, message: `${nonLu.message} Rien n'a été écrit.` } };
+  }
+}
+
 async function lancerSurLeCompte(
   depot: string,
   lire: Lecteur,
   executer: Executeur,
   args: string[],
 ): Promise<Lancement> {
-  const texte = String(await lire(`${depot}/instance.json`, 'utf8'));
+  const lu = await lireLeTexteDInstance(depot, lire);
+  if ('refus' in lu) return { ok: false, resultat: lu.refus };
+  const { texte } = lu;
   let brut: unknown;
   try {
     brut = JSON.parse(texte);

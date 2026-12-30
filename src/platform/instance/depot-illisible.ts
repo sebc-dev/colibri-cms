@@ -59,6 +59,7 @@ const RAISONS_DU_DISQUE = new Map([
   ['EACCES', 'droit de lecture refusé'],
   ['EPERM', 'droit de lecture refusé'],
   ['EISDIR', "c'est un dossier"],
+  ['ENOTDIR', "le chemin désigné n'est pas un dossier"],
 ]);
 
 /** Le refus d'`instance.json` par le disque, expliqué ; `null` si l'erreur ne vient pas du disque. */
