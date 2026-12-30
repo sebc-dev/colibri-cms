@@ -1425,7 +1425,7 @@ function jouerLesGestesAuPoste() {
   // La marque n'est visible qu'en suivant le lien : le chemin tapé, lui, n'en porte aucune.
   creer('git-perdu/sous-dossier');
   symlinkSync('git-perdu/sous-dossier', resolve(dossier, 'lien'));
-  // L'arbre de travail et le sous-module dont le dépôt a disparu : git les dit hors de tout dépôt.
+  // L'arbre de travail et le sous-module dont le dépôt a disparu : selon sa version, git les dit hors de tout dépôt.
   depot('disparu');
   git(resolve(dossier, 'disparu'), ['worktree', 'add', '--quiet', '-b', 'second', resolve(dossier, 'arbre-orphelin')]);
   rmSync(resolve(dossier, 'disparu'), { recursive: true });

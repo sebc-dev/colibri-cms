@@ -122,7 +122,7 @@ describe('inventaire juge le vrai emplacement', () => {
       expect(issue).toMatchObject({ code: 1, stdout: '' });
       expect(issue.stderr).toMatch(
         new RegExp(
-          `^L'emplacement « ${chemin} », ou un dossier qui le contient, porte la marque d'un dépôt versionné \\(« \\.git » ou « HEAD »\\) que git n'a pas pu lire \\(fatal: not a git repository.*\\) : l'inventaire porte des adresses et ne doit pas y être rangé\\. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit\\.\\n$`,
+          `^L'emplacement « ${chemin} », ou un dossier qui le contient, porte la marque d'un dépôt versionné \\(« \\.git » ou « HEAD »\\) que git n'a pas pu lire \\(fatal: .+\\) : l'inventaire porte des adresses et ne doit pas y être rangé\\. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit\\.\\n$`,
         ),
       );
     },

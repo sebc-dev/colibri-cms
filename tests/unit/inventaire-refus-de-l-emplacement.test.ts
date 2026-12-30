@@ -33,7 +33,7 @@ const disque = (...presents: string[]) => ({
 afterEach(() => vi.unstubAllEnvs());
 
 /** Joue `inventaire` vers `rangement` ; relève les lectures de la plateforme, les écritures et ce qui est dit. */
-async function inventorier(acces: Record<string, unknown>) {
+async function inventorier(acces: Record<string, unknown>, git = HORS_DEPOT) {
   vi.stubEnv("CLOUDFLARE_API_TOKEN", "factice");
   const { principal } = (await import("../../scripts/livraison.mjs")) as unknown as { principal: Principal };
   const releve = { dit: [] as string[], erreurs: [] as string[], plateforme: [] as string[], ecrits: [] as string[] };
@@ -46,7 +46,7 @@ async function inventorier(acces: Record<string, unknown>) {
     {
       lire: () => INSTANCE,
       executer: (commande: string) =>
-        commande === "git" ? Promise.resolve({ code: 128, stdout: "", stderr: HORS_DEPOT }) : repondre(commande, "[]"),
+        commande === "git" ? Promise.resolve({ code: 128, stdout: "", stderr: git }) : repondre(commande, "[]"),
       interroger: (chemin: string) =>
         repondre("api", chemin.endsWith("/schedules") ? '{"success":true,"result":{"schedules":[]}}' : "[]"),
       disque: disque(),
@@ -86,6 +86,24 @@ describe("inventaire — git ne voit pas de dépôt, le disque en porte la marqu
 
   it("aucune marque : l'inventaire est écrit", async () => {
     expect(await inventorier({})).toMatchObject(ecrit);
+    expect(await inventorier({}, "warning: réglage inconnu\nfatal: not a git repository")).toMatchObject(ecrit);
+  });
+
+  // Le texte que d'autres versions de git rendent sur un arbre de travail ou un sous-module orphelin.
+  const AUTRE_VERSION = "fatal: gitfile does not point to a valid repository: /reel/rangement/.git";
+
+  it("une autre version de git le dit autrement : le même refus", async () => {
+    expect(await inventorier({ disque: disque("/reel/rangement/.git") }, AUTRE_VERSION)).toEqual(
+      refus(
+        `L'emplacement « rangement », ou un dossier qui le contient, porte la marque d'un dépôt versionné (« .git » ou « HEAD ») que git n'a pas pu lire (${AUTRE_VERSION}) : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt`,
+      ),
+    );
+  });
+
+  it("aucune marque, mais git échoue pour une autre raison : le doute est un refus", async () => {
+    expect(await inventorier({}, AUTRE_VERSION)).toEqual(
+      refus(`Impossible de vérifier que l'emplacement « rangement » est hors de tout dépôt versionné (git : ${AUTRE_VERSION})`),
+    );
   });
 });
 
