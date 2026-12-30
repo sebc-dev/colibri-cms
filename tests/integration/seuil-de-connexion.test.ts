@@ -6,9 +6,10 @@
  *
  * Couture : requête HTTP réelle via `exports.default.fetch` contre le worker
  * de production, dans workerd, contre la vraie D1 locale ; l'origine est
- * posée par l'en-tête `CF-Connecting-IP`. Le temps n'est jamais simulé : la
- * bascule de fenêtre est provoquée en vieillissant la ligne de
- * `fenetre_seuil` dans la vraie base.
+ * posée par l'en-tête `CF-Connecting-IP`. Le temps n'est jamais figé : il
+ * s'écoule à sa vitesse réelle, décalé pour que chaque test commence au début
+ * d'une heure d'horloge (`placerAuDebutDUneHeure`). La bascule de fenêtre est
+ * provoquée en vieillissant la ligne de `fenetre_seuil` dans la vraie base.
  *
  * Contrat posé par ces assertions, faute d'antériorité :
  * - `migrations/0012_seuil_par_origine.sql` crée `fenetre_seuil` (une ligne :
@@ -21,8 +22,9 @@
  *   par l'écran de connexion dans son message d'état ambre.
  */
 import { env, exports } from 'cloudflare:workers';
-import { it, expect, afterEach, vi } from 'vitest';
+import { it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DELAI_PLANCHER_MS } from '../../src/core/auth/regles.ts';
+import { debutDeFenetre } from '../../src/core/frequence/regles.ts';
 import { compterEtJuger } from '../../src/platform/frequence/index.ts';
 
 const NOM_COOKIE_APPAREIL = 'identifiant-appareil';
@@ -82,6 +84,22 @@ async function assurerSchema(): Promise<DBLike> {
   await schemaApplique;
   return db;
 }
+
+/**
+ * La fenêtre du seuil est une heure d'horloge (`DUREE_FENETRE_MS`) : un test en cours au
+ * passage de l'heure réelle voyait son compte repartir à zéro, et l'annonce
+ * attendue ne venait plus (#486). L'horloge est donc reculée au début de
+ * l'heure en cours, d'un décalage constant : les délais mesurés restent vrais.
+ * Le worker testé partage cette horloge (même isolat).
+ */
+function placerAuDebutDUneHeure(): void {
+  const horlogeReelle = Date.now.bind(Date);
+  const depart = horlogeReelle();
+  const decalage = debutDeFenetre(depart) - depart;
+  vi.spyOn(Date, 'now').mockImplementation(() => horlogeReelle() + decalage);
+}
+
+beforeEach(placerAuDebutDUneHeure);
 
 afterEach(async () => {
   vi.restoreAllMocks();
