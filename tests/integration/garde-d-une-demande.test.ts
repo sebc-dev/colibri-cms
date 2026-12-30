@@ -13,6 +13,7 @@
  */
 import { env, exports } from 'cloudflare:workers';
 import { it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { placerAuDebutDUneHeure } from './outils-horloge.ts';
 
 const ORIGINE = 'https://example.com';
 const CLE_LIAISON = 'EXPEDITEUR_CODE_CONNEXION';
@@ -99,6 +100,8 @@ const messages: MessageRemis[] = [];
 let tentatives = 0;
 let refuser = false;
 let precedente: unknown;
+
+beforeEach(placerAuDebutDUneHeure);
 
 beforeEach(async () => {
   messages.length = 0;

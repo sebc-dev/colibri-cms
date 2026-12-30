@@ -4,12 +4,15 @@
  *
  * Couture : requêtes HTTP réelles (`exports.default.fetch`) dans `workerd` contre
  * `POST /api/public/demandes` et la vraie D1 locale. L'origine est posée par l'en-tête
- * `CF-Connecting-IP`. Le temps n'est jamais simulé : la bascule de fenêtre vieillit la ligne de
- * `fenetre_seuil` dans la vraie base. Seule la liaison d'expédition est espionnée. L'affichage du
- * message et la saisie conservée se jouent dans `tests/parcours/formulaire-seuil.parcours.ts`.
+ * `CF-Connecting-IP`. Le temps n'est jamais figé : il s'écoule à sa vitesse réelle, décalé pour que
+ * chaque test commence au début d'une heure d'horloge (`placerAuDebutDUneHeure`). La bascule de
+ * fenêtre vieillit la ligne de `fenetre_seuil` dans la vraie base. Seule la liaison d'expédition est
+ * espionnée. L'affichage du message et la saisie conservée se jouent dans
+ * `tests/parcours/formulaire-seuil.parcours.ts`.
  */
 import { env, exports } from 'cloudflare:workers';
 import { it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { placerAuDebutDUneHeure } from './outils-horloge.ts';
 
 const ORIGINE_SITE = 'https://example.com';
 const CLE_LIAISON = 'EXPEDITEUR_CODE_CONNEXION';
@@ -67,6 +70,8 @@ async function assurerSchema(): Promise<DBLike> {
 
 const messages: MessageRemis[] = [];
 let precedente: unknown;
+
+beforeEach(placerAuDebutDUneHeure);
 
 beforeEach(async () => {
   messages.length = 0;

@@ -6,11 +6,13 @@
  * Couture : requête HTTP réelle via `exports.default.fetch` contre le worker
  * de production, dans workerd, contre la vraie D1 locale ; l'origine est
  * posée par `CF-Connecting-IP`. La panne du compteur est une vraie panne de
- * la D1 (déclencheurs refusant l'écriture de `comptes_seuil`).
+ * la D1 (déclencheurs refusant l'écriture de `comptes_seuil`). Chaque test commence
+ * au début d'une heure d'horloge (`placerAuDebutDUneHeure`).
  */
 import { env, exports } from 'cloudflare:workers';
-import { it, expect, afterEach } from 'vitest';
+import { it, expect, beforeEach, afterEach } from 'vitest';
 import { DELAI_PLANCHER_MS } from '../../src/core/auth/regles.ts';
+import { placerAuDebutDUneHeure } from './outils-horloge.ts';
 
 const NOM_COOKIE_APPAREIL = 'identifiant-appareil';
 const NOM_COOKIE_SESSION = '__Host-session';
@@ -71,6 +73,8 @@ async function assurerSchema(): Promise<DBLike> {
   await schemaPret;
   return db;
 }
+
+beforeEach(placerAuDebutDUneHeure);
 
 afterEach(async () => {
   const db = obtenirDB();

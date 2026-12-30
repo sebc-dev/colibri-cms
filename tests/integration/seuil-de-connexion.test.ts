@@ -24,8 +24,8 @@
 import { env, exports } from 'cloudflare:workers';
 import { it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DELAI_PLANCHER_MS } from '../../src/core/auth/regles.ts';
-import { debutDeFenetre } from '../../src/core/frequence/regles.ts';
 import { compterEtJuger } from '../../src/platform/frequence/index.ts';
+import { placerAuDebutDUneHeure } from './outils-horloge.ts';
 
 const NOM_COOKIE_APPAREIL = 'identifiant-appareil';
 const NOM_COOKIE_SESSION = '__Host-session';
@@ -83,20 +83,6 @@ async function assurerSchema(): Promise<DBLike> {
   })();
   await schemaApplique;
   return db;
-}
-
-/**
- * La fenêtre du seuil est une heure d'horloge (`DUREE_FENETRE_MS`) : un test en cours au
- * passage de l'heure réelle voyait son compte repartir à zéro, et l'annonce
- * attendue ne venait plus (#486). L'horloge est donc reculée au début de
- * l'heure en cours, d'un décalage constant : les délais mesurés restent vrais.
- * Le worker testé partage cette horloge (même isolat).
- */
-function placerAuDebutDUneHeure(): void {
-  const horlogeReelle = Date.now.bind(Date);
-  const depart = horlogeReelle();
-  const decalage = debutDeFenetre(depart) - depart;
-  vi.spyOn(Date, 'now').mockImplementation(() => horlogeReelle() + decalage);
 }
 
 beforeEach(placerAuDebutDUneHeure);
