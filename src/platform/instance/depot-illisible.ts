@@ -19,13 +19,23 @@ export interface DisqueDuPoste {
   readonly existe: (chemin: string) => boolean;
 }
 
-/** `.git` : dépôt avec ses fichiers ; `HEAD` : dépôt nu, ou intérieur d'un dépôt. */
-const MARQUES_D_UN_DEPOT = ['.git', 'HEAD'];
+/** Ce qui accompagne `HEAD` dans un dépôt nu ou à l'intérieur d'un dépôt : l'un des deux suffit, un dépôt abîmé peut avoir perdu l'autre. */
+const VOISINS_DE_HEAD = ['objects', 'refs'];
+
+/**
+ * Ce dossier porte-t-il la marque d'un dépôt ? `.git` : dépôt avec ses fichiers ; `HEAD` : dépôt nu, ou intérieur d'un
+ * dépôt. `headSeulSuffit` faux : un `HEAD` sans `objects` ni `refs` à côté de lui n'est qu'un fichier de ce nom.
+ */
+function estMarque(dossier: string, disque: DisqueDuPoste, headSeulSuffit: boolean): boolean {
+  if (disque.existe(`${dossier}/.git`)) return true;
+  if (!disque.existe(`${dossier}/HEAD`)) return false;
+  return headSeulSuffit || VOISINS_DE_HEAD.some((voisin) => disque.existe(`${dossier}/${voisin}`));
+}
 
 /** Le dossier ou l'un de ses parents porte-t-il la marque d'un dépôt ? */
-function porteUneMarque(cheminReel: string, disque: DisqueDuPoste): boolean {
+function porteUneMarque(cheminReel: string, disque: DisqueDuPoste, headSeulSuffit: boolean): boolean {
   let dossier = cheminReel;
-  while (!MARQUES_D_UN_DEPOT.some((marque) => disque.existe(`${dossier}/${marque}`))) {
+  while (!estMarque(dossier, disque, headSeulSuffit)) {
     if (dossier === '') return false;
     dossier = dossier.slice(0, dossier.lastIndexOf('/'));
   }
@@ -35,8 +45,12 @@ function porteUneMarque(cheminReel: string, disque: DisqueDuPoste): boolean {
 /** `indecis` : le disque n'a pas pu répondre. */
 type ConstatDuDisque = 'absent' | 'sans-marque' | 'marque' | 'indecis';
 
-/** Ce que le disque dit d'un chemin : absent, sans aucune marque d'un dépôt, ou marqué (lui ou l'un de ses parents). */
-export function constaterSurLeDisque(depot: string, disque: DisqueDuPoste): ConstatDuDisque {
+/**
+ * Ce que le disque dit d'un chemin : absent, sans aucune marque d'un dépôt, ou marqué (lui ou l'un de ses parents).
+ * `headSeulSuffit` : vrai pour le dépôt qu'on désigne, où un `HEAD` seul appelle la raison de git ; faux pour un
+ * emplacement où écrire, qu'un fichier nommé `HEAD` quelque part au-dessus ne doit pas condamner.
+ */
+export function constaterSurLeDisque(depot: string, disque: DisqueDuPoste, headSeulSuffit = true): ConstatDuDisque {
   let cheminReel: string;
   try {
     cheminReel = disque.cheminReel(depot);
@@ -44,7 +58,7 @@ export function constaterSurLeDisque(depot: string, disque: DisqueDuPoste): Cons
     return estUneAbsence(erreur) ? 'absent' : 'indecis';
   }
   try {
-    return porteUneMarque(cheminReel, disque) ? 'marque' : 'sans-marque';
+    return porteUneMarque(cheminReel, disque, headSeulSuffit) ? 'marque' : 'sans-marque';
   } catch {
     return 'indecis';
   }

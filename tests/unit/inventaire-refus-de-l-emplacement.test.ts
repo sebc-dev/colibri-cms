@@ -64,11 +64,13 @@ const ecrit = { code: 0, dit: [`Inventaire écrit : rangement/${FICHIER}`], erre
 
 describe("inventaire — git ne voit pas de dépôt, le disque en porte la marque", () => {
   it.each([
-    ["dans l'emplacement", "/reel/rangement/.git"],
-    ["dans un dossier parent", "/reel/.git"],
-    ["d'un dépôt nu", "/reel/rangement/HEAD"],
-  ])("la marque est %s : refusé avant toute lecture, avec la raison de git", async (_cas, marque) => {
-    expect(await inventorier({ disque: disque(marque) })).toEqual(
+    ["dans l'emplacement", ["/reel/rangement/.git"]],
+    ["dans un dossier parent", ["/reel/.git"]],
+    ["d'un dépôt nu", ["/reel/rangement/HEAD", "/reel/rangement/objects", "/reel/rangement/refs"]],
+    ["d'un dépôt nu qui a perdu ses références", ["/reel/rangement/HEAD", "/reel/rangement/objects"]],
+    ["d'un dépôt nu qui a perdu ses objets", ["/reel/HEAD", "/reel/refs"]],
+  ])("la marque est %s : refusé avant toute lecture, avec la raison de git", async (_cas, marques) => {
+    expect(await inventorier({ disque: disque(...marques) })).toEqual(
       refus(
         "L'emplacement « rangement », ou un dossier qui le contient, porte la marque d'un dépôt versionné (« .git » ou « HEAD ») que git n'a pas pu lire (fatal: not a git repository: /disparu/.git/worktrees/site) : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt",
       ),
@@ -82,6 +84,15 @@ describe("inventaire — git ne voit pas de dépôt, le disque en porte la marqu
     expect(await inventorier({ disque: illisible })).toEqual(
       refus("Impossible de vérifier que l'emplacement « rangement » est hors de tout dépôt versionné (le disque n'a pas pu être lu)"),
     );
+  });
+
+  it.each([
+    ["dans l'emplacement", ["/reel/rangement/HEAD"]],
+    ["dans un dossier parent", ["/reel/HEAD"]],
+    ["à la racine du disque", ["/HEAD"]],
+    ["à côté d'objets d'un autre dossier", ["/reel/rangement/HEAD", "/reel/objects"]],
+  ])("un fichier nommé HEAD %s, sans rien d'un dépôt à côté de lui : l'inventaire est écrit", async (_cas, presents) => {
+    expect(await inventorier({ disque: disque(...presents) })).toMatchObject(ecrit);
   });
 
   it("aucune marque : l'inventaire est écrit", async () => {

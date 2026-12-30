@@ -182,7 +182,7 @@ function emplacementInverifiable(emplacement: string, raison: string): string {
  */
 function refusSelonLeDisque(dossier: string, erreurDeGit: string, disque: DisqueDuPoste): string | null {
   const emplacement = cheminPourUnMessage(dossier);
-  const constat = constaterSurLeDisque(dossier, disque);
+  const constat = constaterSurLeDisque(dossier, disque, false);
   if (constat === 'marque') {
     return `L'emplacement « ${emplacement} », ou un dossier qui le contient, porte la marque d'un dépôt versionné (« .git » ou « HEAD ») que git n'a pas pu lire (${raisonDeGit(erreurDeGit)}) : ${PAS_DANS_UN_DEPOT}`;
   }
