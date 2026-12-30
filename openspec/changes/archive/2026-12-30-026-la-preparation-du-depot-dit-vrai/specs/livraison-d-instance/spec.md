@@ -85,3 +85,34 @@ ou d'une image (FR-098).
 - **THEN** la préparation s'arrête en nommant la commande introuvable
 - **AND** le message ne dit pas qu'une version, un dépôt ou une image est introuvable
 - **AND** le dépôt n'est pas modifié
+
+## MODIFIED Requirements
+
+### Requirement: Les gestes de l'outil trouvent leurs commandes sans réglage du poste
+
+L'outil de livraison SHALL lancer la commande de la plateforme installée avec le produit, depuis un
+clone du produit dont les dépendances sont installées, sans que la personne qui livre ait à régler
+le chemin de recherche des commandes de son poste. Quand une commande dont un geste a besoin est
+introuvable, le geste SHALL échouer en nommant cette commande : le message NE DOIT PAS attribuer
+l'échec à la connexion ni à un accès manquant. Rien n'est alors écrit sur la plateforme. Rien n'est
+écrit non plus dans le dépôt du client ni sur le poste, sauf si la commande vient à manquer alors
+que la préparation du dépôt y écrivait déjà : le dépôt est alors remis dans son état d'avant, ou le
+message dit qu'il est resté modifié.
+
+#### Scenario: Un geste part sans réglage du poste
+- **WHEN** un geste qui agit sur la plateforme est lancé depuis un clone du produit dont les dépendances sont installées, sur un poste dont le chemin de recherche ne contient pas le dossier des outils du clone
+- **THEN** la commande de la plateforme installée avec le produit est lancée
+
+#### Scenario: Une commande introuvable est nommée
+- **WHEN** un geste est lancé alors qu'une commande dont il a besoin est introuvable sur le poste
+- **THEN** le geste échoue en nommant la commande introuvable
+- **AND** le message ne dit pas que la connexion n'a pas accès au compte
+
+#### Scenario: Une commande introuvable n'écrit rien
+- **WHEN** un geste échoue parce qu'une commande est introuvable, sans avoir commencé à écrire dans le dépôt du client
+- **THEN** rien n'est écrit, ni sur la plateforme, ni dans le dépôt du client, ni sur le poste
+
+#### Scenario: Une commande qui vient à manquer pendant l'écriture du dépôt ne le laisse pas sans explication
+- **WHEN** la préparation du dépôt a commencé à écrire dans le dépôt du client, puis une commande dont elle a besoin est introuvable
+- **THEN** la préparation s'arrête en nommant la commande introuvable
+- **AND** le dépôt est remis dans son état d'avant, ou le message dit qu'il est resté modifié et donne la commande qui le remet
