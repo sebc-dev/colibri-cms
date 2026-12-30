@@ -226,14 +226,10 @@ de l'outil.
 
 ## Open Questions
 
-Le design prend un parti sur chacune ; l'humain peut le renverser avant le découpage en tickets.
+Aucune. Les deux questions posées à l'ouverture du change ont été tranchées par l'humain le
+2026-12-30, avant le découpage en tickets :
 
-- **Garder `sh` (D2) ou lancer `git archive` et `tar` directement ?** Le design garde `sh`, pour ne
-  toucher à aucun test existant. L'autre voie est plus simple à lire et supprime le besoin de `sh`,
-  mais demande une retouche humaine des tests du change 026. Les scénarios du delta valent pour les
-  deux.
-- **Un arbre de travail resté seul doit-il suspendre la promesse du rejeu ?** Rejoué, il ne l'empêche
-  pas. Le design le dit quand même et demande de finir le ménage d'abord : une seule règle, et pas
-  d'entrée oubliée dans le dépôt du client. L'autre voie garderait la promesse et citerait l'arbre en
-  complément ; il faudrait alors retoucher le scénario « Un arbre de travail resté après l'arrêt est
-  dit » et le texte de l'exigence.
+- **`sh` est gardé (D2).** Lancer `git archive` et `tar` directement aurait demandé une retouche
+  humaine des tests du change 026.
+- **Un arbre de travail resté seul suspend la promesse du rejeu.** Rejoué, il ne l'empêche pas ; la
+  règle unique est gardée quand même, et le message donne la commande qui finit le ménage.
