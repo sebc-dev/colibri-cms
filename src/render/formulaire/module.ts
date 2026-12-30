@@ -184,6 +184,19 @@ function confirmer(formulaire: HTMLFormElement): void {
   confirmation.focus();
 }
 
+/** Un refus (400) désigne les champs que la réponse nomme ; une réponse illisible ou sans champs dit l'échec. */
+async function montrerRefus(formulaire: HTMLFormElement, reponse: Response): Promise<void> {
+  try {
+    const corps = (await reponse.json()) as { statut?: string; champs?: ChampRefuse[] };
+    if (corps.statut === 'champs' && Array.isArray(corps.champs)) {
+      montrerEtat(formulaire, '');
+      designer(formulaire, corps.champs);
+    } else montrerEchec(formulaire);
+  } catch {
+    montrerEchec(formulaire);
+  }
+}
+
 /** En mode actif, l'envoi part en JSON vers la route des demandes, et la confirmation n'arrive qu'après la remise. */
 function brancherEnvoi(formulaire: HTMLFormElement): void {
   const bouton = formulaire.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -234,17 +247,7 @@ function brancherEnvoi(formulaire: HTMLFormElement): void {
         if (reponse.status === 409) montrerEtat(formulaire, 'modifie');
         else if (reponse.status === 429) montrerMessage(formulaire, 'limite');
         else if (reponse.status === 400) {
-          void reponse
-            .json()
-            .then((corps: { statut?: string; champs?: ChampRefuse[] }) => {
-              if (corps.statut === 'champs' && Array.isArray(corps.champs)) {
-                montrerEtat(formulaire, '');
-                designer(formulaire, corps.champs);
-              } else montrerEchec(formulaire);
-            })
-            .catch(() => {
-              montrerEchec(formulaire);
-            });
+          void montrerRefus(formulaire, reponse);
         } else montrerEchec(formulaire);
       })
       .catch(echec);

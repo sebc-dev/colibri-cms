@@ -34,6 +34,16 @@ function sha(valeur: unknown): string | null {
   return typeof valeur === 'string' && valeur !== '' ? valeur : null;
 }
 
+async function lireSha(
+  resultat: Promise<ResultatForge<unknown>>,
+  extraire: (json: Record<string, unknown>) => unknown,
+): Promise<ResultatForge<{ readonly sha: string }>> {
+  const r = await resultat;
+  if (!r.ok) return r;
+  const lu = sha(extraire((r.valeur ?? {}) as Record<string, unknown>));
+  return lu === null ? { ok: false, issue: 'injoignable' } : { ok: true, valeur: { sha: lu } };
+}
+
 export function creerForgeGithub(options: { depot: string; jeton: string; fetch: Fetch }): Forge {
   const base = `${API}/repos/${options.depot}/git`;
 
@@ -68,16 +78,6 @@ export function creerForgeGithub(options: { depot: string; jeton: string; fetch:
     }
   }
 
-  async function lireSha(
-    resultat: Promise<ResultatForge<unknown>>,
-    extraire: (json: Record<string, unknown>) => unknown,
-  ): Promise<ResultatForge<{ readonly sha: string }>> {
-    const r = await resultat;
-    if (!r.ok) return r;
-    const lu = sha(extraire((r.valeur ?? {}) as Record<string, unknown>));
-    return lu === null ? { ok: false, issue: 'injoignable' } : { ok: true, valeur: { sha: lu } };
-  }
-
   const sansCorps = async (r: Promise<ResultatForge<unknown>>): Promise<ResultatForge<null>> => {
     const lu = await r;
     return lu.ok ? { ok: true, valeur: null } : lu;
@@ -99,7 +99,7 @@ export function creerForgeGithub(options: { depot: string; jeton: string; fetch:
         return { ok: false, issue: 'injoignable' };
       }
       const parents = j.parents.map((p) => sha(p.sha));
-      if (parents.some((p) => p === null)) return { ok: false, issue: 'injoignable' };
+      if (parents.includes(null)) return { ok: false, issue: 'injoignable' };
       return { ok: true, valeur: { sha: propre, arbre, parents: parents as string[] } };
     },
 

@@ -103,10 +103,10 @@ export type ResultatImages =
   | { readonly aboutie: false; readonly raison: IssueForge | 'chemin-refuse' };
 
 // L'ensemble que lit le glob du build (src/platform/contenu/medias.ts).
-const EXTENSIONS_IMAGE: readonly string[] = ['jpg', 'jpeg', 'png', 'webp'];
+const EXTENSIONS_IMAGE: ReadonlySet<string> = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
 function cheminImage(image: { readonly id: string; readonly extension: string }): string | null {
-  if (!identifiantValide(image.id) || !EXTENSIONS_IMAGE.includes(image.extension)) return null;
+  if (!identifiantValide(image.id) || !EXTENSIONS_IMAGE.has(image.extension)) return null;
   return `medias/${image.id}.${image.extension}`;
 }
 

@@ -266,9 +266,9 @@ type EtatReglagesLu = ReglagesInstantane['publies'];
 
 async function instantanePourLePlan(db: DB, garde: InstantaneGarde): Promise<InstantanePublication> {
   const pages: PageInstantane[] = [];
-  const slugs = [...new Set(garde.objets.pages.map((l) => l.slug))];
+  const slugs = new Set(garde.objets.pages.map((l) => l.slug));
   for (const { slug } of listerPagesDeclarees()) {
-    if (!slugs.includes(slug)) continue;
+    if (!slugs.has(slug)) continue;
     const page = obtenirPageAvecEmplacements(slug);
     if (!page) continue;
     const rang = MODULES_PAGE_JSON.get(`/content/pages/${slug}/page.json`)?.default?.rang;

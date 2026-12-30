@@ -15,7 +15,7 @@ export interface ValeursDInstance {
   compteCloudflare: string | null;
 }
 
-const CHAMPS_CONNUS = ['domain', 'senderAddress', 'depotDePublication', 'compteCloudflare'];
+const CHAMPS_CONNUS = new Set(['domain', 'senderAddress', 'depotDePublication', 'compteCloudflare']);
 const FORME_COMPTE = /^[0-9a-f]{32}$/;
 const FORME_NOM_D_HOTE = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
 
@@ -36,7 +36,7 @@ export function lireLeFichierDInstance(texte: string): ValeursDInstance {
   const contenu = lireLeJson(texte);
 
   for (const nom of Object.keys(contenu)) {
-    if (!CHAMPS_CONNUS.includes(nom)) {
+    if (!CHAMPS_CONNUS.has(nom)) {
       throw new Error(`instance.json : le champ ${nom} est inconnu du produit.`);
     }
   }

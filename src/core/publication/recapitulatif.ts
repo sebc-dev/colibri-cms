@@ -143,11 +143,12 @@ export const RETOUR_PAR_DEFAUT = '/admin/mes-pages';
 /**
  * Vrai si le texte porte un caractère de contrôle (U+0000 à U+001F, U+007F).
  * Parcours par unité UTF-16 : ces caractères y tiennent chacun en une seule
- * unité, et aucune moitié de paire de substitution ne tombe dans ces bornes.
+ * unité, et ni une paire de substitution ni l'une de ses moitiés ne tombe
+ * dans ces bornes.
  */
 function contientUnCaractereDeControle(texte: string): boolean {
   for (let i = 0; i < texte.length; i += 1) {
-    const code = texte.charCodeAt(i);
+    const code = texte.codePointAt(i) ?? 0;
     if (code < 32 || code === 127) return true;
   }
   return false;
@@ -168,7 +169,7 @@ export function retourSur(brut: string | null | undefined): string {
   const chemin = brut.split(/[?#]/, 1)[0] ?? '';
   if (
     chemin.split('/').some((segment) => {
-      const point = segment.toLowerCase().replace(/%2e/g, '.');
+      const point = segment.toLowerCase().replaceAll('%2e', '.');
       return point === '..' || point === '.';
     })
   ) {

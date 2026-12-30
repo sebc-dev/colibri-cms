@@ -21,7 +21,7 @@ export interface FicheMedia {
   readonly description: string;
 }
 
-const FORMATS: readonly string[] = ['jpeg', 'png', 'webp'];
+const FORMATS: ReadonlySet<string> = new Set(['jpeg', 'png', 'webp']);
 
 function estEntierPositif(valeur: unknown): valeur is number {
   return typeof valeur === 'number' && Number.isInteger(valeur) && valeur > 0;
@@ -36,7 +36,7 @@ export function lireFicheMedia(brut: unknown): FicheMedia | null {
   if (typeof brut !== 'object' || brut === null) return null;
   const { id, nomOrigine, format, largeur, hauteur, description } = brut as Record<string, unknown>;
   if (!estTexteNonVide(id) || !estTexteNonVide(nomOrigine)) return null;
-  if (typeof format !== 'string' || !FORMATS.includes(format)) return null;
+  if (typeof format !== 'string' || !FORMATS.has(format)) return null;
   if (!estEntierPositif(largeur) || !estEntierPositif(hauteur)) return null;
   if (typeof description !== 'string') return null;
   return { id, nomOrigine, format: format as FormatImageAdmis, largeur, hauteur, description };

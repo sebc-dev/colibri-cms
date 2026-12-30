@@ -82,7 +82,7 @@ export interface ImagesRetenues {
 export function choisirLesImages(identites: readonly string[], cheminsDeLaSource: readonly string[]): ImagesRetenues {
   const retenues: string[] = [];
   const manquantes: string[] = [];
-  for (const id of [...new Set(identites)]) {
+  for (const id of new Set(identites)) {
     const trouve = EXTENSIONS_D_IMAGE.map((extension) => `medias/${id}.${extension}`).find((chemin) =>
       cheminsDeLaSource.includes(chemin),
     );

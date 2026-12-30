@@ -17,7 +17,7 @@ const NOM_EMPAQUETE = /^([A-Za-z0-9-]+)-(\d+)\.(?:webp|png|jpe?g)$/;
 
 /** Les largeurs des variantes d'une image de `largeur` px : celles de référence plus étroites qu'elle, puis la sienne (plafonnée à la plus grande), jamais agrandie. */
 export function largeursDeVariantes(largeur: number): readonly number[] {
-  const plafond = LARGEURS_DE_REFERENCE[LARGEURS_DE_REFERENCE.length - 1];
+  const plafond = LARGEURS_DE_REFERENCE.at(-1) ?? largeur;
   const propre = Math.min(largeur, plafond);
   return [...LARGEURS_DE_REFERENCE.filter((w) => w < largeur && w !== propre), propre];
 }

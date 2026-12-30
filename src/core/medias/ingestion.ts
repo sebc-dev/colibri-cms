@@ -273,7 +273,7 @@ function lireDimensionsWebp(octets: Uint8Array): DimensionsImage | null {
   if (octets.length < 16) {
     return null;
   }
-  const fourCc = String.fromCharCode(octets[12], octets[13], octets[14], octets[15]);
+  const fourCc = String.fromCodePoint(octets[12], octets[13], octets[14], octets[15]);
   const debutPayload = 20;
 
   if (fourCc === 'VP8X') {
