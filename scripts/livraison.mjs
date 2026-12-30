@@ -9,103 +9,34 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
-import { controlerLeDepot, controlerLesAnciennesVersions, controlerLesFichiersVersionnes, controlerLHistorique, decouperLHistorique, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
-import { cheminPourUnMessage, raisonDUneErreur } from '../src/platform/instance/depot-du-client.ts';
-import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot, fichierDInstanceNonLu } from '../src/platform/instance/depot-illisible.ts';
+import { decouperLHistorique, jugerLeDepot, lireLeFluxDesAnciennesVersions } from '../src/platform/instance/controle.ts';
+import { cheminPourUnMessage } from '../src/platform/instance/depot-du-client.ts';
+import { DepotIllisible, depotNonLu, estUneAbsence, exigerUnDepot } from '../src/platform/instance/depot-illisible.ts';
 import { preparerLeDepotDuClient } from '../src/platform/instance/preparation-du-depot.ts';
 import { NOM_DU_WORKER } from '../src/platform/instance/plateforme-de-livraison.ts';
-import { ENTREES_DECLAREES, composerLInventaire } from '../src/platform/instance/inventaire.ts';
-import { lireLeFichierDInstance } from '../src/platform/instance/fichier-d-instance.ts';
-import { CommandeIntrouvable, creerLaBase, messageDeCommandeIntrouvable, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
+import { ENTREES_DECLAREES, composerLInventaire, jugerLesReponses, lireLInstanceAInventorier, observer, refusDeLEmplacement } from '../src/platform/instance/inventaire.ts';
+import { CommandeIntrouvable, creerLaBase, semerLaPremiereAdresse, signalerLesCommandesAbsentes } from '../src/platform/instance/plateforme-de-livraison.ts';
 
 /**
- * Geste `controler <dépôt>` : juge le dépôt sans rien écrire. Une commande absente du poste, un dossier
+ * Geste `controler <dépôt>` : dit le jugement de `jugerLeDepot`, sans rien écrire. Une commande absente du poste, un dossier
  * qui n'est pas un dépôt lisible ou un `instance.json` qui ne se lit pas arrête le geste, qui le dit : le
  * dépôt n'est alors pas jugé.
  * @param {string} depot chemin du dépôt contrôlé
- * @param {Record<string, (...args: string[]) => unknown>} acces accès fichiers reçus en paramètre (seul « lire » est utilisé)
+ * @param {Record<string, (...args: string[]) => unknown>} acces lectures du dépôt reçues en paramètre (`AccesDuControle`)
  * @param {{ log: (m: string) => void, error: (m: string) => void }} [sortie]
  */
 export async function controler(depot, acces, sortie, proscrits = []) {
   try {
-    return await jugerLeDepot(depot, acces, sortie, proscrits);
+    if (typeof acces.lire !== 'function') throw new TypeError('accès fichiers : « lire » manquant');
+    const refus = await jugerLeDepot(depot, acces, proscrits);
+    for (const r of refus) sortie?.error(`${r.champ} : ${r.motif}`);
+    if (refus.length === 0) sortie?.log('Le fichier d’instance est prêt.');
+    return { code: refus.length === 0 ? 0 : 1, refus };
   } catch (erreur) {
     if (!(erreur instanceof CommandeIntrouvable || erreur instanceof DepotIllisible)) throw erreur;
     sortie?.error(`${erreur.message} Rien n'a été écrit.`);
     return { code: 1, refus: [] };
   }
-}
-
-/** Juge `instance.json` ; s'il ne se lit pas, le dossier désigné est mis en cause avant le fichier. */
-async function jugerLeFichierDInstance(depot, acces) {
-  try {
-    return await controlerLeDepot(depot, acces.lire);
-  } catch (erreur) {
-    await acces.exigerUnDepot?.(depot);
-    throw fichierDInstanceNonLu(depot, erreur) ?? erreur;
-  }
-}
-
-/**
- * Le jugement du dépôt ; lève `CommandeIntrouvable` quand une lecture n'a pas pu lancer sa commande, et
- * `DepotIllisible` quand le dossier désigné n'est pas un dépôt lisible ou n'a pas d'`instance.json` lisible.
- */
-async function jugerLeDepot(depot, acces, sortie, proscrits) {
-  const lire = acces.lire;
-  if (typeof lire !== 'function') throw new TypeError('accès fichiers : « lire » manquant');
-  const refus = await jugerLeFichierDInstance(depot, acces);
-  // Fichiers versionnés : listés par l'accès « lister » (git ls-files), lus un à un ; aucune écriture.
-  const fichiersCourants = [];
-  if (typeof acces.lister === 'function') {
-    const fichiers = fichiersCourants;
-    for (const chemin of await acces.lister(depot)) {
-      try {
-        fichiers.push({ chemin, texte: String(await lire(`${depot}/${chemin}`, 'utf8')) });
-      } catch (e) {
-        // Seuls ENOENT (suivi mais supprimé) et EISDIR (sous-module, répertoire) n'ont rien à contrôler ;
-        // tout autre échec est un refus : un fichier non lu ne doit pas passer pour propre.
-        if (e?.code === 'ENOENT' || e?.code === 'EISDIR') continue;
-        refus.push({ champ: chemin, motif: `illisible : le fichier n’a pas pu être contrôlé (${e?.code ?? 'erreur inconnue'})` });
-      }
-    }
-    refus.push(...controlerLesFichiersVersionnes(fichiers, proscrits));
-  } else {
-    refus.push({ champ: 'fichiers versionnés', motif: 'non contrôlés' });
-  }
-  // Historique (toutes branches) : lu seulement si des identifiants sont désignés ; illisible = refus.
-  const designes = proscrits.some((p) => p.trim() !== '');
-  if (typeof acces.historique !== 'function') {
-    if (designes) refus.push({ champ: 'historique', motif: 'non contrôlé' });
-  } else if (designes) {
-    let enregistrements = null;
-    try {
-      enregistrements = await acces.historique(depot);
-    } catch (erreur) {
-      if (erreur instanceof CommandeIntrouvable) throw erreur;
-      refus.push({ champ: 'historique', motif: 'illisible : l’historique du dépôt n’a pas pu être contrôlé' });
-    }
-    if (enregistrements !== null) refus.push(...controlerLHistorique(enregistrements, proscrits));
-  }
-  // Anciennes versions (toutes branches) : toujours lues, avec ou sans identifiant désigné ; illisible = refus.
-  if (typeof acces.anciennesVersions !== 'function') {
-    refus.push({ champ: 'anciennes versions', motif: 'non contrôlées' });
-  } else {
-    let versions = null;
-    try {
-      versions = await acces.anciennesVersions(depot);
-    } catch (erreur) {
-      if (erreur instanceof CommandeIntrouvable) throw erreur;
-      refus.push({ champ: 'anciennes versions', motif: 'illisibles : les anciennes versions des fichiers n’ont pas pu être contrôlées' });
-    }
-    if (versions !== null) {
-      const courants = new Set(fichiersCourants.map((f) => `${f.chemin}\0${f.texte}`));
-      const aJuger = versions.filter((v) => !courants.has(`${v.chemin}\0${v.texte}`));
-      refus.push(...controlerLesAnciennesVersions(aJuger, proscrits));
-    }
-  }
-  for (const r of refus) sortie?.error(`${r.champ} : ${r.motif}`);
-  if (refus.length === 0) sortie?.log('Le fichier d’instance est prêt.');
-  return { code: refus.length === 0 ? 0 : 1, refus };
 }
 
 /**
@@ -141,53 +72,18 @@ export async function semer(depot, adresse, acces, sortie) {
   return r;
 }
 
-/** Lit une sortie JSON de commande : liste de noms, ou `null` si la lecture est illisible. */
-function nomsDe(stdout, cles) {
-  let brut;
-  try {
-    brut = JSON.parse(stdout);
-  } catch {
-    return null;
-  }
-  if (brut && typeof brut === 'object' && !Array.isArray(brut) && brut.success === false) return null;
-  const liste = Array.isArray(brut) ? brut : Array.isArray(brut?.result) ? brut.result : null;
-  if (liste === null) return null;
-  const noms = [];
-  for (const item of liste) {
-    if (typeof item === 'string') noms.push(item);
-    else if (item && typeof item === 'object') {
-      let trouve = false;
-      for (const cle of cles) {
-        const v = cle.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), item);
-        if (typeof v === 'string') {
-          noms.push(v);
-          trouve = true;
-          break;
-        }
-      }
-      if (!trouve) return null;
-    }
-  }
-  return noms;
-}
-
-/** Horaires (cron) d'une réponse de la plateforme ; `null` si la forme n'est pas reconnue. */
-function horairesDe(resultat) {
-  let brut;
-  try {
-    brut = JSON.parse(resultat.stdout);
-  } catch {
-    return null;
-  }
-  if (typeof brut !== 'object' || brut === null || brut.success !== true) return null;
-  const horaires = brut.result?.schedules;
-  if (!Array.isArray(horaires)) return null;
-  const crons = [];
-  for (const h of horaires) {
-    if (typeof h !== 'object' || h === null || typeof h.cron !== 'string' || h.cron === '') return null;
-    crons.push(h.cron);
-  }
-  return crons;
+/**
+ * Les cinq lectures de l'inventaire, dans l'ordre. wrangler et gh se lancent sans la clé (la composition de
+ * l'environnement la retire toujours) : seules les lectures par `interroger` l'emploient.
+ */
+async function interrogerLaPlateforme({ compteCloudflare, depotDePublication }, { executer, interroger }) {
+  const env = { CLOUDFLARE_ACCOUNT_ID: compteCloudflare };
+  const secrets = await executer('wrangler', ['secret', 'list', '--format', 'json'], env);
+  const bases = await executer('wrangler', ['d1', 'list', '--json'], env);
+  const membres = await interroger(`/accounts/${compteCloudflare}/members`);
+  const horaires = await interroger(`/accounts/${compteCloudflare}/workers/scripts/${NOM_DU_WORKER}/schedules`);
+  const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], {});
+  return { secrets, bases, membres, collaborateurs, horaires };
 }
 
 /**
@@ -205,90 +101,24 @@ export async function inventaire(depot, adresseDuClient, acces, sortie, dossierD
   if (typeof lire !== 'function' || typeof executer !== 'function' || typeof ecrire !== 'function') {
     throw new TypeError('accès : « lire », « executer » et « ecrire » requis');
   }
+  const arreter = (message) => {
+    sortie?.error(message);
+    return { code: 1 };
+  };
   const clientDuCompte = String(adresseDuClient ?? '').trim();
   if (!EMAIL_FORME.test(clientDuCompte)) {
-    sortie?.error("L'adresse du client n'est pas bien formée ; l'inventaire n'a pas été écrit.");
-    return { code: 1 };
+    return arreter("L'adresse du client n'est pas bien formée ; l'inventaire n'a pas été écrit.");
   }
   const jour = (acces.maintenant?.() ?? new Date()).toISOString().slice(0, 10);
-  let valeurs;
-  try {
-    valeurs = lireLeFichierDInstance(String(await lire(`${depot}/instance.json`, 'utf8')));
-  } catch (erreur) {
-    sortie?.error(raisonDUneErreur(erreur instanceof Error ? erreur.message : String(erreur)));
-    return { code: 1 };
-  }
-  const { compteCloudflare, depotDePublication } = valeurs;
-  if (!depotDePublication) {
-    sortie?.error('instance.json : le champ depotDePublication est manquant.');
-    return { code: 1 };
-  }
-  if (!compteCloudflare) {
-    sortie?.error('instance.json : le champ compteCloudflare est manquant.');
-    return { code: 1 };
-  }
-  const cle = globalThis.process.env.CLOUDFLARE_API_TOKEN;
-  if (!cle) {
-    sortie?.error("La clé d'accès CLOUDFLARE_API_TOKEN n'est pas fournie ; l'inventaire n'a pas été écrit.");
-    return { code: 1 };
+  const instance = await lireLInstanceAInventorier(depot, lire);
+  if (instance.suite === 'arreter') return arreter(instance.message);
+  if (!globalThis.process.env.CLOUDFLARE_API_TOKEN) {
+    return arreter("La clé d'accès CLOUDFLARE_API_TOKEN n'est pas fournie ; l'inventaire n'a pas été écrit.");
   }
   if (typeof acces.interroger !== 'function') throw new TypeError('accès : « interroger » requis');
-  // wrangler et gh se lancent sans la clé (la composition de l'environnement la retire toujours) : seule la lecture des membres l'emploie.
-  const env = { CLOUDFLARE_ACCOUNT_ID: compteCloudflare };
-  const secrets = await executer('wrangler', ['secret', 'list', '--format', 'json'], env);
-  const bases = await executer('wrangler', ['d1', 'list', '--json'], env);
-  const membres = await acces.interroger(`/accounts/${compteCloudflare}/members`);
-  const horaires = await acces.interroger(`/accounts/${compteCloudflare}/workers/scripts/${NOM_DU_WORKER}/schedules`);
-  const collaborateurs = await executer('gh', ['api', `repos/${depotDePublication}/collaborators`], {});
-  const lectures = [
-    ['secrets posés', secrets, ['name'], 'wrangler'],
-    ['bases', bases, ['name'], 'wrangler'],
-    ['membres du compte', membres, ['user.email', 'login'], 'interroger'],
-    ['collaborateurs du dépôt', collaborateurs, ['login'], 'gh'],
-  ];
-  const lecturesBrutes = [...lectures, ['déclencheur hebdomadaire', horaires, [], 'interroger']];
-  // Une commande introuvable se nomme avant toute lecture de code : ce n'est pas un refus d'accès.
-  for (const [, resultat, , commande] of lecturesBrutes) {
-    if (resultat.introuvable === true) {
-      sortie?.error(`${messageDeCommandeIntrouvable(commande)} L'inventaire n'a pas été écrit.`);
-      return { code: 1 };
-    }
-  }
-  const listes = [];
-  for (const [nom, resultat, cles] of lectures) {
-    const liste = resultat.code !== 0 ? null : nomsDe(resultat.stdout, cles);
-    if (liste === null) {
-      sortie?.error(
-        `La lecture « ${nom} » a échoué ou est illisible ; vérifier la connexion ou la clé d'accès. L'inventaire n'a pas été écrit.`,
-      );
-      return { code: 1 };
-    }
-    listes.push(liste);
-  }
-  const nomsHoraires = horairesDe(horaires);
-  if (horaires.code !== 0 || nomsHoraires === null) {
-    sortie?.error(
-      "La lecture « déclencheur hebdomadaire » a échoué ou est illisible ; vérifier la connexion ou la clé d'accès. L'inventaire n'a pas été écrit.",
-    );
-    return { code: 1 };
-  }
-  const [nomsSecrets, nomsBases, nomsMembres, nomsCollaborateurs] = listes;
-  const client = String(depotDePublication).split('/')[0];
-  const texte = composerLInventaire(
-    ENTREES_DECLAREES,
-    {
-      secretsPoses: nomsSecrets,
-      base: nomsBases.includes('colibri') ? 'colibri' : null,
-      declencheur: nomsHoraires,
-      domaine: valeurs.domain,
-      client,
-      clientDuCompte,
-      membresDuCompte: nomsMembres,
-      collaborateursDuDepot: nomsCollaborateurs,
-      liaisons: ENTREES_DECLAREES.filter((e) => e.lieu.startsWith('liaison')).map((e) => e.nom),
-    },
-    jour,
-  );
+  const releves = jugerLesReponses(await interrogerLaPlateforme(instance.faits, acces));
+  if (releves.suite === 'arreter') return arreter(releves.message);
+  const texte = composerLInventaire(ENTREES_DECLAREES, observer(instance.faits, clientDuCompte, releves.faits), jour);
   const nomDuFichier = `inventaire-${jour}.md`;
   const chemin = `${dossierDeSortie}/${nomDuFichier}`;
   await ecrire(chemin, texte);
@@ -366,6 +196,46 @@ function lireLesProscrits(argv, sortie) {
   return liste;
 }
 
+/** Geste `semer` en ligne de commande ; une adresse vide n'est pas une adresse absente : le geste la refuse. */
+async function jouerLeSemis(argv, acces, sortie) {
+  const [, depot, adresse] = argv;
+  if (!depot || adresse === undefined) {
+    sortie.error('usage : livraison.mjs semer <dépôt> <adresse>');
+    return 2;
+  }
+  return (await semer(depot, adresse, acces, sortie)).code;
+}
+
+/** Lit le dépôt, l'adresse du client et `--sortie` du geste `inventaire` ; null (message écrit) si les arguments sont invalides. */
+function lireLesOptionsDeLInventaire(argv, sortie) {
+  const [, depot, adresse] = argv;
+  const position = argv.indexOf('--sortie');
+  const dossier = position === -1 ? undefined : argv[position + 1];
+  if (!depot || adresse === undefined || !dossier || dossier.startsWith('--')) {
+    sortie.error('usage : livraison.mjs inventaire <dépôt> <adresse du client> --sortie <dossier>');
+    return null;
+  }
+  return { depot, adresse, dossier };
+}
+
+/**
+ * Geste `inventaire` en ligne de commande. L'emplacement est jugé avant toute lecture vers la plateforme : une
+ * seule question à git, le dossier passé en argument distinct (jamais interpolé dans une commande de shell).
+ */
+async function jouerLInventaire(argv, acces, sortie) {
+  const options = lireLesOptionsDeLInventaire(argv, sortie);
+  if (options === null) return 2;
+  const { depot, adresse, dossier } = options;
+  if (typeof acces.executer !== 'function') throw new TypeError('accès : « executer » requis');
+  const question = await acces.executer('git', ['-C', dossier, 'rev-parse', '--is-inside-work-tree'], { LC_ALL: 'C' });
+  const refus = refusDeLEmplacement(dossier, question);
+  if (refus !== null) {
+    sortie.error(refus);
+    return 1;
+  }
+  return (await inventaire(depot, adresse, acces, sortie, dossier)).code;
+}
+
 /**
  * Point d'entrée en ligne de commande : `controler <dépôt>`, `base <dépôt>`, `semer <dépôt> <adresse>`
  * ou `inventaire <dépôt> <adresse du client> --sortie <dossier>`.
@@ -374,52 +244,9 @@ function lireLesProscrits(argv, sortie) {
  * @param {{ log: (m: string) => void, error: (m: string) => void }} sortie
  */
 export async function principal(argv, acces, sortie) {
-  const [geste, depot, adresse] = argv;
-  if (geste === 'semer') {
-    if (!depot || adresse === undefined) {
-      sortie.error('usage : livraison.mjs semer <dépôt> <adresse>');
-      return 2;
-    }
-    return (await semer(depot, adresse, acces, sortie)).code;
-  }
-  if (geste === 'inventaire') {
-    const position = argv.indexOf('--sortie');
-    const dossier = position === -1 ? undefined : argv[position + 1];
-    if (!depot || adresse === undefined || dossier === undefined || dossier === '' || dossier.startsWith('--')) {
-      sortie.error('usage : livraison.mjs inventaire <dépôt> <adresse du client> --sortie <dossier>');
-      return 2;
-    }
-    // L'emplacement est jugé avant toute lecture vers la plateforme : une seule question à git,
-    // le dossier passé en argument distinct (jamais interpolé dans une commande de shell).
-    if (typeof acces.executer !== 'function') {
-      throw new TypeError('accès : « executer » requis');
-    }
-    const emplacement = cheminPourUnMessage(dossier);
-    const question = await acces.executer('git', ['-C', dossier, 'rev-parse', '--is-inside-work-tree'], { LC_ALL: 'C' });
-    if (question.introuvable === true) {
-      sortie.error(`${messageDeCommandeIntrouvable('git')} L'inventaire n'a pas été écrit.`);
-      return 1;
-    }
-    if (question.code === 0 && String(question.stdout).trim() === 'true') {
-      sortie.error(
-        `L'emplacement « ${emplacement} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`,
-      );
-      return 1;
-    }
-    if (/No such file or directory|not a directory|cannot change to/i.test(String(question.stderr ?? ''))) {
-      sortie.error(`L'emplacement « ${emplacement} » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.`);
-      return 1;
-    }
-    const erreurDeGit = String(question.stderr ?? '');
-    if (question.code === 0 || !/not a git repository/i.test(erreurDeGit)) {
-      const premièreLigneDuStderr = raisonDUneErreur(erreurDeGit.trim());
-      sortie.error(
-        `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${premièreLigneDuStderr || 'réponse inattendue'}) ; l'inventaire n'a pas été écrit.`,
-      );
-      return 1;
-    }
-    return (await inventaire(depot, adresse, acces, sortie, dossier)).code;
-  }
+  const [geste, depot] = argv;
+  if (geste === 'semer') return jouerLeSemis(argv, acces, sortie);
+  if (geste === 'inventaire') return jouerLInventaire(argv, acces, sortie);
   if (geste === 'depot') {
     const options = lireLesOptionsDuDepot(argv, sortie);
     if (options === null) return 2;

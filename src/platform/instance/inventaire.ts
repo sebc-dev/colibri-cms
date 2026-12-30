@@ -3,7 +3,17 @@
  * des clés et liaisons que le produit lit, confrontée à ce que la plateforme
  * observe. Fonction pure (liste + observations -> texte). Aucun champ de
  * valeur : seuls des noms entrent ici, jamais ce que ces noms désignent.
+ * Les réponses de la plateforme et celle de git sur l'emplacement où écrire sont
+ * lues ici aussi, sur leur texte : une forme non reconnue n'est jamais devinée.
  */
+import { cheminPourUnMessage, raisonDUneErreur } from './depot-du-client.ts';
+import { lireLeFichierDInstance } from './fichier-d-instance.ts';
+import {
+  NOM_DE_LA_BASE,
+  messageDeCommandeIntrouvable,
+  type Lecteur,
+  type SortieDeCommande,
+} from './plateforme-de-livraison.ts';
 
 export interface EntreeDeclaree {
   nom: string;
@@ -143,4 +153,174 @@ export function composerLInventaire(
     '',
   );
   return sortie.join('\n');
+}
+
+/**
+ * Le refus de l'emplacement désigné pour l'inventaire, jugé sur la réponse de git à « ce dossier est-il dans un
+ * dépôt versionné ? » ; `null` seulement si git a dit qu'il n'est dans aucun : le doute est un refus.
+ */
+export function refusDeLEmplacement(dossier: string, reponse: SortieDeCommande): string | null {
+  const emplacement = cheminPourUnMessage(dossier);
+  if (reponse.introuvable === true) return `${messageDeCommandeIntrouvable('git')} L'inventaire n'a pas été écrit.`;
+  if (reponse.code === 0 && reponse.stdout.trim() === 'true') {
+    return `L'emplacement « ${emplacement} » est dans un dépôt versionné : l'inventaire porte des adresses et ne doit pas y être rangé. Désigner un dossier hors de tout dépôt ; l'inventaire n'a pas été écrit.`;
+  }
+  if (/No such file or directory|not a directory|cannot change to/i.test(reponse.stderr)) {
+    return `L'emplacement « ${emplacement} » n'existe pas (aucun dossier n'est créé) ; l'inventaire n'a pas été écrit.`;
+  }
+  if (reponse.code !== 0 && /not a git repository/i.test(reponse.stderr)) return null;
+  const raison = raisonDUneErreur(reponse.stderr.trim()) || 'réponse inattendue';
+  return `Impossible de vérifier que l'emplacement « ${emplacement} » est hors de tout dépôt versionné (git : ${raison}) ; l'inventaire n'a pas été écrit.`;
+}
+
+/** Une réponse JSON ; `undefined`, qu'aucun JSON ne rend, si le texte n'en est pas. */
+function lireLeJson(texte: string): unknown {
+  try {
+    return JSON.parse(texte);
+  } catch {
+    return undefined;
+  }
+}
+
+function estUnObjet(valeur: unknown): valeur is Record<string, unknown> {
+  return typeof valeur === 'object' && valeur !== null;
+}
+
+/** La liste d'une réponse, nue ou sous `result` ; `null` si elle n'en porte pas ou si la plateforme dit un échec. */
+function listeDeLaReponse(brut: unknown): unknown[] | null {
+  if (Array.isArray(brut)) return brut as unknown[];
+  if (!estUnObjet(brut) || brut.success === false) return null;
+  return Array.isArray(brut.result) ? brut.result : null;
+}
+
+/** Le premier texte trouvé dans l'élément, clé après clé (`user.email` descend d'un niveau) ; `null` si aucune n'en porte. */
+function nomDeLElement(element: Record<string, unknown>, cles: readonly string[]): string | null {
+  for (const cle of cles) {
+    const valeur = cle.split('.').reduce<unknown>((objet, nom) => (estUnObjet(objet) ? objet[nom] : undefined), element);
+    if (typeof valeur === 'string') return valeur;
+  }
+  return null;
+}
+
+/**
+ * Les noms d'une réponse de la plateforme ; `null` si la réponse est illisible ou si un de ses objets n'a pas de
+ * nom sous les clés désignées.
+ */
+function nomsDeLaReponse(texte: string, cles: readonly string[]): string[] | null {
+  const liste = listeDeLaReponse(lireLeJson(texte));
+  if (liste === null) return null;
+  const noms: string[] = [];
+  for (const element of liste) {
+    if (typeof element === 'string') noms.push(element);
+    if (!estUnObjet(element)) continue;
+    const nom = nomDeLElement(element, cles);
+    if (nom === null) return null;
+    noms.push(nom);
+  }
+  return noms;
+}
+
+/** Horaires (cron) d'une réponse de la plateforme ; `null` si la forme n'est pas reconnue. */
+function horairesDeLaReponse(texte: string): string[] | null {
+  const brut = lireLeJson(texte);
+  if (!estUnObjet(brut) || brut.success !== true || !estUnObjet(brut.result)) return null;
+  const { schedules } = brut.result;
+  if (!Array.isArray(schedules)) return null;
+  const crons: string[] = [];
+  for (const horaire of schedules as unknown[]) {
+    if (!estUnObjet(horaire) || typeof horaire.cron !== 'string' || horaire.cron === '') return null;
+    crons.push(horaire.cron);
+  }
+  return crons;
+}
+
+type Etape<Faits> =
+  | { readonly suite: 'continuer'; readonly faits: Faits }
+  | { readonly suite: 'arreter'; readonly message: string };
+
+/** Ce que l'inventaire tient du fichier d'instance. */
+export interface InstanceAInventorier {
+  readonly domaine: string;
+  readonly depotDePublication: string;
+  readonly compteCloudflare: string;
+}
+
+/** Lit le fichier d'instance ; l'inventaire a besoin du dépôt de publication et du compte, facultatifs ailleurs. */
+export async function lireLInstanceAInventorier(depot: string, lire: Lecteur): Promise<Etape<InstanceAInventorier>> {
+  let valeurs;
+  try {
+    valeurs = lireLeFichierDInstance(String(await lire(`${depot}/instance.json`, 'utf8')));
+  } catch (erreur) {
+    return { suite: 'arreter', message: raisonDUneErreur(erreur instanceof Error ? erreur.message : String(erreur)) };
+  }
+  const { domain: domaine, depotDePublication, compteCloudflare } = valeurs;
+  if (!depotDePublication) return { suite: 'arreter', message: 'instance.json : le champ depotDePublication est manquant.' };
+  if (!compteCloudflare) return { suite: 'arreter', message: 'instance.json : le champ compteCloudflare est manquant.' };
+  return { suite: 'continuer', faits: { domaine, depotDePublication, compteCloudflare } };
+}
+
+type Lecture = 'secrets' | 'bases' | 'membres' | 'collaborateurs' | 'horaires';
+type Releves = Record<Lecture, string[]>;
+
+/** Les lectures dans l'ordre où elles sont jugées : le nom dit dans un refus, la commande, et ce qu'on en tire. */
+const LECTURES: readonly {
+  readonly lecture: Lecture;
+  readonly nom: string;
+  readonly commande: string;
+  readonly relever: (texte: string) => string[] | null;
+}[] = [
+  { lecture: 'secrets', nom: 'secrets posés', commande: 'wrangler', relever: (texte) => nomsDeLaReponse(texte, ['name']) },
+  { lecture: 'bases', nom: 'bases', commande: 'wrangler', relever: (texte) => nomsDeLaReponse(texte, ['name']) },
+  {
+    lecture: 'membres',
+    nom: 'membres du compte',
+    commande: 'interroger',
+    relever: (texte) => nomsDeLaReponse(texte, ['user.email', 'login']),
+  },
+  {
+    lecture: 'collaborateurs',
+    nom: 'collaborateurs du dépôt',
+    commande: 'gh',
+    relever: (texte) => nomsDeLaReponse(texte, ['login']),
+  },
+  { lecture: 'horaires', nom: 'déclencheur hebdomadaire', commande: 'interroger', relever: horairesDeLaReponse },
+];
+
+/**
+ * Ce que disent les cinq réponses, ou le message de la première qui arrête l'inventaire. Une commande introuvable se
+ * nomme avant toute lecture de code : ce n'est pas un refus d'accès.
+ */
+export function jugerLesReponses(reponses: Readonly<Record<Lecture, SortieDeCommande>>): Etape<Releves> {
+  const absente = LECTURES.find(({ lecture }) => reponses[lecture].introuvable === true);
+  if (absente !== undefined) {
+    return { suite: 'arreter', message: `${messageDeCommandeIntrouvable(absente.commande)} L'inventaire n'a pas été écrit.` };
+  }
+  const faits: Releves = { secrets: [], bases: [], membres: [], collaborateurs: [], horaires: [] };
+  for (const { lecture, nom, relever } of LECTURES) {
+    const { code, stdout } = reponses[lecture];
+    const noms = code === 0 ? relever(stdout) : null;
+    if (noms === null) {
+      return {
+        suite: 'arreter',
+        message: `La lecture « ${nom} » a échoué ou est illisible ; vérifier la connexion ou la clé d'accès. L'inventaire n'a pas été écrit.`,
+      };
+    }
+    faits[lecture] = noms;
+  }
+  return { suite: 'continuer', faits };
+}
+
+/** Les observations de l'inventaire : l'instance, l'adresse du client sur le compte, et les noms relevés. */
+export function observer(instance: InstanceAInventorier, clientDuCompte: string, releves: Releves): Observations {
+  return {
+    secretsPoses: releves.secrets,
+    base: releves.bases.includes(NOM_DE_LA_BASE) ? NOM_DE_LA_BASE : null,
+    declencheur: releves.horaires,
+    domaine: instance.domaine,
+    client: instance.depotDePublication.split('/')[0] ?? '',
+    clientDuCompte,
+    membresDuCompte: releves.membres,
+    collaborateursDuDepot: releves.collaborateurs,
+    liaisons: ENTREES_DECLAREES.filter((e) => e.lieu.startsWith('liaison')).map((e) => e.nom),
+  };
 }
