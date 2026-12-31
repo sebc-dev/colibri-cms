@@ -6,7 +6,7 @@ Le geste d'inventaire SHALL refuser d'écrire quand l'emplacement désigné port
 du fichier daté qu'il s'apprête à écrire. Le refus SHALL nommer l'emplacement et le fichier, dire
 qu'il n'est pas remplacé, et dire de le renommer ou de le retirer avant de relancer. Quand l'entrée
 est déjà là au lancement, le refus SHALL être dit avant toute lecture de la plateforme. Le geste NE
-DOIT PAS remplacer un fichier apparu entre ce contrôle et l'écriture (FR-104).
+DOIT PAS remplacer un fichier apparu entre ce contrôle et l'écriture (SC-013).
 
 #### Scenario: Un inventaire du jour déjà présent n'est pas remplacé
 - **WHEN** l'inventaire est lancé vers un emplacement qui porte déjà le fichier daté du jour

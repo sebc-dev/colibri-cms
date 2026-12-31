@@ -9,7 +9,7 @@
 L'outil de livraison est celui de l'intégrateur. Son geste `inventaire` écrit, à l'emplacement désigné
 par `--sortie`, un fichier daté `inventaire-<date>.md` que la personne qui livre complète ensuite à la
 main. Après ce ticket, le geste ne remplace plus jamais un inventaire : si le fichier du jour est déjà
-là, il s'arrête en le nommant et dit de le renommer ou de le retirer avant de relancer (FR-104).
+là, il s'arrête en le nommant et dit de le renommer ou de le retirer avant de relancer (SC-013).
 
 **État du code.** Constaté sur `main` le 2026-12-31 : relancer le geste le même jour vers le même
 emplacement remplace le fichier sans prévenir, colonnes remplies à la main comprises. Avant ses

@@ -7,7 +7,7 @@ colonnes déjà remplies comprises. Le constat a été fait le 2026-12-30, penda
 l'outil (PR #505) : le comportement est antérieur, et rien dans la spec ne le demande.
 
 Ce change sert l'Epic D, story « 020 — Déployer une instance au nom du client » (livrée, corrigée
-ici), et l'exigence FR-104 : l'inventaire est la pièce que l'intégrateur et le client relisent
+ici), et le critère SC-013 : l'inventaire est la pièce que l'intégrateur et le client relisent
 ensemble avant le retrait des accès.
 
 ## What Changes
