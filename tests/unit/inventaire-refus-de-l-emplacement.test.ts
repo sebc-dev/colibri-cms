@@ -165,4 +165,32 @@ describe("inventaire — le nom du fichier pris entre le contrôle et l'écritur
     expect(message).toMatch(/relancer/i);
     expect(message).toMatch(/l'inventaire n'a pas été écrit\.$/i);
   });
+
+  it("SC-01c — le même code à l'ouverture du fichier provisoire n'est pas pris pour un inventaire déjà là", async () => {
+    const collision = Object.assign(erreurDuDisque("EEXIST"), { syscall: "open" });
+    const issue = await inventorier({ ecrire: () => Promise.reject(collision) });
+    expect(issue).toMatchObject({ code: 1, dit: [] });
+    expect(issue.erreurs).toHaveLength(1);
+    expect(issue.erreurs[0]).toContain("ne peut pas recevoir le fichier");
+    expect(issue.erreurs[0]).not.toMatch(/pas remplacé/);
+  });
+
+  it.each(["EPERM", "ENOTSUP", "EOPNOTSUPP"])(
+    "un disque qui refuse la mise en place (%s) : le refus le dit, sans accuser les droits du dossier",
+    async (code) => {
+      const refuse = Object.assign(erreurDuDisque(code), { syscall: "link" });
+      const issue = await inventorier({ ecrire: () => Promise.reject(refuse) });
+      expect(issue).toMatchObject({ code: 1, dit: [] });
+      expect(issue.erreurs).toEqual([
+        `L'emplacement « rangement » ne peut pas recevoir le fichier « ${FICHIER} » (ce disque ne permet pas de poser le fichier sans risquer d'en remplacer un autre ; désigner un dossier sur un autre disque) ; l'inventaire n'a pas été écrit.`,
+      ]);
+    },
+  );
+
+  it("un droit refusé hors de la mise en place reste dit comme un droit refusé", async () => {
+    const issue = await inventorier({ ecrire: () => Promise.reject(Object.assign(erreurDuDisque("EPERM"), { syscall: "open" })) });
+    expect(issue.erreurs).toEqual([
+      `L'emplacement « rangement » ne peut pas recevoir le fichier « ${FICHIER} » (droit d'écriture refusé) ; l'inventaire n'a pas été écrit.`,
+    ]);
+  });
 });

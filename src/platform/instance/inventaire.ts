@@ -236,10 +236,23 @@ function leNomEstPris(erreur: unknown): boolean {
   return estUnObjet(erreur) && erreur.code === 'EEXIST' && erreur.syscall !== 'open';
 }
 
+/** Les codes par lesquels un disque dit qu'il ne connaît pas le lien dur ; `EPERM` est celui de Linux. */
+const LIEN_REFUSE = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS']);
+
+/**
+ * Vrai si le disque a refusé la mise en place elle-même, faute de connaître le lien dur : les droits du dossier ne sont
+ * pas en cause, et l'outil ne se rabat pas sur un renommage, qui pourrait remplacer un inventaire.
+ */
+function leDisqueRefuseLaMiseEnPlace(erreur: unknown): boolean {
+  return estUnObjet(erreur) && erreur.syscall === 'link' && typeof erreur.code === 'string' && LIEN_REFUSE.has(erreur.code);
+}
+
 /** Le refus du disque de recevoir l'inventaire, constaté d'avance ou en écrivant ; `null` si l'erreur ne vient pas du disque. */
 export function refusDEcriture(dossier: string, nomDuFichier: string, erreur: unknown): string | null {
   if (leNomEstPris(erreur)) return refusDeRemplacer(dossier, nomDuFichier);
-  const raison = raisonDuDisque(erreur, RAISONS_DE_NE_PAS_ECRIRE);
+  const raison = leDisqueRefuseLaMiseEnPlace(erreur)
+    ? "ce disque ne permet pas de poser le fichier sans risquer d'en remplacer un autre ; désigner un dossier sur un autre disque"
+    : raisonDuDisque(erreur, RAISONS_DE_NE_PAS_ECRIRE);
   if (raison === null) return null;
   return `L'emplacement « ${cheminPourUnMessage(dossier)} » ne peut pas recevoir le fichier « ${nomDuFichier} » (${raison}) ; l'inventaire n'a pas été écrit.`;
 }
