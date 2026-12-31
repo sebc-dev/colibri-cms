@@ -19,7 +19,7 @@ d'exploitation attend ce dossier (`docs/security.md` : la clé du dépôt meurt 
 - **Une fiche à remplir pour chaque instance.** Elle recense l'adresse du site et celle de son
   administration, les comptes ouverts pour l'instance et le nom au titre duquel chacun l'est, et
   les comptes dont la récupération dépend de la boîte de l'adresse autorisée. Elle s'adresse au
-  client, sans consigne pour la personne qui la remplit. Elle ne demande ni la valeur ni le lieu de rangement d'aucun
+  client, sans introduction ni consigne de livraison pour la personne qui la remplit. Elle ne demande ni la valeur ni le lieu de rangement d'aucun
   identifiant : où le client range ses accès relève de lui seul (arbitrage du 2026-12-28). La
   fiche remplie ne va dans aucun dépôt.
 - **La procédure de redéploiement** (FR-114) : relancer la mise en ligne, remplacer une clé qui

@@ -23,7 +23,7 @@ Aucun test de bout en bout neuf dans la suite : l'épreuve en tient lieu, une fo
 | La fiche ne demande aucun lieu de rangement | aucun nom de la liste des clés que le produit sait lire, ni « mot de passe », ni « rang », ne figure dans une ligne à remplir de la fiche |
 | Aucune partie du modèle ne demande un lieu de rangement | aucune procédure ne renvoie à un lieu « que la fiche désigne » |
 | La fiche demande les deux adresses en entier | deux lignes à remplir, « Adresse du site » et « Adresse de l'administration » ; aucune phrase ne fait composer une adresse |
-| La fiche ne porte aucune consigne de remplissage | rien entre le titre de la fiche et sa première section |
+| La fiche n'a pas d'introduction adressée à la personne qui la remplit | rien entre le titre de la fiche et sa première section |
 | La fiche dit pourquoi elle demande ce qui dépend de la boîte | la section explique la perte du compte avant ses trois lignes à remplir : plateforme, dépôt, nom de domaine |
 | Publication : aucun terme de développeur | aucun mot d'une liste écrite dans le test |
 | Aide et dossier : même procédure de publication | texte visible de l'écran, normalisé, égal au texte de `publication.md`, normalisé |
