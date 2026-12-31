@@ -220,8 +220,25 @@ const RAISONS_DE_NE_PAS_ECRIRE = new Map([
   ['ENOENT', "le dossier n'existe plus"],
 ]);
 
+/**
+ * Le nom du fichier du jour est pris : un inventaire n'est jamais remplacé, ses colonnes remplies à la main seraient
+ * perdues.
+ */
+function refusDeRemplacer(dossier: string, nomDuFichier: string): string {
+  return `L'emplacement « ${cheminPourUnMessage(dossier)} » porte déjà « ${nomDuFichier} », qui n'est pas remplacé : le renommer ou le retirer, puis relancer ; l'inventaire n'a pas été écrit.`;
+}
+
+/**
+ * Vrai si le disque a trouvé le nom final déjà pris. Le même code à l'ouverture (`open`) vise le fichier provisoire,
+ * pas l'inventaire.
+ */
+function leNomEstPris(erreur: unknown): boolean {
+  return estUnObjet(erreur) && erreur.code === 'EEXIST' && erreur.syscall !== 'open';
+}
+
 /** Le refus du disque de recevoir l'inventaire, constaté d'avance ou en écrivant ; `null` si l'erreur ne vient pas du disque. */
 export function refusDEcriture(dossier: string, nomDuFichier: string, erreur: unknown): string | null {
+  if (leNomEstPris(erreur)) return refusDeRemplacer(dossier, nomDuFichier);
   const raison = raisonDuDisque(erreur, RAISONS_DE_NE_PAS_ECRIRE);
   if (raison === null) return null;
   return `L'emplacement « ${cheminPourUnMessage(dossier)} » ne peut pas recevoir le fichier « ${nomDuFichier} » (${raison}) ; l'inventaire n'a pas été écrit.`;

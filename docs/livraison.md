@@ -180,6 +180,9 @@ La sortie doit lister les deux noms avec le type `secret_text`. Une liste vide v
   « .git » ou « HEAD » est là), car le fichier porte l'adresse de l'intégrateur. Le garder : il marque
   chaque accès « à retirer ». Remplir à la main ses colonnes « au nom de » et « où la valeur est
   rangée ».
+  L'outil ne remplace jamais un inventaire : si l'emplacement porte déjà une entrée au nom du fichier du jour,
+  il s'arrête avant toute lecture de la plateforme. La renommer ou la retirer, puis relancer ; aucune option
+  ne force le remplacement.
 - *Intégrateur* : supprimer le fichier de la clé et révoquer la clé.
 - Puis l'épreuve de révocation (cahier de recette, section « Livraison »), qui commence par le retrait de
   chaque accès marqué « à retirer », des adresses de destination de test, et par `wrangler logout`.
@@ -290,6 +293,9 @@ git -C <dépôt> push -u origin HEAD:main
 - **`inventaire` dit que l'emplacement ne peut pas recevoir le fichier** : l'inventaire n'a pas été écrit,
   et aucun fichier partiel n'est laissé. Lever la raison donnée entre parenthèses ou désigner un autre
   dossier, puis rejouer la même commande.
+- **`inventaire` dit que le fichier du jour n'est pas remplacé** : l'inventaire n'a pas été écrit et ce que
+  porte l'emplacement est intact. Renommer ou retirer ce qui porte ce nom (il peut avoir été complété à la
+  main), puis rejouer la même commande.
 - **`depot` dit que le disque a refusé un accès pendant la préparation** : le dépôt est intact. Lever la
   raison donnée entre parenthèses ; si elle vise le dossier temporaire du poste, en désigner un autre par
   la variable `TMPDIR`. Puis rejouer la même commande.
