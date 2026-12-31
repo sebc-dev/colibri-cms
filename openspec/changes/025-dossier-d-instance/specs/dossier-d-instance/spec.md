@@ -37,9 +37,11 @@ d'aucun identifiant, et aucune de ses parties MUST NOT demander où un identifia
 La fiche à remplir SHALL recevoir, pour une instance : l'adresse du site et celle de son
 administration, chacune en entier ; chaque compte ouvert pour elle et le nom au titre duquel il
 l'est ; les comptes dont la récupération dépend de la boîte de l'adresse autorisée. Elle MUST dire
-pourquoi elle demande cette dépendance. Elle s'adresse au client : elle MUST NOT porter de consigne
-destinée à la personne qui la remplit. Elle MUST NOT demander la valeur ni le lieu de rangement
-d'aucun identifiant, code de secours compris. La fiche remplie MUST NOT être versée dans un dépôt.
+pourquoi elle demande cette dépendance. Elle s'adresse au client : elle MUST NOT porter
+d'introduction, ni de consigne de livraison ou de garde destinée à la personne qui la remplit. Ce
+qu'une ligne attend (un nom, « oui » ou « non ») MAY être dit à côté d'elle. Elle MUST NOT demander
+la valeur ni le lieu de rangement d'aucun identifiant, code de secours compris. La fiche remplie
+MUST NOT être versée dans un dépôt.
 
 #### Scenario: La fiche demande chaque compte et son titulaire
 - **WHEN** on lit la fiche à remplir
@@ -53,7 +55,7 @@ d'aucun identifiant, code de secours compris. La fiche remplie MUST NOT être ve
 - **WHEN** on lit la fiche à remplir
 - **THEN** elle ne demande ni la valeur ni le lieu de rangement d'aucune clé, d'aucun mot de passe ni du code de secours
 
-#### Scenario: La fiche ne porte aucune consigne de remplissage
+#### Scenario: La fiche n'a pas d'introduction adressée à la personne qui la remplit
 - **WHEN** on lit la fiche à remplir
 - **THEN** elle commence par ce qu'elle fait remplir, sans texte adressé à la personne qui la remplit
 
