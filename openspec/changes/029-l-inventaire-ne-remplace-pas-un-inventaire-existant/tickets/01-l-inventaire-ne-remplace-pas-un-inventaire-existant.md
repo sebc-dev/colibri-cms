@@ -49,8 +49,8 @@ du fichier. Les autres gestes.
 
 ## Critères
 
-- [ ] Quand l'inventaire est lancé vers un emplacement qui porte déjà le fichier daté du jour, le geste est refusé en nommant l'emplacement et le fichier ; le message dit de renommer ou de retirer ce fichier, puis de relancer ; le fichier présent est inchangé et aucune lecture ne part vers la plateforme   (SC-01a)
-- [ ] Quand le nom du fichier daté du jour est pris par un dossier ou par un lien, le geste est refusé en nommant l'emplacement et le fichier ; rien n'est écrit, ni à cet emplacement ni là où le lien mène   (SC-01b)
-- [ ] Quand l'emplacement est libre au lancement et que le fichier daté du jour y apparaît avant que le geste n'écrive, le geste est refusé en nommant l'emplacement et le fichier ; le fichier apparu est inchangé et aucun fichier provisoire ne reste   (SC-01c)
-- [ ] Quand l'inventaire est lancé vers un emplacement qui ne porte pas le fichier daté du jour, le fichier daté de l'inventaire y est écrit, lisible de son seul propriétaire   (SC-01d)
-- [ ] Quand l'emplacement porte un inventaire daté d'un autre jour, le fichier daté du jour est écrit, et l'inventaire de l'autre jour est inchangé   (SC-01e)
+- [x] Quand l'inventaire est lancé vers un emplacement qui porte déjà le fichier daté du jour, le geste est refusé en nommant l'emplacement et le fichier ; le message dit de renommer ou de retirer ce fichier, puis de relancer ; le fichier présent est inchangé et aucune lecture ne part vers la plateforme   (SC-01a)
+- [x] Quand le nom du fichier daté du jour est pris par un dossier ou par un lien, le geste est refusé en nommant l'emplacement et le fichier ; rien n'est écrit, ni à cet emplacement ni là où le lien mène   (SC-01b)
+- [x] Quand l'emplacement est libre au lancement et que le fichier daté du jour y apparaît avant que le geste n'écrive, le geste est refusé en nommant l'emplacement et le fichier ; le fichier apparu est inchangé et aucun fichier provisoire ne reste   (SC-01c)
+- [x] Quand l'inventaire est lancé vers un emplacement qui ne porte pas le fichier daté du jour, le fichier daté de l'inventaire y est écrit, lisible de son seul propriétaire   (SC-01d)
+- [x] Quand l'emplacement porte un inventaire daté d'un autre jour, le fichier daté du jour est écrit, et l'inventaire de l'autre jour est inchangé   (SC-01e)

@@ -4,8 +4,8 @@
  * sous src/platform/instance/ ; ici, seuls les accès fichiers, reçus en
  * paramètre. Le geste `controler <dépôt>` ne fait aucune écriture.
  */
-import { accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync as lireSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync as lireSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { link, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EMAIL_FORME } from '../src/core/reglages/coordonnees.ts';
@@ -293,30 +293,28 @@ const DISQUE_DU_POSTE = {
 };
 
 /**
- * Lève l'erreur du disque si le dossier ne peut pas recevoir le fichier. Seuls les droits et la présence du fichier sont
- * lus, rien n'est écrit : un disque plein, par exemple, ne se voit qu'en écrivant.
+ * Lève l'erreur du disque si le dossier ne peut pas recevoir le fichier, ou si le nom est déjà pris, par quoi que ce
+ * soit (un lien n'est pas suivi). Seuls les droits et la présence du nom sont lus, rien n'est écrit : un disque plein,
+ * par exemple, ne se voit qu'en écrivant.
  */
 function exigerLEcriture(dossier, nomDuFichier) {
   accessSync(dossier, constants.W_OK | constants.X_OK);
-  const present = statSync(join(dossier, nomDuFichier), { throwIfNoEntry: false });
-  if (present === undefined) return;
-  if (present.isDirectory()) throw Object.assign(new Error('un dossier porte ce nom'), { code: 'EISDIR' });
-  accessSync(join(dossier, nomDuFichier), constants.W_OK);
+  if (lstatSync(join(dossier, nomDuFichier), { throwIfNoEntry: false }) === undefined) return;
+  throw Object.assign(new Error('le nom du fichier est déjà pris'), { code: 'EEXIST' });
 }
 
 /**
- * Écrit le fichier, lisible de son seul propriétaire, en entier ou pas du tout : le texte est d'abord écrit à côté, puis
- * mis en place d'un coup. Un échec ne laisse ni fichier partiel ni inventaire du même jour abîmé.
+ * Écrit le fichier, lisible de son seul propriétaire, en entier ou pas du tout, et sans jamais rien remplacer : le texte
+ * est d'abord écrit à côté, puis mis en place d'un coup par un lien dur, que le disque refuse si le nom est pris.
  */
 export async function ecrireEnEntier(chemin, texte) {
   const provisoire = `${chemin}.${globalThis.process.pid}.provisoire`;
   try {
     await writeFile(provisoire, texte, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-    await rename(provisoire, chemin);
-  } catch (erreur) {
+    await link(provisoire, chemin);
+  } finally {
     // L'échec à dire est celui de l'écriture, pas celui de ce retrait.
     await rm(provisoire, { force: true }).catch(() => undefined);
-    throw erreur;
   }
 }
 

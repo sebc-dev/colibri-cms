@@ -1466,7 +1466,117 @@ function jouerLesGestesAuPoste() {
   };
 }
 
-/** Écrit pour de vrai comme `inventaire` : un fichier neuf, le même remplacé, puis un nom pris par un dossier. */
+/**
+ * Outils factices de la plateforme pour jouer `inventaire` jusqu'à l'écriture : rien ne part vers un compte. Chaque
+ * lecture est inscrite au journal ; `APPARAIT`, s'il est posé, fait apparaître ce fichier pendant la première.
+ */
+const FAUX_WRANGLER = `#!/bin/sh
+echo "wrangler $*" >> "$JOURNAL"
+if [ -n "$APPARAIT" ] && [ ! -e "$APPARAIT" ]; then printf 'apparu pendant le geste\\n' > "$APPARAIT"; fi
+echo '[]'
+`;
+const FAUX_GH = `#!/bin/sh
+echo "gh $*" >> "$JOURNAL"
+echo '[]'
+`;
+/** L'API de la plateforme est doublée, et le jour est figé : le nom du fichier daté est connu d'avance. */
+const FAUSSE_API = `import { appendFileSync } from 'node:fs';
+const VraieDate = Date;
+globalThis.Date = class extends VraieDate {
+  constructor(...args) {
+    super(...(args.length > 0 ? args : ['2026-12-30T10:00:00Z']));
+  }
+};
+globalThis.fetch = async (url) => {
+  appendFileSync(process.env.JOURNAL, 'api ' + new URL(url).pathname + '\\n');
+  const horaires = String(url).endsWith('/schedules');
+  return new Response(horaires ? '{"success":true,"result":{"schedules":[]}}' : '[]', { status: 200 });
+};
+`;
+
+/**
+ * Joue le geste `inventaire` entier sur le vrai disque, depuis une copie de l'outil dont wrangler, gh et l'API sont
+ * factices : un emplacement libre, puis relancé ; un nom déjà pris par un dossier ou un lien ; un fichier apparu
+ * pendant le geste ; un inventaire d'un autre jour.
+ */
+function jouerLInventaireAuPoste() {
+  const dossier = creerUnDossierHorsDeToutDepot();
+  retirerALaFin(dossier, []);
+  const dans = (...chemin) => resolve(dossier, ...chemin);
+  const poser = (chemin, texte, mode = 0o644) => {
+    mkdirSync(dirname(dans(chemin)), { recursive: true });
+    writeFileSync(dans(chemin), texte, { mode });
+  };
+  for (const chemin of ['src', 'package.json', 'scripts/livraison.mjs']) {
+    cpSync(resolve(RACINE, chemin), dans('produit', chemin), { recursive: true });
+  }
+  poser('produit/node_modules/.bin/wrangler', FAUX_WRANGLER, 0o755);
+  poser('outils/gh', FAUX_GH, 0o755);
+  poser('fausse-api.mjs', FAUSSE_API);
+  poser('depot/instance.json', readFileSync(resolve(INSTANCES, 'b.json'), 'utf8'));
+
+  const fichier = 'inventaire-2026-12-30.md';
+  let numero = 0;
+  const jouer = (emplacement, supplement = {}) => {
+    numero += 1;
+    const journal = dans(`journal-${numero}`);
+    writeFileSync(journal, '');
+    const r = spawnSync(
+      globalThis.process.execPath,
+      ['--import', './fausse-api.mjs', 'produit/scripts/livraison.mjs', 'inventaire', 'depot', 'client@colibri.invalid', '--sortie', emplacement],
+      {
+        cwd: dossier,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: { ...ENVIRONNEMENT_AVEC_CLE, LC_ALL: 'C', PATH: `${dans('outils')}:${ENVIRONNEMENT_AVEC_CLE.PATH}`, JOURNAL: journal, ...supplement },
+      },
+    );
+    return {
+      issue: { code: r.status, stdout: r.stdout, stderr: r.stderr },
+      lectures: readFileSync(journal, 'utf8').split('\n').filter((l) => l !== '').length,
+      presents: readdirSync(dans(emplacement)).sort(parUniteDeCode),
+    };
+  };
+  const lire = (chemin) => (existsSync(dans(chemin)) ? readFileSync(dans(chemin), 'utf8') : null);
+
+  mkdirSync(dans('libre'));
+  const premier = jouer('libre');
+  const ecrit = lire(`libre/${fichier}`);
+  const droits = (statSync(dans('libre', fichier)).mode & 0o777).toString(8);
+  writeFileSync(dans('libre', fichier), 'rempli à la main\n', { flag: 'a' });
+  const complete = lire(`libre/${fichier}`);
+  const relance = jouer('libre');
+
+  mkdirSync(dans('pris-par-un-dossier', fichier), { recursive: true });
+  const parUnDossier = jouer('pris-par-un-dossier');
+  poser('cible/autre.md', 'la cible du lien\n');
+  const parUnLien = (emplacement, cible) => {
+    mkdirSync(dans(emplacement));
+    symlinkSync(`../cible/${cible}`, dans(emplacement, fichier));
+    const passage = jouer(emplacement);
+    return { ...passage, resteUnLien: lstatSync(dans(emplacement, fichier)).isSymbolicLink(), cible: lire(`cible/${cible}`) };
+  };
+  const lien = parUnLien('pris-par-un-lien', 'autre.md');
+  const lienMort = parUnLien('pris-par-un-lien-mort', 'absente.md');
+
+  mkdirSync(dans('apparu'));
+  const apparu = jouer('apparu', { APPARAIT: dans('apparu', fichier) });
+
+  poser('autre-jour/inventaire-2026-12-29.md', 'celui de la veille\n', 0o600);
+  const autreJour = jouer('autre-jour');
+
+  return {
+    libre: { ...premier, texte: ecrit, droits },
+    relance: { ...relance, avant: complete, apres: lire(`libre/${fichier}`) },
+    dossier: { ...parUnDossier, contenu: readdirSync(dans('pris-par-un-dossier', fichier)) },
+    lien,
+    lienMort,
+    apparu: { ...apparu, texte: lire(`apparu/${fichier}`) },
+    autreJour: { ...autreJour, veille: lire('autre-jour/inventaire-2026-12-29.md'), texte: lire(`autre-jour/${fichier}`) },
+  };
+}
+
+/** Écrit pour de vrai comme `inventaire` : un fichier neuf, le même nom repris, puis un nom pris par un dossier. */
 async function ecrireAuPoste() {
   const dossier = resolve(AU_POSTE, 'ecriture');
   mkdirSync(resolve(dossier, 'pris.md'), { recursive: true });
@@ -1506,6 +1616,7 @@ writeFileSync(
     superUtilisateur: SUPER_UTILISATEUR,
     ...jouerLesGestesAuPoste(),
     ecriture: await ecrireAuPoste(),
+    inventaire: jouerLInventaireAuPoste(),
     lanceurEnFlux: await lancerEnFluxAuPoste(),
   }),
 );
