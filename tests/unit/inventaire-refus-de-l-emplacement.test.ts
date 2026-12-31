@@ -150,3 +150,19 @@ describe("inventaire — un emplacement où rien ne peut être écrit", () => {
     await expect(inventorier({ [moyen]: lever(defaut) })).rejects.toBe(defaut);
   });
 });
+
+describe("inventaire — le nom du fichier pris entre le contrôle et l'écriture", () => {
+  it("SC-01c — la mise en place trouve le nom pris : refus qui nomme l'emplacement et le fichier et dit quoi faire", async () => {
+    const issue = await inventorier({ ecrire: () => Promise.reject(erreurDuDisque("EEXIST")) });
+    expect(issue).toMatchObject({ code: 1, dit: [] });
+    expect(issue.erreurs).toHaveLength(1);
+    const [message] = issue.erreurs;
+    expect(message).toContain("« rangement »");
+    expect(message).toContain(`« ${FICHIER} »`);
+    expect(message).toMatch(/pas remplacé/);
+    expect(message).toMatch(/renommer/i);
+    expect(message).toMatch(/retirer/i);
+    expect(message).toMatch(/relancer/i);
+    expect(message).toMatch(/l'inventaire n'a pas été écrit\.$/i);
+  });
+});

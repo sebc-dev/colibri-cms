@@ -12,6 +12,13 @@ interface Issue {
   readonly stderr: string;
 }
 
+/** Un passage du geste `inventaire` : son issue, le nombre de lectures de la plateforme, ce que porte l'emplacement. */
+interface Passage {
+  readonly issue: Issue;
+  readonly lectures: number;
+  readonly presents: string[];
+}
+
 interface Resultat {
   readonly superUtilisateur: boolean;
   readonly controler: Record<string, Issue>;
@@ -19,6 +26,15 @@ interface Resultat {
   readonly semer: Record<string, Issue>;
   readonly emplacementDeLInventaire: Record<string, Issue>;
   readonly ecriture: Record<'neuf' | 'remplace' | 'refuse', { erreur: string | null; presents: string[] }> & { texte: string; droits: string };
+  readonly inventaire: {
+    readonly libre: Passage & { texte: string | null; droits: string };
+    readonly relance: Passage & { avant: string; apres: string };
+    readonly dossier: Passage & { contenu: string[] };
+    readonly lien: Passage & { resteUnLien: boolean; cible: string | null };
+    readonly lienMort: Passage & { resteUnLien: boolean; cible: string | null };
+    readonly apparu: Passage & { texte: string | null };
+    readonly autreJour: Passage & { veille: string | null; texte: string | null };
+  };
   readonly lanceurEnFlux: Record<string, { code: number; stdout: string; stderr: string; introuvable?: boolean; octets: number[] }>;
 }
 
@@ -146,14 +162,96 @@ describe('inventaire juge le vrai emplacement', () => {
 });
 
 describe("l'inventaire est écrit en entier ou pas du tout, sur le vrai disque", () => {
-  it('un fichier neuf, puis le même remplacé : le dernier texte, lisible de son seul propriétaire, et rien à côté', () => {
+  it('SC-01c — un fichier neuf, puis le même nom repris : refusé, le premier texte intact, lisible de son seul propriétaire, et rien à côté', () => {
     const { neuf, remplace, texte, droits } = lire().ecriture;
-    const reussi = { erreur: null, presents: ['inventaire.md', 'pris.md'] };
-    expect({ neuf, remplace, texte, droits }).toEqual({ neuf: reussi, remplace: reussi, texte: 'second\n', droits: '600' });
+    const presents = ['inventaire.md', 'pris.md'];
+    expect({ neuf, remplace, texte, droits }).toEqual({
+      neuf: { erreur: null, presents },
+      remplace: { erreur: 'EEXIST', presents },
+      texte: 'premier\n',
+      droits: '600',
+    });
   });
 
   it("une écriture refusée une fois commencée ne laisse aucun fichier partiel", () => {
-    expect(lire().ecriture.refuse).toEqual({ erreur: 'EISDIR', presents: ['inventaire.md', 'pris.md'] });
+    expect(lire().ecriture.refuse).toEqual({ erreur: 'EEXIST', presents: ['inventaire.md', 'pris.md'] });
+  });
+});
+
+describe("l'inventaire ne remplace jamais un inventaire existant, sur le vrai disque", () => {
+  const FICHIER = 'inventaire-2026-12-30.md';
+  const ecrit = (emplacement: string) => ({ code: 0, stdout: `Inventaire écrit : ${emplacement}/${FICHIER}\n`, stderr: '' });
+
+  /** Le refus d'un nom pris : code 1, l'emplacement et le fichier nommés, la marche à suivre, la fin commune. */
+  function attendreLeRefus(issue: Issue, emplacement: string) {
+    expect(issue).toMatchObject({ code: 1, stdout: '' });
+    expect(issue.stderr).toContain(`« ${emplacement} »`);
+    expect(issue.stderr).toContain(`« ${FICHIER} »`);
+    expect(issue.stderr).toMatch(/pas remplacé/);
+    expect(issue.stderr).toMatch(/renommer/i);
+    expect(issue.stderr).toMatch(/retirer/i);
+    expect(issue.stderr).toMatch(/relancer/i);
+    expect(issue.stderr).toMatch(/l'inventaire n'a pas été écrit\.\n$/i);
+  }
+
+  it("SC-01a — le fichier du jour est déjà là : refus qui dit quoi faire, fichier intact, aucune lecture de la plateforme", () => {
+    const { relance } = lire().inventaire;
+    attendreLeRefus(relance.issue, 'libre');
+    expect(relance.apres).toBe(relance.avant);
+    expect(relance.lectures).toBe(0);
+    expect(relance.presents).toEqual([FICHIER]);
+  });
+
+  it("SC-01b — le nom est pris par un dossier : refusé, rien d'écrit", () => {
+    const { dossier } = lire().inventaire;
+    attendreLeRefus(dossier.issue, 'pris-par-un-dossier');
+    expect({ presents: dossier.presents, contenu: dossier.contenu, lectures: dossier.lectures }).toEqual({
+      presents: [FICHIER],
+      contenu: [],
+      lectures: 0,
+    });
+  });
+
+  it.each([
+    ['lien', 'pris-par-un-lien', 'la cible du lien\n'],
+    ['lienMort', 'pris-par-un-lien-mort', null],
+  ] as const)("SC-01b — le nom est pris par un lien (%s) : refusé, rien d'écrit ni là où il mène", (cas, emplacement, cible) => {
+    const releve = lire().inventaire[cas];
+    attendreLeRefus(releve.issue, emplacement);
+    expect({ presents: releve.presents, resteUnLien: releve.resteUnLien, cible: releve.cible, lectures: releve.lectures }).toEqual({
+      presents: [FICHIER],
+      resteUnLien: true,
+      cible,
+      lectures: 0,
+    });
+  });
+
+  it("SC-01c — le fichier apparaît avant l'écriture : refus, fichier apparu intact, aucun provisoire resté", () => {
+    const { apparu } = lire().inventaire;
+    // Le fichier n'apparaît que pendant les lectures : le contrôle d'avant avait trouvé l'emplacement libre.
+    expect(apparu.lectures).toBe(5);
+    attendreLeRefus(apparu.issue, 'apparu');
+    expect(apparu.texte).toBe('apparu pendant le geste\n');
+    expect(apparu.presents).toEqual([FICHIER]);
+  });
+
+  it('SC-01d — un emplacement libre reçoit le fichier daté, lisible de son seul propriétaire', () => {
+    const { libre } = lire().inventaire;
+    expect(libre.issue).toEqual(ecrit('libre'));
+    expect(libre.texte).toMatch(/^# Inventaire de livraison — 2026-12-30\n/);
+    expect({ droits: libre.droits, presents: libre.presents, lectures: libre.lectures }).toEqual({
+      droits: '600',
+      presents: [FICHIER],
+      lectures: 5,
+    });
+  });
+
+  it("SC-01e — un inventaire d'un autre jour n'empêche pas l'écriture et reste inchangé", () => {
+    const { autreJour } = lire().inventaire;
+    expect(autreJour.issue).toEqual(ecrit('autre-jour'));
+    expect(autreJour.texte).toMatch(/^# Inventaire de livraison — 2026-12-30\n/);
+    expect(autreJour.veille).toBe('celui de la veille\n');
+    expect(autreJour.presents).toEqual(['inventaire-2026-12-29.md', FICHIER]);
   });
 });
 
