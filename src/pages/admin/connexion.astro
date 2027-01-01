@@ -90,8 +90,8 @@
  * quinze minutes arrive sans identifiant d'appareil. Toute soumission
  * d'adresse traitée le pose donc dans sa réponse : une valeur neuve s'il
  * manquait, la même valeur pour une durée entière sinon — il ne s'éteint
- * ainsi jamais avant le code demandé. Il est posé avant toute lecture de
- * l'adresse, connue ou non, plafond atteint ou non : sa présence ne trahit
+ * ainsi jamais avant le code demandé. Il est posé avant de chercher si
+ * l'adresse est autorisée, plafond atteint ou non : sa présence ne trahit
  * rien. Une soumission refusée en tête (seuil ou panne du compteur) et une
  * soumission de code n'en posent aucun.
  */
@@ -180,7 +180,7 @@ if (estSoumission) {
     const debut = Date.now();
     const adresse = String(donnees.get('adresse') ?? '');
 
-    // Posé avant toute lecture de l'adresse : sa présence n'en dépend jamais (change 030).
+    // Posé avant de chercher si l'adresse est autorisée : sa présence n'en dépend jamais (change 030).
     const identifiantDemandeur = identifiantAppareil || crypto.randomUUID();
     poserIdentifiantAppareil(identifiantDemandeur);
 
