@@ -86,4 +86,5 @@ perdre. *Later* dans l'ordre de construction, pas dans l'échéance — rien n'e
       l'instance témoin est passée de `v0.1.1` à `v0.2.0` sans perte, accès de l'intégrateur rouvert
       sur le seul dépôt puis retiré
 - [x] Reconstruire le site sans le CMS (FR-107→109 · SC-011)
-- [ ] Dossier d'instance (FR-110→116, FR-119 · SC-014)
+- [x] Dossier d'instance (FR-110→116, FR-119 · SC-014) — épreuve de passation jouée le 2027-01-01
+      sur le serveur de recette, par l'intégrateur et sur ses comptes (cahier de recette, § 56)
