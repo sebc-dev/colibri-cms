@@ -16,7 +16,7 @@
  * `src/platform/email/` : ce fichier fixe, par ses assertions, le contrat
  * que l'implémentation doit remplir (nommage French, cohérent avec le
  * domaine) :
- *  - cookie `identifiant-appareil` (posé par le GET, jamais par le POST) ;
+ *  - cookie `identifiant-appareil` (posé par le GET s'il manque, et par toute demande d'adresse traitée (change 030)) ;
  *  - migration `migrations/0002_adresses_autorisees_et_codes_connexion.sql`
  *    (nom aligné sur le seul indice disponible : un run antérieur non
  *    commité de ce même ticket avait créé exactement ce fichier) créant les

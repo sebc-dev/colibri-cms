@@ -377,24 +377,25 @@ it('une expédition qui échoue ne change ni le corps, ni les en-têtes, ni le d
   const db = await assurerSchema();
   await semerAdresseAutorisee(db, ADRESSE_AUTORISEE);
 
-  const identifiantAppareilOk = await obtenirIdentifiantAppareil();
+  // Même appareil : la réponse repose son identifiant (change 030), et deux
+  // appareils différeraient par cette seule valeur.
+  const identifiantAppareil = await obtenirIdentifiantAppareil();
   const precedentOk = poserExpediteurEspion(creerExpediteurEspion().expediteur);
   const debutOk = Date.now();
   let reponseOk: Response;
   try {
-    reponseOk = await soumettreAdresse(ADRESSE_AUTORISEE, identifiantAppareilOk);
+    reponseOk = await soumettreAdresse(ADRESSE_AUTORISEE, identifiantAppareil);
   } finally {
     restaurerLiaisonExpedition(precedentOk);
   }
   const dureeOk = Date.now() - debutOk;
 
-  const identifiantAppareilEchec = await obtenirIdentifiantAppareil();
   const { expediteur: expediteurEchoue } = creerExpediteurEspion({ echoue: true });
   const precedentEchec = poserExpediteurEspion(expediteurEchoue);
   const debutEchec = Date.now();
   let reponseEchec: Response;
   try {
-    reponseEchec = await soumettreAdresse(ADRESSE_AUTORISEE, identifiantAppareilEchec);
+    reponseEchec = await soumettreAdresse(ADRESSE_AUTORISEE, identifiantAppareil);
   } finally {
     restaurerLiaisonExpedition(precedentEchec);
   }
@@ -415,13 +416,14 @@ it('quand aucune adresse autorisée n’est enregistrée, la réponse reste cell
   // produit). `afterEach` garantit que les lignes des tests précédents ont
   // déjà été retirées.
   await assurerSchema();
-  const identifiantAppareilNonSemee = await obtenirIdentifiantAppareil();
-  const reponseNonSemee = await soumettreAdresse(ADRESSE_QUELCONQUE, identifiantAppareilNonSemee);
+  // Même appareil : la réponse repose son identifiant (change 030), et deux
+  // appareils différeraient par cette seule valeur.
+  const identifiantAppareil = await obtenirIdentifiantAppareil();
+  const reponseNonSemee = await soumettreAdresse(ADRESSE_QUELCONQUE, identifiantAppareil);
 
   const db = await assurerSchema();
   await semerAdresseAutorisee(db, ADRESSE_AUTORISEE);
-  const identifiantAppareilSemee = await obtenirIdentifiantAppareil();
-  const reponseSemee = await soumettreAdresse(ADRESSE_QUELCONQUE, identifiantAppareilSemee);
+  const reponseSemee = await soumettreAdresse(ADRESSE_QUELCONQUE, identifiantAppareil);
 
   const corpsNonSemee = await reponseNonSemee.text();
   const corpsSemee = await reponseSemee.text();

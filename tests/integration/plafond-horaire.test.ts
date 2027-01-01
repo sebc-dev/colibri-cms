@@ -418,19 +418,20 @@ it('le plafond atteint rend un écran identique pour l’adresse autorisée et p
   const corpsTemoin = await reponseTemoin.text();
 
   await semerLignesSaines(db, PLAFOND);
-  const identifiantAppareilAutorisee = await obtenirIdentifiantAppareil();
-  const identifiantAppareilQuelconque = await obtenirIdentifiantAppareil();
+  // Même appareil : la réponse repose son identifiant (change 030), et deux
+  // appareils différeraient par cette seule valeur.
+  const identifiantAppareil = await obtenirIdentifiantAppareil();
   const precedentAutorisee = poserExpediteurEspion(creerExpediteurEspion().expediteur);
   let reponseAutorisee: Response;
   try {
-    reponseAutorisee = await soumettreAdresse(ADRESSE_AUTORISEE, identifiantAppareilAutorisee);
+    reponseAutorisee = await soumettreAdresse(ADRESSE_AUTORISEE, identifiantAppareil);
   } finally {
     restaurerLiaisonExpedition(precedentAutorisee);
   }
   const precedentQuelconque = poserExpediteurEspion(creerExpediteurEspion().expediteur);
   let reponseQuelconque: Response;
   try {
-    reponseQuelconque = await soumettreAdresse(ADRESSE_QUELCONQUE, identifiantAppareilQuelconque);
+    reponseQuelconque = await soumettreAdresse(ADRESSE_QUELCONQUE, identifiantAppareil);
   } finally {
     restaurerLiaisonExpedition(precedentQuelconque);
   }
