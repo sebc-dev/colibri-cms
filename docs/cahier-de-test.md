@@ -1166,6 +1166,70 @@ message. Capture `r025-t04-aide-360.png`.
 | CT-55.1 | Ouvrir « Aide » à 360 px et lire l'écran de haut en bas ; relever `document.documentElement.scrollWidth` (SC-04h) | Le texte tient sur une colonne ; `scrollWidth` ne dépasse pas 360 ; aucun défilement horizontal | OK — 2026-12-28 : écran ouvert par le lien « Aide » de Réglages ; `scrollWidth` 360 pour 360 de large, défilement horizontal tenté sans effet ; les quatre parties s'empilent sur une colonne, à 32 px du bord gauche, et aucun titre, paragraphe ni étape ne dépasse la fenêtre |
 | CT-55.2 | À 360 px, mesurer la hauteur de chaque lien de l'écran : « Code de secours », « Adresse e-mail », « Retour aux réglages » (SC-04h) | Chaque lien mesure au moins 44 px de haut | OK — 2026-12-28 : « Code de secours » 115 × 44 px, « Adresse e-mail » 104 × 44 px, côte à côte sur une ligne ; « Retour aux réglages » 137 × 44 px ; l'écran ne porte aucun autre lien |
 
+## 56. Livraison — l'épreuve de passation sur le serveur de recette — change 025 · ticket 06
+
+Éprouve SC-06a à SC-06f : avec le seul dossier d'instance et les accès aux comptes d'une instance en service, on
+relance sa mise en ligne, on remplace la clé du dépôt, on publie, on réétablit l'accès à l'administration. Se joue
+sur le serveur de recette (`colibri.sebc.dev`) : l'instance témoin n'est plus en service depuis le 2026-12-28.
+
+**Ce que l'épreuve ne prouve pas.** Les comptes de l'instance éprouvée sont ceux de l'intégrateur : la reprise
+depuis des comptes qui lui sont étrangers n'est pas éprouvée. Les gestes ont été joués par l'humain, qui est
+l'intégrateur et connaît le produit, et non par un tiers : le ticket prévoyait le tiers joué par l'agent dans les
+sessions ouvertes par l'humain ; l'humain a choisi de jouer les gestes lui-même, en suivant le texte du dossier,
+l'agent lisant la fiche, constatant de l'extérieur et tenant la sortie. Ne sont pas éprouvées non plus : la
+situation 3 de « Remettre le site en ligne », qui détruirait la base (arbitrage du 2026-12-26) ; la reconstruction
+sans le CMS, éprouvée au § 54 ; la lecture du dossier une fois mis en forme.
+
+Préalables relevés : la recette porte l'écran « Aide » (`/admin/aide` répond 302 vers la connexion, une route
+d'administration inexistante 404) ; le texte remis est une copie brute de `docs/dossier-d-instance/`, identique au
+dépôt du produit à la reprise ; le poste de l'agent n'a aucune session sur la plateforme (`npx wrangler whoami` :
+« You are not authenticated »), avant comme après. Trois lectures à froid du dossier par un agent neuf ont précédé
+les gestes ; la troisième, sur le texte éprouvé, ne relève aucune question bloquante pour les gestes joués, 22
+questions gênantes et 7 incohérences entre fichiers.
+
+Statut : **joué le 2027-01-01**, de 14:33 à 18:26 UTC, par l'humain pour les gestes et par Claude pour la lecture
+de la fiche, les constats extérieurs et la sortie ; la fiche a été lue le 2026-12-31. Huit cas : cinq tenus sans
+réserve de geste (CT-56.1, 56.2, 56.4, 56.6, 56.8), deux tenus avec des questions posées à l'intégrateur (CT-56.3,
+CT-56.5), un tenu sur les seuls dires de l'humain (CT-56.7). Ce que l'agent n'a pas constaté est dit attesté par
+l'humain. Aucune clé, aucun code et aucune adresse privée n'est passé dans la sortie.
+
+**Écarts consignés, sans retouche du dossier ni du produit pendant l'épreuve.**
+
+- *Produit.* Une demande de code faite depuis un écran de connexion ouvert depuis plus de quinze minutes ne
+  prépare aucun code, n'écrit rien au journal et affiche l'écran ordinaire : le témoin d'appareil n'est posé qu'à
+  l'ouverture de la page. Trois demandes sont restées sans effet avant qu'un onglet neuf livre le code. Suivi par
+  l'issue #511.
+- *Produit.* L'administration n'offre aucun geste de déconnexion ; l'essai de l'ancien code de secours s'est fait
+  depuis une fenêtre privée.
+- *Dossier, fiche.* L'humain n'a pas su, à sa seule lecture, avec quoi la remplir. Elle nomme les comptes par leur
+  rôle, sans dire chez quel fournisseur ils sont ; deux comptes au même nom ne s'y distinguent pas ; quand le nom
+  de domaine est enregistré chez la plateforme, deux lignes désignent un seul compte ; trois « oui » à la
+  dépendance y sont constatés sans que la fiche dise quoi en faire.
+- *Dossier, situation 1.* Le texte ne dit pas où est le bouton « Retry build » : il se trouve sur la ligne de la
+  construction ou dans son menu, et il est proposé sur une construction réussie.
+- *Dossier, situation 2.* Le texte dit « limitée à ce seul dépôt » sans nommer le dépôt, que la fiche ne nomme pas
+  non plus ; il ne dit pas quoi faire de l'ancienne clé, qui reste valable tant qu'elle n'est pas supprimée.
+- *Dossier, réétablissement.* Le lien de vérification attendu au geste 1 n'arrive pas quand l'adresse est déjà
+  connue du compte, et le texte ne le prévoit pas ; il ne dit ni quoi vérifier ni quoi faire quand le code de
+  connexion n'arrive pas ; il efface l'adresse d'origine sans la faire relever avant ; il ne décrit pas le retour
+  à une adresse déjà vérifiée.
+- *Non expliqué.* La première adresse de test n'a reçu ni le lien de vérification de la plateforme ni le code de
+  connexion, alors qu'un code avait été préparé pour elle et qu'aucune erreur n'est écrite au journal.
+- *Méthode.* La fiche a été remplie par l'agent sous la dictée de l'humain, et non à la main par lui. L'ancienne
+  clé du dépôt a été supprimée pendant CT-56.3 et non à la fin : la publication de CT-56.4 ne tient donc qu'à la
+  clé neuve.
+
+| ID | Étapes | Attendu | Résultat |
+|---|---|---|---|
+| CT-56.1 | Remplir la fiche d'instance du serveur de recette, puis la faire lire par l'agent dans le rôle du tiers ; la comparer au modèle (SC-06d) | La fiche donne l'adresse du site et celle de l'administration, chaque compte dont les procédures se servent et son titulaire ; elle ne porte ni valeur ni lieu de rangement | OK, écarts consignés — 2026-12-31 à 23:40 UTC : les deux adresses en entier, un titulaire pour les quatre comptes, trois réponses à la dépendance ; aucun blanc restant, aucune adresse e-mail, aucune clé, aucun code, aucun lieu de rangement ; seules les réponses la distinguent du modèle. Remplie sous la dictée de l'humain |
+| CT-56.2 | Situation 1 de « Remettre le site en ligne » : relancer la dernière construction, puis ouvrir une page publique (SC-06a) | La construction aboutit, la page publique répond, sans question à l'intégrateur | OK — 2027-01-01 : geste joué par l'humain ; constaté par l'agent sur le dépôt de la recette, une construction du commit `7dda367` démarre à 14:33:07 UTC et finit à 14:35:46 UTC, « success » (la précédente datait du 2026-12-28) ; à 14:35:47 UTC la page d'accueil répond 200, 25 684 octets, même empreinte qu'au départ. Aucune question ; l'humain a dû chercher la ligne de la construction |
+| CT-56.3 | Situation 2 : créer une clé du dépôt et la poser, dans les sessions des comptes de l'instance (SC-06a) | La clé neuve est posée en « Secret », sans question à l'intégrateur | Clé posée, attendu « sans question » non tenu — 2027-01-01 à 16:55 UTC, attesté par l'humain : clé créée, posée sur une entrée déjà de type « Secret », aucune mise en ligne à valider, chemin des menus du dépôt exact, fenêtre privée fermée. Deux questions posées à l'agent : le nom du dépôt, et lequel de deux comptes ouvrir. L'agent ne constate ni la clé ni son type |
+| CT-56.4 | Suivre `publication.md` : publier une modification visible, puis ouvrir le site public (SC-06b ; geste 4 de la situation 2) | La modification est visible sur le site public | OK — 2027-01-01 : geste joué par l'humain, abouti du premier coup ; constaté par l'agent, le dépôt de la recette porte le commit `83331bb`, « Mise en ligne », de 16:58:59 UTC, qui touche `content/pages/tarifs/presentation.md` et `content/publication.json` ; sa construction finit à 17:01:21 UTC, « success » ; la page publique des tarifs porte la phrase corrigée. L'ancienne clé étant supprimée, ce commit tient à la clé neuve |
+| CT-56.5 | Suivre `reetablissement.md` vers une adresse de test ; se connecter par elle ; essayer l'ancien code de secours ; créer un code neuf sur l'écran « Code de secours » (SC-06c) | La nouvelle adresse ouvre l'administration ; l'ancien code est refusé ; le code neuf est créé depuis l'écran | Les trois attendus tenus, attestés par l'humain, avec écarts — 2027-01-01, de 17:25 à 18:15 UTC : une première adresse de test ne reçoit rien ; les demandes suivantes, faites depuis un écran de connexion ouvert depuis plus de quinze minutes, restent sans effet (0 ligne dans `codes_connexion`, une seule ligne au journal, réponse 200) ; depuis un onglet neuf, le code arrive ; une seconde adresse de test ouvre alors l'administration, l'ancien code est refusé depuis une fenêtre privée, un code neuf est créé. Plusieurs questions posées à l'agent. L'agent ne constate rien de l'administration |
+| CT-56.6 | Revenir à l'adresse autorisée d'origine par la même procédure ; l'éditrice recrée son code de secours | L'adresse d'origine ouvre l'administration ; le geste 3 ne rend qu'elle ; un code de secours est en place | OK, attesté par l'humain — 2027-01-01 à 18:19 UTC ; geste 1 sauté, l'adresse d'origine étant déjà vérifiée ; le dossier ne décrit pas ce retour |
+| CT-56.7 | Retirer les adresses de destination de test, supprimer l'ancienne clé du dépôt, fermer les sessions | Les adresses de test ne sont plus listées ; l'ancienne clé n'existe plus ; aucune session de l'épreuve ne reste ouverte | Attesté par l'humain, non constaté par l'agent — 2027-01-01 à 18:26 UTC. Constaté par l'agent : page d'accueil et page des tarifs 200 ; son poste reste sans session sur la plateforme. La correction publiée à CT-56.4 est restée en ligne |
+| CT-56.8 | Ranger la sortie datée hors du dépôt du produit et du dépôt de la recette, après recherche de clé et d'adresse privée (SC-06e) | Sortie conservée, datée, sans clé ni adresse privée | OK — 2027-01-01 : sortie datée rangée hors de tout dépôt versionné, avec les trois lectures à froid, les copies du dossier, la fiche remplie et deux relevés de la page d'accueil ; recherche d'adresse e-mail et de clé dans la sortie sans résultat ; les lignes de journal et les captures transmises par l'humain n'y sont pas recopiées. Relecture par l'humain à faire |
+
 ## Bilan
 
 | Section | Cas | OK | KO | NA | À jouer par l'opérateur |
