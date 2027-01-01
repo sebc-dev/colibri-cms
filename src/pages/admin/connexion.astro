@@ -16,11 +16,11 @@
  *
  * Une seule route porte les deux étapes (SPEC.md § Décisions
  * d'implémentation) : le GET pose l'identifiant d'appareil (cookie
- * `identifiant-appareil`) s'il manque, jamais le POST — posé à la
- * soumission, il ne le serait que pour l'adresse autorisée et sa seule
- * présence la trahirait ; réémis à chaque affichage, deux onglets ouverts
- * s'annuleraient. Le POST distingue les deux étapes par le champ soumis
- * (contrat posé par le test du ticket 06, faute d'antériorité) : `adresse`
+ * `identifiant-appareil`) s'il manque — une valeur neuve à chaque affichage
+ * ferait s'annuler deux onglets ouverts. Une demande de code traitée le
+ * repose aussi (change 030, plus bas). Le POST distingue les deux étapes par
+ * le champ soumis (contrat posé par le test du ticket 06, faute
+ * d'antériorité) : `adresse`
  * déclenche l'écriture d'un code (FR-005) ; `code` déclenche l'ouverture
  * d'une session. L'écran affiche les deux formulaires ensemble, toujours
  * dans le même état (hors plafond et hors seuil par origine) : c'est ce qui
@@ -84,6 +84,16 @@
  * attend le plancher et l'écran n'affiche que `TEXTE_ANNONCE_SEUIL`, dans le
  * message d'état ambre. Une panne du compteur refuse de même. Le plafond
  * horaire (FR-006) ne s'évalue qu'ensuite.
+ *
+ * Change 030, ticket 01 (la demande de code repose le témoin d'appareil,
+ * issue #511) — une adresse soumise depuis une page ouverte depuis plus de
+ * quinze minutes arrive sans identifiant d'appareil. Toute soumission
+ * d'adresse traitée le pose donc dans sa réponse : une valeur neuve s'il
+ * manquait, la même valeur pour une durée entière sinon — il ne s'éteint
+ * ainsi jamais avant le code demandé. Il est posé avant toute lecture de
+ * l'adresse, connue ou non, plafond atteint ou non : sa présence ne trahit
+ * rien. Une soumission refusée en tête (seuil ou panne du compteur) et une
+ * soumission de code n'en posent aucun.
  */
 import Gabarit from '../../admin/Gabarit.astro';
 import Logo from '../../admin/Logo.astro';
@@ -112,10 +122,8 @@ await verifierSession(env.DB, Astro.request);
 const NOM_COOKIE_APPAREIL = 'identifiant-appareil';
 const estSoumission = Astro.request.method === 'POST';
 
-let identifiantAppareil = Astro.cookies.get(NOM_COOKIE_APPAREIL)?.value;
-if (!identifiantAppareil && !estSoumission) {
-  identifiantAppareil = crypto.randomUUID();
-  Astro.cookies.set(NOM_COOKIE_APPAREIL, identifiantAppareil, {
+function poserIdentifiantAppareil(identifiant: string): void {
+  Astro.cookies.set(NOM_COOKIE_APPAREIL, identifiant, {
     path: '/',
     maxAge: DUREE_DE_VIE_CODE_SECONDES,
     httpOnly: true,
@@ -123,6 +131,9 @@ if (!identifiantAppareil && !estSoumission) {
     sameSite: 'lax',
   });
 }
+
+const identifiantAppareil = Astro.cookies.get(NOM_COOKIE_APPAREIL)?.value;
+if (!identifiantAppareil && !estSoumission) poserIdentifiantAppareil(crypto.randomUUID());
 
 let plafondAtteint = false;
 let seuilAtteint = false;
@@ -169,21 +180,23 @@ if (estSoumission) {
     const debut = Date.now();
     const adresse = String(donnees.get('adresse') ?? '');
 
+    // Posé avant toute lecture de l'adresse : sa présence n'en dépend jamais (change 030).
+    const identifiantDemandeur = identifiantAppareil || crypto.randomUUID();
+    poserIdentifiantAppareil(identifiantDemandeur);
+
     let demandeExpedition: (() => Promise<void>) | null = null;
     try {
-      if (identifiantAppareil) {
-        const maintenant = Date.now();
-        const adresseEnregistree = await adresseAutoriseeEnregistree(env.DB, adresse);
-        if (adresseEnregistree !== null) {
-          const code = await ecrireCodeSiPlafondNonAtteint(env.DB, identifiantAppareil, maintenant);
-          if (code) {
-            demandeExpedition = () => demanderExpeditionDuCode(env.EXPEDITEUR_CODE_CONNEXION, adresseEnregistree, code, __ADRESSE_EXPEDITEUR__);
-          } else {
-            plafondAtteint = true;
-          }
+      const maintenant = Date.now();
+      const adresseEnregistree = await adresseAutoriseeEnregistree(env.DB, adresse);
+      if (adresseEnregistree !== null) {
+        const code = await ecrireCodeSiPlafondNonAtteint(env.DB, identifiantDemandeur, maintenant);
+        if (code) {
+          demandeExpedition = () => demanderExpeditionDuCode(env.EXPEDITEUR_CODE_CONNEXION, adresseEnregistree, code, __ADRESSE_EXPEDITEUR__);
         } else {
-          plafondAtteint = (await compterCodesDansLaFenetre(env.DB, maintenant)) >= PLAFOND_CODES_PAR_HEURE;
+          plafondAtteint = true;
         }
+      } else {
+        plafondAtteint = (await compterCodesDansLaFenetre(env.DB, maintenant)) >= PLAFOND_CODES_PAR_HEURE;
       }
     } catch {
       demandeExpedition = null;
