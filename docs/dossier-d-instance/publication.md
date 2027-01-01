@@ -3,6 +3,20 @@
 Cette procédure s'adresse à l'éditrice. Les étapes sont celles que l'écran « Aide » de l'administration affiche,
 sous le titre « Mettre votre site à jour ». On ouvre cet écran depuis « Réglages ».
 
+## Ouvrir votre administration
+
+Ouvrez l'adresse de l'administration : la fiche d'instance la donne. Saisissez l'adresse autorisée, la seule adresse
+e-mail qui ouvre l'administration, et choisissez « Recevoir un code ». Un message « Votre code de connexion » arrive
+dans cette boîte : recopiez son code dans la case « Code », puis choisissez « Se connecter ».
+
+- Le code est valable quinze minutes. Recopiez-le sur le même appareil et dans le même navigateur que ceux qui l'ont
+  demandé. Seul le dernier code demandé fonctionne.
+- Vous pouvez demander cinq codes au plus par heure. Au-delà, l'écran vous invite à patienter.
+- L'écran répond de la même façon que l'adresse soit la bonne ou non : une faute de frappe ne s'y voit pas. Si aucun
+  code n'arrive, regardez dans les indésirables, puis demandez un nouveau code en relisant l'adresse saisie.
+- Si vous n'avez plus accès à cette boîte, choisissez « Je n'ai plus accès à ma boîte e-mail » et entrez par votre
+  code de secours.
+
 ## Mettre votre site à jour
 
 1. Dans « Mes pages », ouvrez la page à corriger, faites vos corrections et enregistrez-les.

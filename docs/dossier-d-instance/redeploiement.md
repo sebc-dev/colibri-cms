@@ -13,7 +13,8 @@ Trois situations, de la plus légère à la plus lourde. Prendre la première qu
 
 1. Ouvrir une session sur le compte de la plateforme du client, puis le Worker du site, puis l'onglet de ses
    constructions.
-2. Relancer la dernière construction (« Retry build »).
+2. Relancer la dernière construction par « Retry build ». On l'atteint en ouvrant la ligne de la construction,
+   ou par le menu à trois points de cette ligne. Il est proposé aussi quand la dernière construction a réussi.
 3. Attendre qu'elle finisse, puis ouvrir une page publique du site.
 
 Ce que cela fait perdre : rien. Le contenu publié, les images, les brouillons, la liste des demandes et
@@ -37,13 +38,17 @@ fonctionner quand ce membre est retiré.
 
 1. Dans une session ouverte sur le compte du dépôt du client, créer une clé à portée fine (Settings, Developer
    settings, Fine-grained tokens) : limitée à ce seul dépôt, permission « Contents : Read and write », sans
-   expiration. Ne pas la copier dans un terminal ni dans un fichier.
+   expiration, sous un nom qui la distingue de l'ancienne. Ne pas la copier dans un terminal ni dans un fichier.
+   Le compte à ouvrir et le dépôt à choisir sont ceux des lignes « Compte du dépôt » et « Dépôt du site » de la
+   fiche d'instance.
 2. Dans une session ouverte sur le compte de la plateforme du client, en fenêtre privée, ouvrir le Worker du
    site (Settings, Variables and Secrets) et remplacer la valeur de `JETON_DEPOT`. Choisir le type « Secret » :
    le type « Text » laisse la valeur lisible par tout membre du compte.
 3. Fermer la fenêtre privée. La clé neuve, posée dans la plateforme, n'est gardée nulle part ailleurs : perdue,
    elle se remplace en rejouant cette situation.
 4. Publier une modification de l'éditrice pour constater que la publication passe.
+5. Dans le compte du dépôt, sur l'écran du point 1, supprimer l'ancienne clé si elle y figure encore : elle
+   reste valable tant qu'elle n'est pas supprimée.
 
 Ce que cela fait perdre : rien. Les brouillons, les demandes, l'adresse autorisée, le contenu publié et les
 images restent en place.

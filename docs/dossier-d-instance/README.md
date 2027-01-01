@@ -14,11 +14,11 @@ seul : aucune de ses parties ne renvoie à l'intégrateur pour un geste.
 ## Les six parties
 
 1. La présentation (ce texte).
-2. La fiche d'instance : l'adresse du site et celle de son administration, les comptes ouverts et le nom au
-   titre duquel chacun l'est, et les comptes qui dépendent de la boîte de l'adresse autorisée
-   (`fiche-d-instance.md`).
+2. La fiche d'instance : l'adresse du site et celle de son administration, le dépôt du site, les comptes ouverts,
+   leur fournisseur et le nom au titre duquel chacun l'est, et les comptes qui dépendent de la boîte de
+   l'adresse autorisée (`fiche-d-instance.md`).
 3. Redéployer le site.
-4. Publier.
+4. Publier, et d'abord se connecter à l'administration.
 5. Reconstruire le site sans le CMS.
 6. Réétablir l'accès à l'administration.
 
