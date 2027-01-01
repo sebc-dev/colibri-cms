@@ -188,8 +188,9 @@ La sortie doit lister les deux noms avec le type `secret_text`. Une liste vide v
   chaque accès marqué « à retirer », des adresses de destination de test, et par `wrangler logout`.
 
 - *Intégrateur* : remplir avec le client la fiche d'instance du modèle `docs/dossier-d-instance/` : adresse du
-  site et adresse de l'administration, comptes, noms au titre desquels ils sont ouverts, comptes qui dépendent
-  de la boîte de l'adresse autorisée. Aucune valeur n'y figure.
+  site et adresse de l'administration, dépôt du site, comptes, leur fournisseur, leur nom et le nom au titre
+  duquel ils sont ouverts, comptes qui dépendent de la boîte de l'adresse autorisée. Aucune valeur de clé, de mot
+  de passe ni de code n'y figure.
 - *Intégrateur* : remettre le dossier au client, qui le garde dans un espace à lui qu'il choisit lui-même ; cet
   espace n'est pas plus ouvert que les comptes que le dossier décrit, donc ni un dépôt (pas même celui du
   client, lisible de tout collaborateur), ni un partage public.
