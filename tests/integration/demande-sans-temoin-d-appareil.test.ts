@@ -21,6 +21,11 @@ const NOM_COOKIE_SESSION = '__Host-session';
 const ADRESSE_AUTORISEE = 'editrice@example.com';
 const ADRESSE_QUELCONQUE = 'quelquun-dautre@example.com';
 const ADRESSES = [ADRESSE_AUTORISEE, ADRESSE_QUELCONQUE];
+/** Chaque adresse, d'abord sans témoin, puis avec un témoin que la réponse ne doit pas reposer. */
+const ADRESSES_SANS_ET_AVEC_TEMOIN = ADRESSES.flatMap((adresse): [string, string | null][] => [
+  [adresse, null],
+  [adresse, 'temoin-present'],
+]);
 const CLE_LIAISON_EXPEDITION = 'EXPEDITEUR_CODE_CONNEXION';
 const ORIGINE = '203.0.113.30';
 const SEUIL = 20;
@@ -232,7 +237,35 @@ it('SC-01c — sans témoin, adresse autorisée et adresse quelconque : même co
   expect(entetesHorsValeurDuTemoin(quelconque)).toEqual(entetesHorsValeurDuTemoin(autorisee));
   expect(seulTemoinPose(quelconque).valeur).not.toBe(seulTemoinPose(autorisee).valeur);
   expect(Math.min(dureeQuelconque, dureeAutorisee)).toBeGreaterThanOrEqual(DELAI_PLANCHER_MS);
+  // L'expédition part après la réponse : l'attendre ici, sinon elle tombe dans l'espion du test suivant.
+  await vi.waitFor(() => {
+    expect(messages).toHaveLength(1);
+  });
 });
+
+it.each(['adresses_autorisees', 'codes_connexion'])(
+  'SC-01c — table %s illisible, sans témoin : un témoin est posé quand même, identiquement pour les deux adresses',
+  async (table) => {
+    const db = await preparerInstance();
+    const messages = poserExpediteurEspion();
+    await db.prepare(`alter table ${table} rename to ${table}_illisible`).run();
+
+    try {
+      const autorisee = await soumettre('adresse', ADRESSE_AUTORISEE, null);
+      const quelconque = await soumettre('adresse', ADRESSE_QUELCONQUE, null);
+
+      expect([autorisee.status, quelconque.status]).toEqual([200, 200]);
+      const corps = await autorisee.text();
+      expect(corps).toContain(MARQUEUR_ECRAN);
+      expect(await quelconque.text()).toBe(corps);
+      // `entetesHorsValeurDuTemoin` exige qu'un témoin, et un seul, soit posé.
+      expect(entetesHorsValeurDuTemoin(quelconque)).toEqual(entetesHorsValeurDuTemoin(autorisee));
+      expect(messages).toHaveLength(0);
+    } finally {
+      await db.prepare(`alter table ${table}_illisible rename to ${table}`).run();
+    }
+  },
+);
 
 it.each(ADRESSES)('SC-01d — un témoin présent est reposé à l’identique, pour une durée entière (%s)', async (adresse) => {
   await preparerInstance();
@@ -263,7 +296,7 @@ it('SC-01e — plafond atteint, sans témoin : l’annonce et le témoin paraiss
 });
 
 it(
-  'SC-01f — au-delà du seuil de l’origine, une adresse soumise sans témoin n’en reçoit aucun et aucun code n’est écrit',
+  'SC-01f — au-delà du seuil de l’origine, une adresse soumise sans ou avec témoin n’en reçoit aucun et aucun code n’est écrit',
   async () => {
     const db = await preparerInstance();
     poserExpediteurEspion();
@@ -271,8 +304,8 @@ it(
       await (await soumettre('code', `faux-${String(i)}`, null)).text();
     }
 
-    for (const adresse of ADRESSES) {
-      const reponse = await soumettre('adresse', adresse, null);
+    for (const [adresse, temoin] of ADRESSES_SANS_ET_AVEC_TEMOIN) {
+      const reponse = await soumettre('adresse', adresse, temoin);
       expect(await reponse.text()).toContain(TEXTE_ANNONCE_SEUIL);
       expect(temoinsPoses(reponse)).toEqual([]);
     }
@@ -281,7 +314,7 @@ it(
   DELAI_TEST_MS,
 );
 
-it('SC-01f — pendant une panne du comptage, une adresse soumise sans témoin n’en reçoit aucun et aucun code n’est écrit', async () => {
+it('SC-01f — pendant une panne du comptage, une adresse soumise sans ou avec témoin n’en reçoit aucun et aucun code n’est écrit', async () => {
   const db = await preparerInstance();
   poserExpediteurEspion();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -292,8 +325,8 @@ it('SC-01f — pendant une panne du comptage, une adresse soumise sans témoin n
     .run();
 
   try {
-    for (const adresse of ADRESSES) {
-      const reponse = await soumettre('adresse', adresse, null);
+    for (const [adresse, temoin] of ADRESSES_SANS_ET_AVEC_TEMOIN) {
+      const reponse = await soumettre('adresse', adresse, temoin);
       expect((await reponse.text()).replaceAll('&#39;', "'")).toContain(TEXTE_ANNONCE_PANNE);
       expect(temoinsPoses(reponse)).toEqual([]);
     }
@@ -315,4 +348,17 @@ it('SC-01g — un code valide soumis sans témoin n’ouvre aucune session, n’
   expect(code.utilise_le).toBeNull();
   expect(code.essais).toBe(0);
   expect(await lignes(db, 'sessions')).toHaveLength(0);
+});
+
+it('SC-01g — un code soumis avec un témoin, refusé puis accepté, ne fait reposer aucun témoin', async () => {
+  const db = await preparerInstance();
+  const temoin = 'appareil-demandeur';
+  await semerCode(db, CODE_VALIDE, temoin);
+
+  const refusee = await soumettre('code', 'faux', temoin);
+  const acceptee = await soumettre('code', CODE_VALIDE, temoin);
+
+  expect([refusee.status, acceptee.status]).toEqual([200, 302]);
+  expect(temoinsPoses(refusee)).toEqual([]);
+  expect(temoinsPoses(acceptee)).toEqual([]);
 });
