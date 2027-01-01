@@ -44,7 +44,8 @@ compte, où lire ce que la ligne attend, et prévoir le nom de domaine enregistr
 Elle s'adresse au client : elle MUST NOT porter d'introduction, ni de consigne de livraison ou de
 garde destinée à la personne qui la remplit. Ce qu'une autre ligne attend (un nom, « oui » ou
 « non ») MAY être dit à côté d'elle. Elle MUST NOT demander la valeur ni le lieu de rangement d'aucun
-identifiant, code de secours compris. La fiche remplie MUST NOT être versée dans un dépôt.
+identifiant, code de secours compris. L'adresse autorisée et le nom d'un compte n'en sont pas : ils
+désignent un compte, ils ne l'ouvrent pas. La fiche remplie MUST NOT être versée dans un dépôt.
 
 #### Scenario: La fiche demande chaque compte et son titulaire
 - **WHEN** on lit la fiche à remplir

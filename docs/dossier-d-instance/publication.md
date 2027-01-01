@@ -14,8 +14,10 @@ dans cette boîte : recopiez son code dans la case « Code », puis choisissez �
 - Vous pouvez demander cinq codes au plus par heure. Au-delà, l'écran vous invite à patienter.
 - L'écran répond de la même façon que l'adresse soit la bonne ou non : une faute de frappe ne s'y voit pas. Si aucun
   code n'arrive, regardez dans les indésirables, puis demandez un nouveau code en relisant l'adresse saisie.
-- Si vous n'avez plus accès à cette boîte, choisissez « Je n'ai plus accès à ma boîte e-mail » et entrez par votre
-  code de secours.
+- Si vous n'avez plus accès à cette boîte, choisissez « Je n'ai plus accès à ma boîte e-mail », entrez par votre code
+  de secours, puis remplacez votre adresse depuis l'écran « Adresse e-mail ».
+- Si vous changez d'adresse, sur l'écran « Adresse e-mail » qu'on ouvre depuis « Réglages », corrigez aussi la fiche
+  d'instance.
 
 ## Mettre votre site à jour
 

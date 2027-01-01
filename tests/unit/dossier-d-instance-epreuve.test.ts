@@ -74,7 +74,9 @@ describe('la fiche se remplit à sa seule lecture', () => {
     expect(comptes()).toHaveLength(4);
     expect(compte(PLATEFORME)['Où le lire']).toMatch(/session ouverte[^.]*affiche le nom du compte/i);
     expect(compte(DEPOT)['Où le lire']).toMatch(/session ouverte[^.]*affiche le nom d'utilisateur/i);
-    expect(compte(DOMAINE)['Où le lire']).toMatch(/facture[^.]*nomme le registraire et le titulaire/i);
+    expect(compte(DOMAINE)['Où le lire']).toMatch(
+      /facture[^.]*nomme le registraire et le titulaire[^.]*nom du compte est celui avec lequel on se connecte chez ce registraire/i,
+    );
     expect(compte(BOITE)['Où le lire']).toMatch(/nom du compte est l'adresse e-mail/i);
   });
 
@@ -141,6 +143,20 @@ describe('« Remettre le site en ligne »', () => {
     // La clé neuve porte un nom à elle : on ne supprime pas l'une pour l'autre.
     expect(aPlat(geste(poser, 1))).toMatch(/un nom qui la distingue de l'ancienne/i);
   });
+
+  it('SC-01h — en situation 3, fait supprimer les deux anciennes clés, seulement si le geste 4 les a remplacées', () => {
+    const situation3 = sousLeTitre(partie('redeploiement.md'), /^## Situation 3/);
+
+    const reprise = aPlat(geste(situation3, 4));
+    expect(reprise).toContain('JETON_DEPOT');
+    expect(reprise).toContain('JETON_ADRESSES_EMAIL');
+    expect(reprise).toMatch(/Email Routing Addresses[^.]*un nom qui la distingue de l'ancienne/i);
+    // Le geste 4 se saute quand le Worker existe encore : ses clés servent toujours, rien n'est à supprimer.
+    const fin = aPlat(geste(situation3, 6));
+    expect(fin).toMatch(/constater que la publication passe/i);
+    expect(fin).toMatch(/si le geste 4 a été joué[^.]*supprimer[^.]*les deux anciennes clés/i);
+    expect(fin).toMatch(/restent valables tant qu'elles ne sont pas supprimées/i);
+  });
 });
 
 describe("« Réétablir l'accès à l'administration »", () => {
@@ -174,6 +190,7 @@ describe("« Réétablir l'accès à l'administration »", () => {
     expect(section).toMatch(/adresses de destination[^.]*vérifiée/i);
     expect(section).toMatch(/journal du Worker/i);
     expect(section).toMatch(/avec une autre boîte/i);
+    expect(section).toMatch(/adresse à garder pour un retour[^.]*celle notée la première fois/i);
     // Les noms cités sont ceux du produit.
     const sources = Object.values(SOURCES).join('\n');
     for (const nom of ['Votre code de connexion', 'EXPEDITEUR_CODE_CONNEXION', '[connexion] envoi du code échoué']) {
@@ -187,7 +204,8 @@ describe("« Réétablir l'accès à l'administration »", () => {
     const section = aPlat(sousLeTitre(partie('reetablissement.md'), /^## Revenir à une adresse déjà vérifiée/));
 
     expect(section).toContain(`« ${TEXTE_LIEN_ADRESSE_EMAIL} »`);
-    expect(section).toMatch(/gestes 2 à 4/i);
+    expect(section).toMatch(/tant que l'éditrice entre[^.]*cette procédure ne sert pas/i);
+    expect(section).toMatch(/si elle n'entre plus[^.]*gestes 2 à 4/i);
     expect(section).toMatch(/geste 1 se saute/i);
     expect(section).toMatch(/l'éditrice en crée un nouveau/i);
   });
@@ -206,7 +224,12 @@ describe('« Publier » décrit la connexion', () => {
       expect(section).toContain(`« ${bouton} »`);
       expect(ecran).toContain(bouton);
     }
+    // Sans la boîte : le code de secours, puis l'adresse remplacée, comme le dit l'écran « Aide ».
+    const sansBoite = section.slice(section.indexOf(`« ${TEXTE_LIEN_REPRISE} »`));
     expect(section).toContain(`« ${TEXTE_LIEN_REPRISE} »`);
+    expect(sansBoite).toMatch(/code de secours[^.]*puis remplacez votre adresse/i);
+    expect(sansBoite).toContain(`depuis l'écran « ${TEXTE_LIEN_ADRESSE_EMAIL} »`);
+    expect(section).toMatch(/changez d'adresse[^.]*« Réglages »[^.]*corrigez aussi la fiche d'instance/i);
     // Les limites sont celles que le produit applique.
     expect(DUREE_DE_VIE_CODE_SECONDES).toBe(15 * 60);
     expect(section).toMatch(/valable quinze minutes/i);

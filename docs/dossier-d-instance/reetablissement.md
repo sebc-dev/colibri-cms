@@ -78,7 +78,8 @@ Vérifier, dans cet ordre, puis demander un nouveau code. Cinq codes au plus par
 - Le journal du Worker. La ligne `[connexion] envoi du code échoué` dit que la plateforme a refusé l'envoi :
   reprendre les trois points précédents.
 
-Si rien n'explique l'absence, rejouer les gestes 1 à 4 avec une autre boîte de l'éditrice.
+Si rien n'explique l'absence, rejouer les gestes 1 à 4 avec une autre boîte de l'éditrice. L'adresse à
+garder pour un retour reste celle notée la première fois.
 
 ## Revenir à une adresse déjà vérifiée
 

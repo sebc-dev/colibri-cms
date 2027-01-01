@@ -16,7 +16,7 @@ c'est le nom du compte qui dit lequel ouvrir.
 |---|---|---|---|---|
 | Compte de la plateforme | Cloudflare | | | Session ouverte, la plateforme affiche le nom du compte. |
 | Compte du dépôt | GitHub | | | Session ouverte, le menu du profil affiche le nom d'utilisateur. |
-| Nom de domaine, chez son registraire | | | | La facture du nom de domaine nomme le registraire et le titulaire. S'il est enregistré chez la plateforme, écrire « compte de la plateforme » dans les trois cases : les deux lignes désignent un seul compte. |
+| Nom de domaine, chez son registraire | | | | La facture du nom de domaine nomme le registraire et le titulaire ; le nom du compte est celui avec lequel on se connecte chez ce registraire. S'il est enregistré chez la plateforme, écrire « compte de la plateforme » dans les trois cases : les deux lignes désignent un seul compte. |
 | Boîte de l'adresse autorisée (l'adresse e-mail qui ouvre l'administration) | | | | Le nom du compte est l'adresse e-mail elle-même ; le fournisseur est celui chez qui on relève la boîte. |
 
 ## Les comptes qui dépendent de la boîte de l'adresse autorisée

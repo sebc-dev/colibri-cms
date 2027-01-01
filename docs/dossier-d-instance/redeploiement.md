@@ -81,8 +81,9 @@ sont restés en place.
    (a) `JETON_DEPOT` : refaire les points 1 à 3 de la sous-section « Poser une clé neuve » de la
    situation 2. (b) `JETON_ADRESSES_EMAIL` : dans le profil du client sur le compte de la plateforme (My
    Profile, API Tokens), créer une clé limitée à la seule permission « Email Routing Addresses : Edit » sur
-   le compte du client, ni clé globale ni modèle plus large, et ne pas la copier dans un terminal ni dans un
-   fichier. La poser sur le Worker (Settings, Variables and Secrets) en fenêtre privée, type « Secret ».
+   le compte du client, ni clé globale ni modèle plus large, sous un nom qui la distingue de l'ancienne, et ne
+   pas la copier dans un terminal ni dans un fichier. La poser sur le Worker (Settings, Variables and
+   Secrets) en fenêtre privée, type « Secret ».
    Contrôle sans valeur : `CLOUDFLARE_ACCOUNT_ID=<compte> npx wrangler secret list --name colibri-cms --format json`
    doit lister les deux noms avec le type `secret_text`. `<compte>` est la valeur `compteCloudflare` du
    fichier `instance.json`, à la racine du dépôt du client. Une liste vide veut dire que les clés ont été posées en « Text » : les
@@ -90,7 +91,10 @@ sont restés en place.
 5. Réinscrire l'adresse autorisée : `node scripts/livraison.mjs semer <dépôt> <adresse autorisée>`. La première
    connexion se fait ensuite par cette adresse.
 6. L'éditrice se connecte par l'adresse autorisée, crée un nouveau code sur l'écran « Code de secours » et le
-   range où elle l'entend. Personne d'autre ne le crée, ne le voit ni ne le transmet.
+   range où elle l'entend. Personne d'autre ne le crée, ne le voit ni ne le transmet. Publier ensuite une
+   modification pour constater que la publication passe. Si le geste 4 a été joué, supprimer alors les deux
+   anciennes clés, si elles figurent encore chez leur émetteur : elles restent valables tant qu'elles ne sont
+   pas supprimées.
 
 Ce que cela fait perdre : une base refaite perd les brouillons, la liste des demandes, l'adresse autorisée
 (réinscrite au geste 5) et le code de secours de l'éditrice : l'ancien code n'ouvre plus rien (nouveau code
