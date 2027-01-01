@@ -39,7 +39,8 @@ Aucune.
 ## Impact
 
 - **Code** : `src/pages/admin/connexion.astro`, seul.
-- **Tests** : un fichier neuf sous `tests/integration/`.
+- **Tests** : un fichier neuf sous `tests/integration/` ; trois tests existants, qui comparent les en-têtes
+  de deux appareils, passent à un seul appareil.
 - **Documents** : `docs/cahier-de-test.md`, l'attendu de CT-2.6.
 - **Base, dépendances, configuration** : aucun changement.
 - **Éditrice** : une demande faite depuis une page restée ouverte livre son code. Aucun texte ne change.
