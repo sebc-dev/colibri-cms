@@ -26,8 +26,8 @@ d'un code inconnu.
 
 ## Critères
 
-- [ ] Quand un code est soumis sans témoin d'appareil, ou avec un témoin vide, l'écran dit de demander un nouveau code, et ne dit ni de retaper ni de revenir sur un autre appareil   (SC-01a)
-- [ ] Quand un code valide demandé depuis un autre appareil, puis un code qui n'existe pas, sont soumis sans témoin, les deux réponses ont le même statut, le même corps et les mêmes champs d'en-tête   (SC-01b)
-- [ ] Quand un code inconnu est soumis avec un témoin, l'écran invite toujours à retaper, avec le même texte qu'avant   (SC-01c)
-- [ ] Quand un code valide est soumis sans témoin ou avec un témoin vide, aucune session ne s'ouvre, le code n'est pas consommé et la réponse ne pose aucun témoin   (SC-01d)
-- [ ] Le texte de ce refus ne porte aucun terme de développeur   (SC-01e)
+- [x] Quand un code est soumis sans témoin d'appareil, ou avec un témoin vide, l'écran dit de demander un nouveau code, et ne dit ni de retaper ni de revenir sur un autre appareil   (SC-01a)
+- [x] Quand un code valide demandé depuis un autre appareil, puis un code qui n'existe pas, sont soumis sans témoin, les deux réponses ont le même statut, le même corps et les mêmes champs d'en-tête   (SC-01b)
+- [x] Quand un code inconnu est soumis avec un témoin, l'écran invite toujours à retaper, avec le même texte qu'avant   (SC-01c)
+- [x] Quand un code valide est soumis sans témoin ou avec un témoin vide, aucune session ne s'ouvre, le code n'est pas consommé et la réponse ne pose aucun témoin   (SC-01d)
+- [x] Le texte de ce refus ne porte aucun terme de développeur   (SC-01e)
