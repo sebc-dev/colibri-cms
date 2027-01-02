@@ -102,6 +102,9 @@ function separerRequetes(sql: string): string[] {
  * de `medias`, une table vide que plus rien ne lit. 0009 se rejoue ensuite
  * énoncé par énoncé, échecs avalés : le renommage échoue sans effet quand
  * `medias` existe déjà, chaque `alter table` quand sa colonne est posée.
+ *
+ * Un échec n'est pas retenu : après une panne passagère de la base, l'appel
+ * suivant recommence.
  */
 export async function assurerTableMedias(db: DB): Promise<void> {
   schemaMediasAssure ??= (async () => {
@@ -112,7 +115,12 @@ export async function assurerTableMedias(db: DB): Promise<void> {
     await rejouerEnAvalantLesEchecs(db, ddlMedias);
     await rejouerEnAvalantLesEchecs(db, ddlMediasEffacees);
   })();
-  await schemaMediasAssure;
+  try {
+    await schemaMediasAssure;
+  } catch (erreur) {
+    schemaMediasAssure = null;
+    throw erreur;
+  }
 }
 
 /** Vrai si la table existe : une lecture vide y réussit, et échoue sur une table absente. */
