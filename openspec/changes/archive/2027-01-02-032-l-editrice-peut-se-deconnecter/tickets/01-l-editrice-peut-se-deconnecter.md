@@ -29,14 +29,16 @@ L'aperçu et l'écran qui remet un nouveau code de secours, hors du cadre.
 
 ## Critères
 
-- [ ] Quand l'éditrice, en session, se déconnecte, la ligne de sa session n'est plus en base et la réponse renvoie vers l'écran de connexion   (SC-01a)
-- [ ] Quand l'éditrice, en session, se déconnecte, la réponse efface le cookie de session avec les attributs de sa pose   (SC-01b)
-- [ ] Quand le cookie d'une session fermée par ce geste est rejoué, un écran gardé renvoie vers la connexion et une écriture est refusée   (SC-01c)
-- [ ] Quand deux sessions sont ouvertes et que l'une est fermée par ce geste, l'autre donne toujours accès   (SC-01d)
-- [ ] Quand le geste est envoyé sans session ou avec une session expirée, la réponse renvoie vers la connexion, sans erreur   (SC-01e)
-- [ ] Quand l'adresse du geste est demandée par GET, la session reste ouverte et le cookie n'est pas effacé   (SC-01f)
-- [ ] Quand le geste est envoyé depuis un autre site, il est refusé et la session reste ouverte   (SC-01g)
-- [ ] Quand un écran est servi dans le cadre, la barre et le tiroir portent chacun « Se déconnecter » après les rubriques, dans un formulaire POST présent sans script   (SC-01h)
-- [ ] Quand l'écran de connexion ou celui du code de secours est affiché, il ne porte pas le geste   (SC-01i)
-- [ ] Quand l'éditrice lit « Ouvrir votre administration » dans le dossier d'instance, le texte nomme le geste par son libellé   (SC-01j)
+- [x] Quand l'éditrice, en session, se déconnecte, la ligne de sa session n'est plus en base et la réponse renvoie vers l'écran de connexion   (SC-01a)
+- [x] Quand l'éditrice, en session, se déconnecte, la réponse efface le cookie de session avec les attributs de sa pose   (SC-01b)
+- [x] Quand le cookie d'une session fermée par ce geste est rejoué, un écran gardé renvoie vers la connexion et une écriture est refusée   (SC-01c)
+- [x] Quand deux sessions sont ouvertes et que l'une est fermée par ce geste, l'autre donne toujours accès   (SC-01d)
+- [x] Quand le geste est envoyé sans session ou avec une session expirée, la réponse renvoie vers la connexion, sans erreur   (SC-01e)
+- [x] Quand l'adresse du geste est demandée par GET, la session reste ouverte et le cookie n'est pas effacé   (SC-01f)
+- [x] Quand le geste est envoyé depuis un autre site, il est refusé et la session reste ouverte   (SC-01g)
+- [x] Quand un écran est servi dans le cadre, la barre et le tiroir portent chacun « Se déconnecter » après les rubriques, dans un formulaire POST présent sans script   (SC-01h)
+- [x] Quand l'écran de connexion ou celui du code de secours est affiché, il ne porte pas le geste   (SC-01i)
+- [x] Quand l'éditrice lit « Ouvrir votre administration » dans le dossier d'instance, le texte nomme le geste par son libellé   (SC-01j)
 - [ ] Quand le tiroir est ouvert à 360 px, le geste est visible sous les rubriques et mesure au moins 44 px de haut ; barre repliée, son icône reste et son libellé paraît au survol et au clavier   (SC-01k)
+
+SC-01k reste à constater à l'œil sur le serveur de recette : `docs/cahier-de-test.md`, § 57.
