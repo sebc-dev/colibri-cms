@@ -2,7 +2,7 @@
 
 **Bloqué par :** —
 **Vérif :** tdd
-**Fichiers :** `src/admin/textes.ts`, `src/pages/admin/connexion.astro`, `tests/integration/refus-de-code-sans-temoin.test.ts`
+**Fichiers :** `src/admin/textes.ts`, `src/pages/admin/connexion.astro`, `tests/integration/refus-de-code-sans-temoin.test.ts`, `docs/cahier-de-test.md`
 
 ## Ce que ça livre
 

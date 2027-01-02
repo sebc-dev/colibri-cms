@@ -34,5 +34,6 @@ Aucune.
 
 - **Code** : `src/admin/textes.ts` (la table des refus de connexion) et `src/pages/admin/connexion.astro`.
 - **Tests** : un fichier neuf sous `tests/integration/` ; aucun test existant retouché.
-- **Documents, base, dépendances, configuration** : aucun changement.
+- **Documents** : `docs/cahier-de-test.md`, le cas CT-3.16.
+- **Base, dépendances, configuration** : aucun changement.
 - **Éditrice** : elle lit le geste qui la débloque.

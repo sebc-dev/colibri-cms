@@ -2,10 +2,11 @@
  * Le texte de chaque geste de reprise après un refus de code — ticket 07
  * (specs/001-connexion-par-code/07-refus-de-code.md).
  *
- * Cinq causes de refus (`RaisonRefus`, `core/auth/verdict.ts`), trois
- * gestes : retaper, demander un nouveau code, revenir sur l'appareil
- * demandeur. Chaque cause appelle le geste qui la débloque réellement (SPEC.md
- * § Ce que ça livre) — jamais un texte générique qui les confondrait.
+ * Six causes de refus (`RaisonRefus`, `core/auth/verdict.ts`), plus
+ * `sans-appareil`, propre à l'écran de connexion ; trois gestes : retaper,
+ * demander un nouveau code, revenir sur l'appareil demandeur. Chaque cause
+ * appelle le geste qui la débloque réellement (SPEC.md § Ce que ça livre) —
+ * jamais un texte générique qui les confondrait.
  *
  * Aucun terme de développeur n'y paraît (c7) : l'éditrice n'a aucune notion
  * technique (CLAUDE.md, FR-117).
