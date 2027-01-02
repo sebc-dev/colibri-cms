@@ -42,7 +42,7 @@ const ADRESSES: Readonly<Record<string, string>> = {
 /** Les écrans que les sources gardent : sans session, ils renvoient vers la connexion. */
 function ecransGardes(): string[] {
   return Object.entries(SOURCES)
-    .filter(([, source]) => /if \(!session\)/.test(source))
+    .filter(([, source]) => source.includes('if (!session)'))
     .map(([chemin]) => chemin.replace('/src/pages/admin/', '').replace(/\.astro$/, ''))
     .filter((ecran) => ecran !== 'index');
 }
