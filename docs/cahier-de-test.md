@@ -1233,7 +1233,8 @@ l'humain. Aucune clé, aucun code et aucune adresse privée n'est passé dans la
 
 ## 57. Se déconnecter — change 032 · ticket 01
 
-Prouve SC-01k, que les tests du serveur ne voient pas : la place et la taille du geste se jugent au navigateur.
+Prouve ce que les tests du serveur ne voient pas : la place et la taille du geste (SC-01k), et l'effet de
+« Précédent » après la déconnexion (SC-01l).
 Session ouverte par un code, écran « Mes pages ».
 
 Statut : **à jouer** sur le serveur de recette. Un premier regard en local, le 2027-01-02, pendant le développement
@@ -1243,7 +1244,7 @@ Statut : **à jouer** sur le serveur de recette. Un premier regard en local, le 
 |---|---|---|---|
 | CT-57.1 | À 1280 px, lire la barre latérale ; la replier, puis survoler la dernière icône et l'atteindre au clavier (SC-01k) | « Se déconnecter » suit « Demandes », sous un filet, dans l'apparence d'une rubrique inactive ; barre repliée, l'icône reste et le libellé paraît à sa droite, au survol comme au clavier | À jouer |
 | CT-57.2 | À 360 px, ouvrir le menu ; mesurer le geste et relever `document.documentElement.scrollWidth` (SC-01k) | « Se déconnecter » est visible sous les rubriques, mesure au moins 44 px de haut, et rien ne déborde (`scrollWidth` ≤ 360) | À jouer |
-| CT-57.3 | Actionner « Se déconnecter », puis « Précédent » dans le navigateur et actionner une rubrique | L'écran de connexion s'affiche ; l'écran remontré par « Précédent » ne mène plus qu'à l'écran de connexion ; aucun message à la console | À jouer |
+| CT-57.3 | Ouvrir « Demandes », actionner « Se déconnecter », puis « Précédent » dans le navigateur, sur ordinateur et sur téléphone (SC-01l) | L'écran de connexion s'affiche, et s'affiche encore après « Précédent » : aucune demande n'est remontrée, même un instant ; aucun message à la console | À jouer |
 
 ## Bilan
 

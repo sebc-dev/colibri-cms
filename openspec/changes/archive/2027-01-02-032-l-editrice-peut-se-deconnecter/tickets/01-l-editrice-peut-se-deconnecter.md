@@ -2,7 +2,7 @@
 
 **Bloqué par :** —
 **Vérif :** tdd
-**Fichiers :** `src/pages/admin/deconnexion.ts`, `src/platform/session/index.ts`, `src/admin/BoutonDeconnexion.astro`, `src/admin/classes-menu.ts`, `src/admin/MenuRubriques.astro`, `src/admin/GabaritCadre.astro`, `src/admin/textes.ts`, `src/core/auth/regles.ts`, `tests/integration/se-deconnecter.test.ts`, `tests/unit/dossier-d-instance-publication.test.ts`, `docs/dossier-d-instance/publication.md`, `docs/cahier-de-test.md`
+**Fichiers :** `src/pages/admin/deconnexion.astro`, `src/platform/session/index.ts`, `src/platform/entetes/middleware.ts`, `src/admin/BoutonDeconnexion.astro`, `src/admin/classes-menu.ts`, `src/admin/MenuRubriques.astro`, `src/admin/GabaritCadre.astro`, `src/admin/textes.ts`, `src/core/auth/regles.ts`, `tests/integration/se-deconnecter.test.ts`, `tests/integration/ecrans-gardes-sans-cache.test.ts`, `tests/integration/session-apres-panne.test.ts`, `tests/unit/dossier-d-instance-publication.test.ts`, `docs/dossier-d-instance/publication.md`, `docs/cahier-de-test.md`
 
 ## Ce que ça livre
 
@@ -17,10 +17,12 @@ ferme que la session de ce navigateur.
 
 **Ce que ce ticket livre :**
 
-- Une route `/admin/deconnexion`, en POST seul : elle supprime la ligne de session du jeton présenté,
+- Une route `/admin/deconnexion`, où seul un POST agit : elle supprime la ligne de session du jeton présenté,
   efface le cookie et renvoie vers `/admin/connexion`.
 - L'effacement du cookie, dérivé de sa pose dans l'adaptateur de session (`I13`).
 - Le geste « Se déconnecter » dans le cadre, après les rubriques, dans la barre et dans le tiroir.
+- `Cache-Control: no-store` sur tout écran de l'administration, posé par le middleware.
+- Un écran qui dit l'échec et offre de recommencer, quand la base ne permet pas de fermer la session.
 - Une phrase dans la partie « Publier » du dossier d'instance.
 - Une section de recette pour le constat visuel.
 
@@ -40,5 +42,10 @@ L'aperçu et l'écran qui remet un nouveau code de secours, hors du cadre.
 - [x] Quand l'écran de connexion ou celui du code de secours est affiché, il ne porte pas le geste   (SC-01i)
 - [x] Quand l'éditrice lit « Ouvrir votre administration » dans le dossier d'instance, le texte nomme le geste par son libellé   (SC-01j)
 - [ ] Quand le tiroir est ouvert à 360 px, le geste est visible sous les rubriques et mesure au moins 44 px de haut ; barre repliée, son icône reste et son libellé paraît au survol et au clavier   (SC-01k)
+- [x] Quand un écran gardé est servi, sa réponse interdit au navigateur de le conserver, pour chaque écran gardé des sources ; les octets d'une image gardent leur politique de cache   (SC-01l)
+- [x] Quand la base est injoignable au premier accès puis répond de nouveau, la session se lit et se ferme   (SC-01m)
+- [x] Quand la base ne permet pas de fermer la session, un écran le dit et offre de recommencer, le cookie n'est pas effacé, et le geste refait aboutit   (SC-01n)
+
+SC-01l à SC-01n ont été ajoutés à la relecture de la PR.
 
 SC-01k reste à constater à l'œil sur le serveur de recette : `docs/cahier-de-test.md`, § 57.

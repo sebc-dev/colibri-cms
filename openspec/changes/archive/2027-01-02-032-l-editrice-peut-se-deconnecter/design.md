@@ -25,8 +25,8 @@ Voir `proposal.md` — Why pour la motivation. Constats relevés sur `main` (`0b
 
 ## Decisions
 
-**D1 — Un formulaire `method="post"` rendu par le serveur, vers `/admin/deconnexion`.** La route n'exporte
-que `POST` : un GET n'y ferme rien. Une demande forgée depuis un autre site est refusée par le contrôle
+**D1 — Un formulaire `method="post"` rendu par le serveur, vers `/admin/deconnexion`.** Seul un POST
+ferme la session : un GET ramène à l'accueil et n'écrit rien. Une demande forgée depuis un autre site est refusée par le contrôle
 d'origine d'Astro, et le cookie `SameSite=Strict` ne l'accompagnerait pas (ADR-0011).
 
 *Alternative écartée — un lien.* Un GET changerait l'état ; un préchargement fermerait la session.
@@ -44,9 +44,12 @@ ou après session : un renvoi 303 vers `/admin/connexion`, cookie effacé. La ro
 `I13` tient : un seul lieu compose cet en-tête. Un cookie `__Host-` dont l'effacement n'a ni `Secure` ni
 `Path=/` est ignoré par le navigateur.
 
-**D4 — Le cookie n'est effacé qu'après la suppression de la ligne.** Si la base échoue, la réponse est une
-erreur et le cookie reste : l'éditrice voit que le geste n'a pas abouti et peut le refaire. Effacer le
-cookie seul montrerait l'écran de connexion alors que la session vivrait encore.
+**D4 — Le cookie n'est effacé qu'après la suppression de la ligne.** Si la base échoue, le cookie reste et la
+réponse est un écran (503) qui dit que la déconnexion n'a pas pu se faire et offre de recommencer. Cet écran
+ne lit pas la base. Effacer le cookie seul montrerait l'écran de connexion alors que la session vivrait
+encore. L'adaptateur de session ne retient pas l'échec de la préparation de sa table, comme
+`src/platform/auth/code-de-secours.ts` : sinon, une panne passagère au premier accès ferait échouer tous les
+appels suivants du même processus.
 
 **D5 — Le geste est posé hors du menu, après lui.** Dans la barre, il suit le menu et le bouton de repli,
 hors du repère « Menu de l'administration », qui ne porte que la navigation. Dans le tiroir, il suit les
@@ -62,8 +65,19 @@ long, le geste serait hors de vue.
 **D6 — Les classes communes aux rubriques et au geste sortent dans `src/admin/classes-menu.ts`.** Elles
 portent l'infobulle du rail ; les recopier les ferait diverger.
 
+**D7 — Tout écran de l'administration répond en `Cache-Control: no-store`, posé par le middleware.** Le
+middleware de l'ADR-0008 voit déjà toute réponse sous `/admin` ; il l'ajoute aux réponses HTML. Un écran neuf
+ne peut pas l'oublier. Les octets d'une image et les réponses JSON gardent la politique de leur route. `I11`
+réserve à ce fichier quatre en-têtes nommés, dont `Cache-Control` n'est pas : les écrans qui le posaient déjà
+n'ont pas à changer.
+
+*Alternative écartée — le gabarit du cadre.* Il ne couvre ni l'aperçu, ni l'écran du nouveau code de secours.
+
+*Alternative écartée — chaque page gardée.* C'est l'oubli déjà constaté sur les écrans des demandes.
+
 **Conformité.** ADR-0001 : il exclut de constater ou de fermer une session ouverte ailleurs, pas de fermer la
-sienne. ADR-0006, `I4` : aucune directive `client:*`. ADR-0007, `I6` : garde importé. ADR-0011, `I13` :
+sienne. ADR-0006, `I4` : aucune directive `client:*`. ADR-0007, `I6` : garde importé.
+ADR-0004, ADR-0008, `I11` : en-têtes de l'administration posés par le middleware. ADR-0011, `I13` :
 ci-dessus. ADR-0015, `I14` : aucune couleur littérale. Aucune décision structurante : pas d'ADR proposé.
 
 ## Architecture
@@ -75,8 +89,10 @@ ci-dessus. ADR-0015, `I14` : aucune couleur littérale. Aucune décision structu
 
 ## Risks / Trade-offs
 
-- [Le bouton « Précédent » peut remontrer un écran gardé en mémoire dans le navigateur] → tout geste qui
-  atteint le serveur est renvoyé vers la connexion. Comportement existant à l'expiration d'une session.
+- [Un écran gardé déjà affiché dans un autre onglet y reste lisible] → tout geste qui atteint le serveur est
+  renvoyé vers la connexion. Comportement existant à l'expiration d'une session.
+- [`no-store` fait redemander l'écran à chaque « Précédent »] → quelques lectures de base de plus, pour une
+  seule utilisatrice ; « Publier » et « Adresse e-mail » le faisaient déjà.
 - [Une saisie non enregistrée est perdue] → comme en changeant de rubrique.
 
 ## Migration Plan

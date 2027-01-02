@@ -16,6 +16,9 @@ l'offrir a été prise par l'humain.
 - **Il ferme la session de ce navigateur**, pour de bon : la session cesse d'exister, l'ancien témoin de
   session ne rouvre rien, et l'écran de connexion s'affiche.
 - **Les autres sessions restent ouvertes.**
+- **Aucun écran gardé n'est conservé par le navigateur** : après la déconnexion, « Précédent » mène à l'écran
+  de connexion, pas aux coordonnées des visiteurs.
+- **Un échec se dit** : si la session n'a pas pu être fermée, un écran simple le dit et offre de recommencer.
 - **Le dossier d'instance** dit en une phrase comment se déconnecter.
 
 Hors périmètre : constater ou fermer une session ouverte ailleurs, que l'ADR-0001 exclut ; les durées de
@@ -35,10 +38,10 @@ Aucune.
 
 ## Impact
 
-- **Code** : une route neuve, `src/pages/admin/deconnexion.ts` ; l'adaptateur de session
-  `src/platform/session/index.ts` ; le cadre `src/admin/GabaritCadre.astro` et un composant neuf ;
+- **Code** : une route neuve, `src/pages/admin/deconnexion.astro` ; l'adaptateur de session
+  `src/platform/session/index.ts` ; le middleware des en-têtes `src/platform/entetes/middleware.ts` ; le cadre `src/admin/GabaritCadre.astro` et un composant neuf ;
   `src/admin/textes.ts`.
-- **Tests** : un fichier neuf sous `tests/integration/` ; un cas ajouté au test de la partie « Publier » du
+- **Tests** : trois fichiers neufs sous `tests/integration/` ; un cas ajouté au test de la partie « Publier » du
   dossier.
 - **Documents** : `docs/dossier-d-instance/publication.md` ; `docs/cahier-de-test.md`, une section neuve.
 - **Base, dépendances, configuration** : aucun changement.

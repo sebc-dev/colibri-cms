@@ -10,6 +10,10 @@ session ouverte, le geste mène de même à l'écran de connexion, sans erreur. 
 l'administration ferme une session : ni l'ouverture de son adresse, ni une demande venue d'un autre site NE
 DOIT le faire. Les écrans servis sans session n'offrent pas le geste.
 
+Aucun écran gardé NE DOIT être conservé par le navigateur : après la déconnexion, le retour en arrière n'en
+remontre aucun. Si la session ne peut pas être fermée, l'administration SHALL le dire en une phrase simple et
+offrir de recommencer ; le témoin de session n'est alors pas effacé.
+
 #### Scenario: Se déconnecter ferme la session et mène à la connexion
 - **WHEN** l'éditrice, en session, actionne « Se déconnecter »
 - **THEN** sa session n'existe plus sur le serveur
@@ -22,6 +26,20 @@ DOIT le faire. Les écrans servis sans session n'offrent pas le geste.
 #### Scenario: L'ancien témoin de session ne rouvre rien
 - **WHEN** le témoin d'une session fermée par ce geste est présenté de nouveau
 - **THEN** un écran gardé renvoie vers l'écran de connexion, et une écriture est refusée
+
+#### Scenario: Après déconnexion, un écran gardé n'est pas resservi depuis le cache
+- **WHEN** l'éditrice se déconnecte, puis revient en arrière dans son navigateur
+- **THEN** l'écran gardé est redemandé au serveur, qui renvoie vers l'écran de connexion
+- **AND** la réponse de tout écran gardé interdit au navigateur de la conserver
+
+#### Scenario: Une déconnexion qui échoue se dit et se recommence
+- **WHEN** l'éditrice actionne « Se déconnecter » et que la base ne permet pas de fermer la session
+- **THEN** un écran dit, sans terme de développeur, que la déconnexion n'a pas pu se faire, et offre de recommencer
+- **AND** le témoin de session n'est pas effacé
+
+#### Scenario: Une panne passagère ne condamne pas le geste
+- **WHEN** la base est injoignable au premier accès, puis répond de nouveau
+- **THEN** le geste refait ferme la session
 
 #### Scenario: Les autres sessions restent ouvertes
 - **WHEN** deux sessions sont ouvertes et l'éditrice se déconnecte de l'une
