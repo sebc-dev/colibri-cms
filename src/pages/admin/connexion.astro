@@ -94,6 +94,12 @@
  * l'adresse est autorisée, plafond atteint ou non : sa présence ne trahit
  * rien. Une soumission refusée en tête (seuil ou panne du compteur) et une
  * soumission de code n'en posent aucun.
+ *
+ * Change 033, ticket 01 (issue #518) — un code soumis sans identifiant
+ * d'appareil, ou avec un identifiant vide, n'est pas cherché : son refus
+ * (`sans-appareil`) dit de demander un nouveau code, car retaper ne peut pas
+ * aboutir. Il ne dépend que de ce que le navigateur a envoyé, jamais du code
+ * ni de l'adresse : il ne révèle rien.
  */
 import Gabarit from '../../admin/Gabarit.astro';
 import Logo from '../../admin/Logo.astro';
@@ -106,7 +112,6 @@ import { verifierSession, enteteCookieSession } from '../../platform/session/ind
 import { env } from 'cloudflare:workers';
 import { DUREE_DE_VIE_CODE_SECONDES } from '../../core/auth/code.ts';
 import { DELAI_PLANCHER_MS, PLAFOND_CODES_PAR_HEURE, attendre } from '../../core/auth/regles.ts';
-import type { RaisonRefus } from '../../core/auth/verdict.ts';
 import {
   adresseAutoriseeEnregistree,
   ecrireCodeSiPlafondNonAtteint,
@@ -115,7 +120,7 @@ import {
 } from '../../platform/auth/magasin.ts';
 import { demanderExpeditionDuCode } from '../../platform/email/index.ts';
 import { compterEtJuger } from '../../platform/frequence/index.ts';
-import { TEXTE_ANNONCE_PORTEE_CODE, TEXTE_ANNONCE_PANNE, TEXTE_ANNONCE_SEUIL, texteDuRefus, TEXTE_LIEN_REPRISE } from '../../admin/textes.ts';
+import { TEXTE_ANNONCE_PORTEE_CODE, TEXTE_ANNONCE_PANNE, TEXTE_ANNONCE_SEUIL, texteDuRefus, TEXTE_LIEN_REPRISE, type RaisonRefusAffichee } from '../../admin/textes.ts';
 
 await verifierSession(env.DB, Astro.request);
 
@@ -138,7 +143,7 @@ if (!identifiantAppareil && !estSoumission) poserIdentifiantAppareil(crypto.rand
 let plafondAtteint = false;
 let seuilAtteint = false;
 let compteurIndisponible = false;
-let raisonRefusCode: RaisonRefus | null = null;
+let raisonRefusCode: RaisonRefusAffichee | null = null;
 
 if (estSoumission) {
   const debutSoumission = Date.now();
@@ -174,7 +179,7 @@ if (estSoumission) {
       // de saisie du code se réaffiche avec le geste à reprendre.
       raisonRefusCode = resultat.raison;
     } else {
-      raisonRefusCode = 'introuvable';
+      raisonRefusCode = 'sans-appareil';
     }
   } else {
     const debut = Date.now();

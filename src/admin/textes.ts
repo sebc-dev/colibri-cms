@@ -2,10 +2,11 @@
  * Le texte de chaque geste de reprise après un refus de code — ticket 07
  * (specs/001-connexion-par-code/07-refus-de-code.md).
  *
- * Cinq causes de refus (`RaisonRefus`, `core/auth/verdict.ts`), trois
- * gestes : retaper, demander un nouveau code, revenir sur l'appareil
- * demandeur. Chaque cause appelle le geste qui la débloque réellement (SPEC.md
- * § Ce que ça livre) — jamais un texte générique qui les confondrait.
+ * Six causes de refus (`RaisonRefus`, `core/auth/verdict.ts`), plus
+ * `sans-appareil`, propre à l'écran de connexion ; trois gestes : retaper,
+ * demander un nouveau code, revenir sur l'appareil demandeur. Chaque cause
+ * appelle le geste qui la débloque réellement (SPEC.md § Ce que ça livre) —
+ * jamais un texte générique qui les confondrait.
  *
  * Aucun terme de développeur n'y paraît (c7) : l'éditrice n'a aucune notion
  * technique (CLAUDE.md, FR-117).
@@ -23,7 +24,15 @@ export const TEXTE_ANNONCE_PORTEE_CODE =
   "Vous avez déjà reçu un code sur cet appareil ? Seul le dernier code demandé " +
   "depuis cet appareil permet d'entrer ; il reste valable quinze minutes, recopiez-le ci-dessous.";
 
-const TEXTES_REFUS: Readonly<Record<RaisonRefus, string>> = {
+/**
+ * Ce que l'écran de connexion peut refuser : les verdicts du noyau, et
+ * `sans-appareil` (change 033) — le navigateur n'a envoyé aucun identifiant
+ * d'appareil, le code n'a donc pas été cherché. Son texte n'affirme rien du
+ * code : ni qu'il a expiré, ni qu'il est faux.
+ */
+export type RaisonRefusAffichee = RaisonRefus | 'sans-appareil';
+
+const TEXTES_REFUS: Readonly<Record<RaisonRefusAffichee, string>> = {
   introuvable: "Ce code n'est pas reconnu. Vérifiez-le et retapez-le.",
   brule: 'Trop de tentatives avec ce code : demandez un nouveau code.',
   'deja-utilise': 'Ce code a déjà servi : demandez un nouveau code.',
@@ -31,10 +40,11 @@ const TEXTES_REFUS: Readonly<Record<RaisonRefus, string>> = {
   expire: 'Ce code a expiré : demandez un nouveau code.',
   'mauvais-appareil':
     "Ce code a été demandé depuis un autre appareil : revenez sur l'appareil où vous l'avez demandé pour vous connecter.",
+  'sans-appareil': 'Ce code ne peut pas être reconnu sur cet appareil : demandez un nouveau code.',
 };
 
 /** Le texte du geste à reprendre pour une raison de refus donnée (ticket 07). */
-export function texteDuRefus(raison: RaisonRefus): string {
+export function texteDuRefus(raison: RaisonRefusAffichee): string {
   return TEXTES_REFUS[raison];
 }
 
