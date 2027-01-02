@@ -1,0 +1,32 @@
+---
+/**
+ * Le geste « Se déconnecter » (change 032, ticket 01), rendu deux fois par `GabaritCadre.astro` :
+ * dans la barre latérale et dans le tiroir, après les rubriques et hors du menu.
+ *
+ * Un formulaire POST sans script : un lien changerait l'état en GET. Il a l'apparence d'une rubrique
+ * inactive ; barre repliée, son libellé devient la même infobulle.
+ */
+import LogOut from '@lucide/svelte/icons/log-out';
+import { CLASSES_ENTREE_INACTIVE, CLASSES_ENTREE_MENU, CLASSES_LIBELLE_MENU } from './classes-menu.ts';
+import { TEXTE_BOUTON_SE_DECONNECTER } from './textes.ts';
+
+interface Props {
+  class?: string;
+}
+
+const { class: classe } = Astro.props;
+---
+
+<form method="post" action="/admin/deconnexion" class:list={['border-t border-border pt-3', classe]}>
+  <button
+    type="submit"
+    class:list={[
+      CLASSES_ENTREE_MENU,
+      CLASSES_ENTREE_INACTIVE,
+      'w-full cursor-pointer hover:bg-muted hover:text-foreground',
+    ]}
+  >
+    <LogOut class="size-4 shrink-0" aria-hidden="true" />
+    <span class={CLASSES_LIBELLE_MENU}>{TEXTE_BOUTON_SE_DECONNECTER}</span>
+  </button>
+</form>

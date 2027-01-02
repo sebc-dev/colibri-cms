@@ -58,6 +58,14 @@ export function enteteCookieSession(jeton: string): string {
   return `${NOM_COOKIE_SESSION}=${jeton}; Path=/; HttpOnly; Secure; SameSite=Strict`;
 }
 
+/**
+ * Compose l'en-tête `Set-Cookie` qui efface la session du navigateur (change 032). Il dérive de la
+ * pose : sans `Secure` ni `Path=/`, un navigateur ignore l'effacement d'un cookie `__Host-`.
+ */
+export function enteteCookieSessionEffacee(): string {
+  return `${enteteCookieSession('')}; Max-Age=0`;
+}
+
 /** Le sous-ensemble de D1 dont ce garde a besoin (duck-typé, cf. D1Database). */
 export interface DB {
   prepare(query: string): {
@@ -78,6 +86,9 @@ let schemaSessionsAssure: Promise<void> | null = null;
  * (couture de test du ticket 06). Ajoute ensuite `dernier_usage_le`
  * (ticket 08) si la colonne n'existe pas déjà — `alter table` échoue sans
  * effet observable sur une D1 qui la porte déjà, l'échec est donc avalé.
+ *
+ * Un échec n'est pas retenu (change 032) : après une panne passagère de la
+ * base, l'appel suivant recommence.
  */
 async function assurerTableSessions(db: DB): Promise<void> {
   schemaSessionsAssure ??= (async () => {
@@ -93,7 +104,12 @@ async function assurerTableSessions(db: DB): Promise<void> {
       // déjà ajoutée : sans effet.
     }
   })();
-  await schemaSessionsAssure;
+  try {
+    await schemaSessionsAssure;
+  } catch (erreur) {
+    schemaSessionsAssure = null;
+    throw erreur;
+  }
 }
 
 function lireCookie(request: Request, nom: string): string | null {
@@ -152,4 +168,17 @@ export async function verifierSession(db: DB, request: Request): Promise<Session
   }
 
   return { id: jeton };
+}
+
+/**
+ * Ferme la session dont la requête porte le jeton, et elle seule (change 032) : la ligne supprimée,
+ * le cookie rejoué ne vaut plus rien. L'âge de la session n'est pas jugé ; sans cookie, ou sans ligne
+ * à ce jeton, rien ne se passe.
+ */
+export async function fermerSession(db: DB, request: Request): Promise<void> {
+  const jeton = lireCookie(request, NOM_COOKIE_SESSION);
+  if (!jeton) return;
+
+  await assurerTableSessions(db);
+  await db.prepare(`delete from ${TABLE_SESSIONS} where id = ?1`).bind(jeton).run();
 }

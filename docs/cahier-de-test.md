@@ -1231,6 +1231,21 @@ l'humain. Aucune clé, aucun code et aucune adresse privée n'est passé dans la
 | CT-56.7 | Retirer les adresses de destination de test, supprimer l'ancienne clé du dépôt, fermer les sessions | Les adresses de test ne sont plus listées ; l'ancienne clé n'existe plus ; aucune session de l'épreuve ne reste ouverte | Attesté par l'humain, non constaté par l'agent — 2027-01-01 à 18:26 UTC. Constaté par l'agent : page d'accueil et page des tarifs 200 ; son poste reste sans session sur la plateforme. La correction publiée à CT-56.4 est restée en ligne |
 | CT-56.8 | Ranger la sortie datée hors du dépôt du produit et du dépôt de la recette, après recherche de clé et d'adresse privée (SC-06e) | Sortie conservée, datée, sans clé ni adresse privée | OK — 2027-01-01 : sortie datée rangée hors de tout dépôt versionné, avec les trois lectures à froid, les copies du dossier, la fiche remplie et deux relevés de la page d'accueil ; recherche d'adresse e-mail et de clé dans la sortie sans résultat ; les lignes de journal et les captures transmises par l'humain n'y sont pas recopiées. Relecture par l'humain à faire |
 
+## 57. Se déconnecter — change 032 · ticket 01
+
+Prouve ce que les tests du serveur ne voient pas : la place et la taille du geste (SC-01k), et l'effet de
+« Précédent » après la déconnexion (SC-01l).
+Session ouverte par un code, écran « Mes pages ».
+
+Statut : **à jouer** sur le serveur de recette. Un premier regard en local, le 2027-01-02, pendant le développement
+(Chromium piloté, `wrangler dev`, session semée en base), n'a rien relevé ; il ne vaut pas recette.
+
+| ID | Étapes | Attendu | Résultat |
+|---|---|---|---|
+| CT-57.1 | À 1280 px, lire la barre latérale ; la replier, puis survoler la dernière icône et l'atteindre au clavier (SC-01k) | « Se déconnecter » suit « Demandes », sous un filet, dans l'apparence d'une rubrique inactive ; barre repliée, l'icône reste et le libellé paraît à sa droite, au survol comme au clavier | À jouer |
+| CT-57.2 | À 360 px, ouvrir le menu ; mesurer le geste et relever `document.documentElement.scrollWidth` (SC-01k) | « Se déconnecter » est visible sous les rubriques, mesure au moins 44 px de haut, et rien ne déborde (`scrollWidth` ≤ 360) | À jouer |
+| CT-57.3 | Ouvrir « Demandes », actionner « Se déconnecter », puis « Précédent » dans le navigateur, sur ordinateur et sur téléphone (SC-01l) | L'écran de connexion s'affiche, et s'affiche encore après « Précédent » : aucune demande n'est remontrée, même un instant ; aucun message à la console | À jouer |
+
 ## Bilan
 
 | Section | Cas | OK | KO | NA | À jouer par l'opérateur |

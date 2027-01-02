@@ -535,3 +535,9 @@ export function texteAncienneAdressePrevenue(ancienne: string): string {
 // Écran « Adresse e-mail » — les refus du code (change 017, ticket 05) : quel geste reprendre.
 export const TEXTE_CODE_A_RETAPER = 'Ce code ne correspond pas. Vérifiez chaque signe, puis réessayez.';
 export const TEXTE_CODE_A_REDEMANDER = 'Ce code ne peut plus servir. Demandez-en un nouveau.';
+
+/** Le geste du cadre qui ferme la session de ce navigateur (change 032, ticket 01). */
+export const TEXTE_BOUTON_SE_DECONNECTER = 'Se déconnecter';
+export const TEXTE_DECONNEXION_ECHEC =
+  "La déconnexion n'a pas pu se faire : votre administration est encore ouverte sur cet appareil. " +
+  'Réessayez dans quelques instants.';
