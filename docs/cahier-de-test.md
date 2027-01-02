@@ -1252,7 +1252,7 @@ Statut : **à jouer** sur le serveur de recette. Un premier regard en local, le 
 |---|---|---|---|---|---|
 | 1 Porte et sécurité | 8 | 8 | 0 | 0 | 0 |
 | 2 Demander un code | 11 | 11 | 0 | 0 | 0 |
-| 3 Recopier le code, session | 15 | 15 | 0 | 0 | 0 |
+| 3 Recopier le code, session | 16 | 15 | 0 | 0 | 1 |
 | 4 Cadre | 9 | 9 | 0 | 0 | 0 |
 | 5 Liste des pages | 4 | 4 | 0 | 0 | 0 |
 | 6 Éditeur | 7 | 7 | 0 | 0 | 0 |
@@ -1299,7 +1299,15 @@ Statut : **à jouer** sur le serveur de recette. Un premier regard en local, le 
 | 47 Code après confirmation | 3 | 3 | 0 | 0 | 0 |
 | 48 Confirmation de moins d'une minute | 2 | 2 | 0 | 0 | 0 |
 | 49 Adresse longue sur téléphone | 1 | 1 | 0 | 0 | 0 |
-| **Total du 2026-11-12** | **280** | **275** | **3** | **2** | **0** |
+| 50 Correctifs de la recette globale (CT-50.4, CT-50.5 et CT-50.6, non joués sur la recette, sont hors colonnes) | 9 | 6 | 0 | 0 | 0 |
+| 51 Livraison, épreuve de révocation | 11 | 0 | 0 | 0 | 11 |
+| 52 Livraison, inventaire sur un compte réel | 4 | 4 | 0 | 0 | 0 |
+| 53 Livraison, passage à une nouvelle version | 12 | 12 | 0 | 0 | 0 |
+| 54 Livraison, épreuve de réversibilité | 7 | 7 | 0 | 0 | 0 |
+| 55 Écran « Aide » à 360 px | 2 | 2 | 0 | 0 | 0 |
+| 56 Livraison, épreuve de passation (CT-56.3, CT-56.5 et CT-56.7, au résultat sans OK, KO ni NA, sont hors colonnes) | 8 | 5 | 0 | 0 | 0 |
+| 57 Se déconnecter | 3 | 0 | 0 | 0 | 3 |
+| **Total au 2027-01-02** (dont six cas hors colonnes, §§ 50 et 56) | **337** | **311** | **3** | **2** | **15** |
 
 Testé par : Claude, par des agents pilotant `playwright-cli` 0.1.21 · Date : 2026-11-12 · Commit de `main` : `9db5146` · Serveur de recette bâti depuis `af0fdfe` (même code)
 
@@ -1329,7 +1337,7 @@ Les quatre cas suivants ont été joués le 2026-11-07 sur `https://colibri.sebc
 
 **Recette du change 018 (§ 47 et § 48), jouée le 2026-11-11 et le 2026-11-12 sur `https://colibri.sebc.dev`**, rebâti par Workers Builds depuis `af0fdfe` (le code de `main` après #347), au navigateur piloté (`playwright-cli`), avec l'alias neuf `+recette018` ; seul le clic dans le message de Cloudflare a été fait par l'humain. CT-48.1, CT-48.2 et CT-47.2 OK, sans aucune ligne d'échec au journal du serveur. **Constat : les messages « Confirmez votre nouvelle adresse » arrivent dans les indésirables de Gmail**, ceux de la nouvelle boîte comme ceux de l'adresse d'origine (constaté par l'humain), ce qui confirme le classement soupçonné le 2026-11-10. C'est le même constat que pour les demandes : un filtre « Ne jamais envoyer dans le spam » pour l'expéditeur des codes, à conseiller à la cliente dans le dossier d'instance. L'adresse autorisée est revenue à celle d'origine le 2026-11-12 à 07:08 UTC, vérifiée en base.
 
-**Recette globale du 2026-11-12, sur `main` `9db5146`.** Bilan : 280 cas, dont 275 OK, 3 KO et 2 NA ; plus aucun cas ne reste à jouer (les sept cas réservés à l'opérateur ont été joués avec lui : CT-18.10, CT-33.3, CT-33.4 et CT-42.4 le 2026-11-13, CT-31.2, CT-39.4 et CT-40.3 le 2026-11-15, tous OK) ; le détail est dans le tableau ci-dessus. Le serveur de recette était bâti depuis `af0fdfe`, le même code que `main`. La base partagée a été remise à zéro et les variantes du site factice redéployées, puis des agents ont joué les sections en parallèle sur des objets disjoints, un agent par famille de cas (connexion, pages, médias, réglages, demandes, rapidité). Un agent a joué la publication seule, parce qu'elle touche tout le site. Un dernier agent a joué le code de secours et les rattrapages, quand la base était libre. Le § 49 a été joué en local, sur une construction locale avec une enveloppe qui remplace l'API de Cloudflare, et non sur `colibri.sebc.dev`. Les §§ 46, 47 et 48 ont été joués en fin de soirée, avec l'opérateur pour le clic dans le message de Cloudflare et la lecture des trois codes ; CT-46.2 garde son verdict du matin.
+**Recette globale du 2026-11-12, sur `main` `9db5146`.** Bilan : 280 cas, dont 275 OK, 3 KO et 2 NA ; plus aucun cas ne reste à jouer (les sept cas réservés à l'opérateur ont été joués avec lui : CT-18.10, CT-33.3, CT-33.4 et CT-42.4 le 2026-11-13, CT-31.2, CT-39.4 et CT-40.3 le 2026-11-15, tous OK) ; le détail est dans les lignes 1 à 49 du tableau ci-dessus, où CT-3.16 a été ajouté depuis. Le serveur de recette était bâti depuis `af0fdfe`, le même code que `main`. La base partagée a été remise à zéro et les variantes du site factice redéployées, puis des agents ont joué les sections en parallèle sur des objets disjoints, un agent par famille de cas (connexion, pages, médias, réglages, demandes, rapidité). Un agent a joué la publication seule, parce qu'elle touche tout le site. Un dernier agent a joué le code de secours et les rattrapages, quand la base était libre. Le § 49 a été joué en local, sur une construction locale avec une enveloppe qui remplace l'API de Cloudflare, et non sur `colibri.sebc.dev`. Les §§ 46, 47 et 48 ont été joués en fin de soirée, avec l'opérateur pour le clic dans le message de Cloudflare et la lecture des trois codes ; CT-46.2 garde son verdict du matin.
 
 KO (trois) :
 - CT-28.6 : sur le formulaire « Devis gâteau » à 360 px, une fois le formulaire en brouillon, la page déborde (`scrollWidth` 430 pour 360 px) parce que le bouton « Revenir à la version publiée » (209 px), posé à droite du titre et de la marque « Brouillon », est coupé à l'écran. Le reste du cas est conforme : les 48 boutons, zones et liens font au moins 44 × 44 px, et l'ordre de tabulation et les gestes de montée, descente et retrait fonctionnent.
