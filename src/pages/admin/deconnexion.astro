@@ -1,0 +1,47 @@
+---
+/**
+ * La déconnexion (change 032, ticket 01) : ferme la session de ce navigateur et renvoie vers l'écran
+ * de connexion, à l'identique avec, sans ou après session.
+ * Seul un POST ferme la session ; ouvrir cette adresse ramène à l'accueil. Une demande venue d'un
+ * autre site est refusée par le contrôle d'origine d'Astro, et le cookie `SameSite=Strict` ne
+ * l'accompagnerait pas (ADR-0011).
+ * Le module du garde est importé (ADR-0007, I6), sans `verifierSession` : il repousserait l'échéance
+ * d'une session qu'on ferme, et l'écran ne montre rien de l'administration.
+ *
+ * La base d'abord, le cookie ensuite : si la session n'a pas pu être fermée, le cookie reste, et
+ * l'écran le dit et offre de recommencer. Cet écran ne lit pas la base : il se sert pendant la panne.
+ */
+import { env } from 'cloudflare:workers';
+import Gabarit from '../../admin/Gabarit.astro';
+import { Alert, AlertDescription } from '../../admin/composants/ui/alert/index.ts';
+import { Button } from '../../admin/composants/ui/button/index.ts';
+import { TEXTE_BOUTON_SE_DECONNECTER, TEXTE_DECONNEXION_ECHEC } from '../../admin/textes.ts';
+import { enteteCookieSessionEffacee, fermerSession } from '../../platform/session/index.ts';
+
+if (Astro.request.method !== 'POST') return Astro.redirect('/admin/');
+
+try {
+  await fermerSession(env.DB, Astro.request);
+  const reponse = Astro.redirect('/admin/connexion', 303);
+  reponse.headers.append('Set-Cookie', enteteCookieSessionEffacee());
+  return reponse;
+} catch (erreur: unknown) {
+  // Trace pour l'exploitation : le motif seul, jamais le jeton.
+  console.error(`[deconnexion] session non fermée (${erreur instanceof Error ? erreur.name : 'inconnu'})`);
+  Astro.response.status = 503;
+}
+---
+
+<Gabarit titre={TEXTE_BOUTON_SE_DECONNECTER}>
+  <main class="flex min-h-dvh justify-center px-4 py-10">
+    <div class="flex h-fit w-full max-w-[400px] flex-col gap-3 text-center">
+      <h1>{TEXTE_BOUTON_SE_DECONNECTER}</h1>
+      <Alert class="border-transparent bg-ambre-soft">
+        <AlertDescription class="text-ambre">{TEXTE_DECONNEXION_ECHEC}</AlertDescription>
+      </Alert>
+      <form method="post" action="/admin/deconnexion">
+        <Button type="submit" class="max-md:min-h-11 max-md:min-w-11">{TEXTE_BOUTON_SE_DECONNECTER}</Button>
+      </form>
+    </div>
+  </main>
+</Gabarit>

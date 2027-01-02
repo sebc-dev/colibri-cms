@@ -46,6 +46,13 @@
  * considérées). Cette tolérance est bornée à cette seule directive :
  * `script-src` reste strict, sans `unsafe-inline`, et `style-src` (les
  * éléments `<style>`/`<link>`) reste inchangé.
+ *
+ * Change 032 : tout écran (réponse HTML) porte aussi `Cache-Control:
+ * no-store`. Sans lui, « Précédent » remontre après une déconnexion un écran
+ * conservé par le navigateur, coordonnées des visiteurs comprises. Posé ici
+ * pour la même raison que les quatre autres : un écran neuf ne peut pas
+ * l'oublier. Les autres réponses (octets d'une image, JSON) gardent la
+ * politique de cache de leur route.
  */
 import { defineMiddleware } from 'astro/middleware';
 
@@ -85,6 +92,9 @@ export const onRequest = defineMiddleware(async (contexte, next) => {
   reponse.headers.set('X-Content-Type-Options', 'nosniff');
   reponse.headers.set('Referrer-Policy', 'same-origin');
   reponse.headers.set('X-Frame-Options', 'DENY');
+  if (reponse.headers.get('Content-Type')?.startsWith('text/html')) {
+    reponse.headers.set('Cache-Control', 'no-store');
+  }
 
   return reponse;
 });

@@ -538,3 +538,6 @@ export const TEXTE_CODE_A_REDEMANDER = 'Ce code ne peut plus servir. Demandez-en
 
 /** Le geste du cadre qui ferme la session de ce navigateur (change 032, ticket 01). */
 export const TEXTE_BOUTON_SE_DECONNECTER = 'Se déconnecter';
+export const TEXTE_DECONNEXION_ECHEC =
+  "La déconnexion n'a pas pu se faire : votre administration est encore ouverte sur cet appareil. " +
+  'Réessayez dans quelques instants.';

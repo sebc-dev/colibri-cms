@@ -86,6 +86,9 @@ let schemaSessionsAssure: Promise<void> | null = null;
  * (couture de test du ticket 06). Ajoute ensuite `dernier_usage_le`
  * (ticket 08) si la colonne n'existe pas déjà — `alter table` échoue sans
  * effet observable sur une D1 qui la porte déjà, l'échec est donc avalé.
+ *
+ * Un échec n'est pas retenu (change 032) : après une panne passagère de la
+ * base, l'appel suivant recommence.
  */
 async function assurerTableSessions(db: DB): Promise<void> {
   schemaSessionsAssure ??= (async () => {
@@ -101,7 +104,12 @@ async function assurerTableSessions(db: DB): Promise<void> {
       // déjà ajoutée : sans effet.
     }
   })();
-  await schemaSessionsAssure;
+  try {
+    await schemaSessionsAssure;
+  } catch (erreur) {
+    schemaSessionsAssure = null;
+    throw erreur;
+  }
 }
 
 function lireCookie(request: Request, nom: string): string | null {
