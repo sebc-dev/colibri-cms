@@ -174,6 +174,9 @@ let schemaSessionsAssure: Promise<void> | null = null;
  * `migrations/0003_sessions.sql` (voir son commentaire) : ce garde défensif
  * la rejoue pour rester fonctionnel sur une D1 où seule la migration 0002 a
  * été rejouée (couture de test du ticket 06).
+ *
+ * Un échec n'est pas retenu : après une panne passagère de la base, l'appel
+ * suivant recommence.
  */
 async function assurerTableSessions(db: DB): Promise<void> {
   schemaSessionsAssure ??= db
@@ -183,7 +186,12 @@ async function assurerTableSessions(db: DB): Promise<void> {
     .bind()
     .run()
     .then(() => undefined);
-  await schemaSessionsAssure;
+  try {
+    await schemaSessionsAssure;
+  } catch (erreur) {
+    schemaSessionsAssure = null;
+    throw erreur;
+  }
 }
 
 interface LigneCodeBrute {
