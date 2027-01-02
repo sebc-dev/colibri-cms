@@ -6,6 +6,7 @@
  * vérifiée par `tests/integration/ecran-aide.test.ts`.
  */
 import { describe, it, expect } from 'vitest';
+import { TEXTE_BOUTON_SE_DECONNECTER } from '../../src/admin/textes.ts';
 
 const PUBLICATION = import.meta.glob<string>('/docs/dossier-d-instance/publication.md', {
   query: '?raw',
@@ -108,5 +109,11 @@ describe('la procédure de publication du dossier', () => {
     expect(texte).toContain('Remettre le site en ligne');
     // Le titre désigné est bien celui que porte la procédure du dossier.
     expect(Object.values(REDEPLOIEMENT).join('')).toMatch(/^#\s+Remettre le site en ligne\s*$/m);
+  });
+
+  it('SC-01j (032) — dit, sous « Ouvrir votre administration », comment se déconnecter, avec le libellé du geste', () => {
+    const section = publication().split(/^## /m).find((partie) => partie.startsWith('Ouvrir votre administration'));
+
+    expect(texteVisible(section ?? '')).toContain(`« ${TEXTE_BOUTON_SE_DECONNECTER} »`);
   });
 });
