@@ -16,6 +16,8 @@ dans cette boîte : recopiez son code dans la case « Code », puis choisissez �
   code n'arrive, regardez dans les indésirables, puis demandez un nouveau code en relisant l'adresse saisie.
 - Si vous n'avez plus accès à cette boîte, choisissez « Je n'ai plus accès à ma boîte e-mail », entrez par votre code
   de secours, puis remplacez votre adresse depuis l'écran « Adresse e-mail ».
+- Pour fermer l'administration, par exemple sur un ordinateur partagé, choisissez « Se déconnecter », sous le menu.
+  Sur un téléphone, ouvrez d'abord le menu.
 - Si vous changez d'adresse, sur l'écran « Adresse e-mail » qu'on ouvre depuis « Réglages », corrigez aussi la fiche
   d'instance.
 

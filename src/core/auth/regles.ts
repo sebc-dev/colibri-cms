@@ -71,10 +71,9 @@ export const PLAFOND_MESSAGES_REMPLACEMENT_PAR_HEURE = 5;
 
 /**
  * Fin de session (ticket 08 — la session s'éteint d'elle-même,
- * specs/001-connexion-par-code/08-fin-de-session.md) : l'ordinateur partagé
- * n'a aucun geste de déconnexion explicite (FR-117 : rien de technique ne se
- * demande à l'éditrice), la seule protection qui reste est que la porte se
- * referme d'elle-même.
+ * specs/001-connexion-par-code/08-fin-de-session.md) : sur un ordinateur
+ * partagé, l'éditrice peut se déconnecter (change 032) ; si elle l'oublie, la
+ * porte se referme d'elle-même.
  */
 const UN_JOUR_MS = 24 * 60 * 60 * 1000;
 

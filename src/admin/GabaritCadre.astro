@@ -42,11 +42,17 @@
  * brouillon (`mes-pages.astro`, `pages/[slug].astro`). C'est ce modèle que
  * `pastille-brouillon.ts` clone côté navigateur après un enregistrement,
  * sans jamais fabriquer la marque à la main.
+ *
+ * Change 032, ticket 01 : le geste « Se déconnecter »
+ * (`BoutonDeconnexion.astro`) suit les rubriques, dans la barre et dans le
+ * tiroir. Dans la barre, il est hors de l'`<aside>`, comme le bouton de
+ * repli : ce repère ne porte que la navigation et le logo.
  */
 import Gabarit from './Gabarit.astro';
 import Logo from './Logo.astro';
 import PastillePublication from './PastillePublication.astro';
 import MarqueBrouillon from './MarqueBrouillon.astro';
+import BoutonDeconnexion from './BoutonDeconnexion.astro';
 import MenuRubriques, { type IdRubriqueServie } from './MenuRubriques.astro';
 import { Button } from './composants/ui/button/index.ts';
 import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -115,6 +121,7 @@ const ID_TIROIR = 'tiroir-menu';
       >
         <PanelLeft class="size-4" aria-hidden="true" />
       </Button>
+      <BoutonDeconnexion class="mx-3 mb-3 in-data-[replie=true]:mx-2 in-data-[replie=true]:mt-2" />
     </div>
 
     <div class="flex min-w-0 flex-1 flex-col">
@@ -153,6 +160,7 @@ const ID_TIROIR = 'tiroir-menu';
       <div class="flex h-full w-full flex-col gap-4 bg-card p-3">
         <Logo class="h-8 w-8 shrink-0" />
         <MenuRubriques rubrique={rubrique} />
+        <BoutonDeconnexion />
       </div>
     </dialog>
   </div>
