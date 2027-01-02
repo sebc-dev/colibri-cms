@@ -200,7 +200,7 @@ Joué le 2026-11-12 sur https://colibri.sebc.dev (main 9db5146), au navigateur p
 | CT-3.10 | Appareil A : demander un code C1, puis un code C2 ; saisir C1 | « Ce code n'est plus valable : demandez un nouveau code. » ; C2 reste accepté | OK — 2026-11-12 : C1 `0ZJFMVB3` puis C2 `05N5JFTQ` sur A ; C1 : « Ce code n'est plus valable : demandez un nouveau code. » ; C2 accepté |
 | CT-3.11 | Appareil A : code CA ; appareil B : code CB ; saisir CA sur A | Accepté — la nouvelle demande de B n'a pas annulé le code de A | OK — 2026-11-12 : CA `GH86FJT5` sur A, puis CB demandé par B ; CA saisi sur A : accepté |
 | CT-3.12 | Demander un code, en base : `update codes_connexion set expire_le = 0;` puis le saisir | « Ce code a expiré : demandez un nouveau code. » | OK — 2026-11-12 : `update codes_connexion set expire_le = 0` puis `V8K49216` : « Ce code a expiré : demandez un nouveau code. » |
-| CT-3.16 | Demander un code ; Outils → Application → Cookies : supprimer `identifiant-appareil`, puis, sans recharger la page, saisir le code | « Ce code ne peut pas être reconnu sur cet appareil : demandez un nouveau code. » ; pas de session | À jouer (change 033) |
+| CT-3.16 | Demander un code ; Outils → Application → Cookies : supprimer `identifiant-appareil`, puis, sans recharger la page, saisir le code | « Ce code ne peut pas être reconnu sur cet appareil : demandez un nouveau code. » ; pas de session | OK — 2027-01-02 : joué en local (§ 0.2, `main` `3a0ed18`, Chromium piloté à 1280 px) : code demandé puis lu (§ 0.3), cookie `identifiant-appareil` supprimé, code saisi sans recharger : le message attendu s'affiche, aucun cookie de session n'est posé, console sans message. Une nouvelle demande depuis cette même page a ensuite livré un code qui a ouvert la session (change 030). Sur https://colibri.sebc.dev rebâti depuis `3a0ed18`, un code soumis par curl sans cookie reçoit le même message, sans `Set-Cookie` |
 | CT-3.13 | Session ouverte ; en base : `update sessions set creee_le = 0;` puis recharger `/admin/` | Renvoi vers la connexion (butée absolue de trente jours simulée) | OK — 2026-11-12 : `creee_le = 0` sur ma seule session A, `/admin/` rechargé : renvoi vers `/admin/connexion` |
 | CT-3.14 | Session ouverte ; recharger `/admin/mes-pages` dix fois de suite | Toujours servi ; aucune nouvelle ligne `sessions` à chaque requête (le rafraîchissement n'écrit pas à chaque fois) | OK — 2026-11-12 : dix rechargements de `/admin/mes-pages` servis (200) ; une ligne `sessions` pour l'appareil avant comme après, `dernier_usage_le` inchangé |
 | CT-3.15 | Ouvrir une session sur A **et** une sur B | Les deux coexistent ; aucune ne ferme l'autre | OK — 2026-11-12 : sessions de A (navigateur) et de B (curl, 302 vers `/admin/` puis 200 sur « Mes pages ») servies ensemble |
@@ -1237,14 +1237,19 @@ Prouve ce que les tests du serveur ne voient pas : la place et la taille du gest
 « Précédent » après la déconnexion (SC-01l).
 Session ouverte par un code, écran « Mes pages ».
 
-Statut : **à jouer** sur le serveur de recette. Un premier regard en local, le 2027-01-02, pendant le développement
-(Chromium piloté, `wrangler dev`, session semée en base), n'a rien relevé ; il ne vaut pas recette.
+Statut : CT-57.1 et CT-57.2 joués le 2027-01-02 **en local** (§ 0.2, `main` `3a0ed18`, Chromium piloté, session
+ouverte par un code), comme les cas de mise en page du § 55 : le poste n'est pas connecté au compte de recette, et
+aucune session ne s'y ouvre sans la boîte de l'adresse autorisée. CT-57.3 reste **à jouer** sur le serveur de recette,
+sur ordinateur et sur téléphone. Le serveur de recette, rebâti depuis `3a0ed18`, a été sondé sans session : l'écran de
+connexion porte `Cache-Control: no-store`, un envoi à `/admin/deconnexion` répond 303 vers `/admin/connexion` en
+effaçant le cookie de session, le même envoi venu d'une autre origine reçoit 403, et l'ouverture de cette adresse
+ramène à `/admin/`.
 
 | ID | Étapes | Attendu | Résultat |
 |---|---|---|---|
-| CT-57.1 | À 1280 px, lire la barre latérale ; la replier, puis survoler la dernière icône et l'atteindre au clavier (SC-01k) | « Se déconnecter » suit « Demandes », sous un filet, dans l'apparence d'une rubrique inactive ; barre repliée, l'icône reste et le libellé paraît à sa droite, au survol comme au clavier | À jouer |
-| CT-57.2 | À 360 px, ouvrir le menu ; mesurer le geste et relever `document.documentElement.scrollWidth` (SC-01k) | « Se déconnecter » est visible sous les rubriques, mesure au moins 44 px de haut, et rien ne déborde (`scrollWidth` ≤ 360) | À jouer |
-| CT-57.3 | Ouvrir « Demandes », actionner « Se déconnecter », puis « Précédent » dans le navigateur, sur ordinateur et sur téléphone (SC-01l) | L'écran de connexion s'affiche, et s'affiche encore après « Précédent » : aucune demande n'est remontrée, même un instant ; aucun message à la console | À jouer |
+| CT-57.1 | À 1280 px, lire la barre latérale ; la replier, puis survoler la dernière icône et l'atteindre au clavier (SC-01k) | « Se déconnecter » suit « Demandes », sous un filet, dans l'apparence d'une rubrique inactive ; barre repliée, l'icône reste et le libellé paraît à sa droite, au survol comme au clavier | OK — 2027-01-02, en local : « Se déconnecter » est sous « Demandes » (ordonnée 291 contre 228), hors du repère de navigation, sous un filet de 1 px ; même couleur, même fond et même graisse que la rubrique inactive « Demandes ». Barre repliée, l'icône reste (47 × 32 px) ; au survol comme à la touche Tab, le libellé paraît à sa droite (abscisse 63), et le contour de focus entoure l'icône. Console sans message |
+| CT-57.2 | À 360 px, ouvrir le menu ; mesurer le geste et relever `document.documentElement.scrollWidth` (SC-01k) | « Se déconnecter » est visible sous les rubriques, mesure au moins 44 px de haut, et rien ne déborde (`scrollWidth` ≤ 360) | OK — 2027-01-02, en local, à 360 × 740 px : menu ouvert, « Se déconnecter » est visible sous les rubriques et mesure 264 × 44 px ; `scrollWidth` = 360. Console sans message |
+| CT-57.3 | Ouvrir « Demandes », actionner « Se déconnecter », puis « Précédent » dans le navigateur, sur ordinateur et sur téléphone (SC-01l) | L'écran de connexion s'affiche, et s'affiche encore après « Précédent » : aucune demande n'est remontrée, même un instant ; aucun message à la console | À jouer — constat local du 2027-01-02, sur ordinateur seulement (Chromium piloté, 1280 px), qui ne vaut pas recette : depuis « Demandes », le geste mène à l'écran de connexion, la ligne de session est supprimée en base et le cookie de session effacé ; « Précédent » réaffiche l'écran de connexion, console sans message. Le téléphone n'est pas joué |
 
 ## Bilan
 
@@ -1252,7 +1257,7 @@ Statut : **à jouer** sur le serveur de recette. Un premier regard en local, le 
 |---|---|---|---|---|---|
 | 1 Porte et sécurité | 8 | 8 | 0 | 0 | 0 |
 | 2 Demander un code | 11 | 11 | 0 | 0 | 0 |
-| 3 Recopier le code, session | 16 | 15 | 0 | 0 | 1 |
+| 3 Recopier le code, session | 16 | 16 | 0 | 0 | 0 |
 | 4 Cadre | 9 | 9 | 0 | 0 | 0 |
 | 5 Liste des pages | 4 | 4 | 0 | 0 | 0 |
 | 6 Éditeur | 7 | 7 | 0 | 0 | 0 |
@@ -1306,8 +1311,8 @@ Statut : **à jouer** sur le serveur de recette. Un premier regard en local, le 
 | 54 Livraison, épreuve de réversibilité | 7 | 7 | 0 | 0 | 0 |
 | 55 Écran « Aide » à 360 px | 2 | 2 | 0 | 0 | 0 |
 | 56 Livraison, épreuve de passation (CT-56.3, CT-56.5 et CT-56.7, au résultat sans OK, KO ni NA, sont hors colonnes) | 8 | 5 | 0 | 0 | 0 |
-| 57 Se déconnecter | 3 | 0 | 0 | 0 | 3 |
-| **Total au 2027-01-02** (dont six cas hors colonnes, §§ 50 et 56) | **337** | **311** | **3** | **2** | **15** |
+| 57 Se déconnecter | 3 | 2 | 0 | 0 | 1 |
+| **Total au 2027-01-02** (dont six cas hors colonnes, §§ 50 et 56) | **337** | **314** | **3** | **2** | **12** |
 
 Testé par : Claude, par des agents pilotant `playwright-cli` 0.1.21 · Date : 2026-11-12 · Commit de `main` : `9db5146` · Serveur de recette bâti depuis `af0fdfe` (même code)
 
