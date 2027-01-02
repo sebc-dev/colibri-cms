@@ -60,7 +60,7 @@ export function enteteCookieSession(jeton: string): string {
 
 /**
  * Compose l'en-tête `Set-Cookie` qui efface la session du navigateur (change 032). Il dérive de la
- * pose : sans ces mêmes attributs, un navigateur ignore l'effacement d'un cookie `__Host-`.
+ * pose : sans `Secure` ni `Path=/`, un navigateur ignore l'effacement d'un cookie `__Host-`.
  */
 export function enteteCookieSessionEffacee(): string {
   return `${enteteCookieSession('')}; Max-Age=0`;

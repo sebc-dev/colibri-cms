@@ -91,10 +91,10 @@ function attendreLeRenvoiVersLaConnexion(reponse: Response): void {
   expect(reponse.headers.get('location')).toBe('/admin/connexion');
 }
 
-/** La valeur et les attributs d'un `Set-Cookie`, attributs triés et sans casse. */
-function lireSetCookie(entete: string): { valeur: string; attributs: string[] } {
+/** La valeur et les attributs d'un `Set-Cookie`, attributs sans ordre ni casse. */
+function lireSetCookie(entete: string): { valeur: string; attributs: Set<string> } {
   const [valeur = '', ...attributs] = entete.split(';').map((part) => part.trim());
-  return { valeur, attributs: attributs.map((a) => a.toLowerCase()).sort() };
+  return { valeur, attributs: new Set(attributs.map((a) => a.toLowerCase())) };
 }
 
 describe('se déconnecter', () => {
@@ -117,8 +117,8 @@ describe('se déconnecter', () => {
     const efface = lireSetCookie(poses[0]);
     expect(efface.valeur).toBe('__Host-session=');
     const attributsDeLaPose = lireSetCookie(enteteCookieSession(jeton)).attributs;
-    expect(attributsDeLaPose).toEqual(['httponly', 'path=/', 'samesite=strict', 'secure']);
-    expect(efface.attributs).toEqual([...attributsDeLaPose, 'max-age=0'].sort());
+    expect(attributsDeLaPose).toEqual(new Set(['path=/', 'httponly', 'secure', 'samesite=strict']));
+    expect(efface.attributs).toEqual(new Set([...attributsDeLaPose, 'max-age=0']));
   });
 
   it('SC-01c — l’ancien cookie, rejoué, ne rouvre ni un écran ni une écriture', async () => {
