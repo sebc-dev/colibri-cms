@@ -4,10 +4,10 @@
  *
  * Couture : requête HTTP réelle via `exports.default.fetch` contre le worker compilé, dans
  * `workerd`, sessions semées et relues dans la vraie D1 locale (même patron que
- * `fin-de-session.test.ts`). Un envoi porte l'`Origin` du site, comme celui d'un navigateur :
- * sans lui, Astro refuse un formulaire (403) avant la route.
+ * `fin-de-session.test.ts`). Un envoi porte l'`Origin` du site, comme celui d'un navigateur.
  *
- * SC-01j (le dossier d'instance) vit dans `tests/unit/dossier-d-instance-publication.test.ts` ;
+ * SC-01j (le dossier d'instance) vit dans `tests/unit/dossier-d-instance-publication.test.ts`,
+ * SC-01l dans `ecrans-gardes-sans-cache.test.ts`, SC-01m dans `session-apres-panne.test.ts` ;
  * SC-01k (place et taille du geste à l'écran) se constate au navigateur : docs/cahier-de-test.md.
  */
 import { env, exports } from 'cloudflare:workers';
@@ -169,11 +169,41 @@ describe('se déconnecter', () => {
     expect(reponse.headers.getSetCookie()).toEqual([]);
     expect(await sessionsEnBase()).toEqual([jeton]);
   });
+
+  it('SC-01n — si la base ne peut pas fermer la session, l’écran le dit, le cookie reste, et le geste refait aboutit', async () => {
+    const db = obtenirDB();
+    const jeton = await semerSession();
+    expect((await demander('/admin/mes-pages', { jeton })).status, 'la session devrait ouvrir au départ').toBe(200);
+
+    let reponse: Response;
+    await db.prepare('alter table sessions rename to sessions_hors_service').run();
+    try {
+      reponse = await seDeconnecter(jeton);
+    } finally {
+      await db.prepare('alter table sessions_hors_service rename to sessions').run();
+    }
+
+    expect(reponse.status).toBe(503);
+    expect(reponse.headers.getSetCookie()).toEqual([]);
+    const corps = await reponse.text();
+    expect(texteVisible(corps)).toContain(
+      "La déconnexion n'a pas pu se faire : votre administration est encore ouverte sur cet appareil. Réessayez dans quelques instants.",
+    );
+    expect(gestes(corps), 'l’écran devrait offrir le geste de nouveau').toHaveLength(1);
+    expect(await sessionsEnBase()).toEqual([jeton]);
+
+    attendreLeRenvoiVersLaConnexion(await seDeconnecter(jeton));
+    expect(await sessionsEnBase()).toEqual([]);
+  });
 });
 
 /** Le texte visible d'un fragment : sans balise, espaces unifiées. */
 function texteVisible(html: string): string {
-  return html.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return html
+    .replace(/<[^<>]*>/g, ' ')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** Les formulaires de déconnexion d'un fragment, ouverture comprise. */
